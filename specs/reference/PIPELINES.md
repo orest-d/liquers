@@ -3,7 +3,7 @@ title: Pipelines
 kind: reference
 audience: internal
 area: [core/commands, core/plan, core/query, core/validate]
-reviewed: 2026-11-23
+reviewed: 2026-12-06
 ---
 # Pipelines
 
@@ -271,6 +271,11 @@ pipelines: a node rename converts each recipe's query to a pipeline, rewrites re
 names (`Source::Value` strings of Node arguments) and `Link` sources, and converts it back
 ([`RECIPE_TREES.md`](RECIPE_TREES.md) §Editing).
 
+**Written by hand.** `Pipeline::without_positions` clears every `pos`, nested pipelines included,
+so a pipeline converted from a query serializes as if written by hand; with `typed_with` it is
+what the UI editors write when set to store a query as a pipeline
+([`UI_INTERFACE_FSD.md`](UI_INTERFACE_FSD.md#editors), stored form).
+
 ## Related
 
 - [`guides/PIPELINE_GUIDE.md`](../guides/PIPELINE_GUIDE.md) — building, converting, registering.
@@ -284,6 +289,7 @@ names (`Source::Value` strings of Node arguments) and `Link` sources, and conver
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-06 | §8: `Pipeline::without_positions` and the editors' stored form. | `design/editor-query-form/` |
 | 2026-11-23 | §8: `TreeEditor` of recipe trees. | `design/recipe-tree/` |
 | 2026-11-17 | Editors: argument edits for forms (`set_source`, `reset`, item edits, `excess`), lenient query opening, safe namespace edits; reviewed against the implementation. | `design/query-pipeline-editor/` |
 | 2026-11-04 | Related: the Python integration's pipelines section. | `design/liquers-py-pipelines/` |

@@ -32,7 +32,7 @@
 //! use liquers_lib::ui::UIElement;
 //! use liquers_lib::value::{ExtValueInterface, Value};
 //!
-//! let value = liquers_lib::ui::commands::query_editor(&State::<Value>::new(), "on_demand".into())?;
+//! let value = liquers_lib::ui::commands::query_editor(&State::<Value>::new(), "on_demand".into(), "auto".into(), 80)?;
 //! assert_eq!(value.as_ui_element()?.type_name(), "EditorElement");
 //! # Ok::<(), liquers_core::error::Error>(())
 //! ```
@@ -387,7 +387,13 @@ pub fn query_console(state: &State<Value>, mode: String) -> Result<Value, Error>
 
 /// The editor element of `kind` over the state: an accessor value is bound by its address, any
 /// other value (a query, a pipeline, a key or text) is kept in memory for the session.
-fn editor_element(state: &State<Value>, kind: EditorKind, title: &str, mode: &str) -> Result<Value, Error> {
+fn editor_element(
+    state: &State<Value>,
+    kind: EditorKind,
+    title: &str,
+    mode: &str,
+    form: super::editor::StoredForm,
+) -> Result<Value, Error> {
     let mode = UpdateMode::from_name(mode)?;
     let element = if state.is_none() {
         EditorElement::new(title, kind, EditorBinding::Memory(String::new()))
@@ -415,7 +421,7 @@ fn editor_element(state: &State<Value>, kind: EditorKind, title: &str, mode: &st
             }
         }
     };
-    let element = element.with_update_mode(mode);
+    let element = element.with_update_mode(mode).with_stored_form(form);
     Ok(Value::from(crate::value::ExtValue::UIElement {
         value: Arc::new(element),
     }))
@@ -423,30 +429,33 @@ fn editor_element(state: &State<Value>, kind: EditorKind, title: &str, mode: &st
 
 /// Command: lui/query_editor
 /// An editor of a query or pipeline: a tree of its steps beside the highlighted text.
+/// `query_form` and `max_query_length` choose whether edits are written as a query or a pipeline
+/// (design `editor-query-form`).
 #[liquers_macro::command_version]
-pub fn query_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Query, "Query editor", &mode)
+pub fn query_editor(state: &State<Value>, mode: String, query_form: String, max_query_length: i64) -> Result<Value, Error> {
+    let form = super::editor::StoredForm::parse(&query_form, max_query_length)?;
+    editor_element(state, EditorKind::Query, "Query editor", &mode, form)
 }
 
 /// Command: lui/action_editor
 /// An editor of one action's arguments (the one-element pipeline of an action accessor).
 #[liquers_macro::command_version]
 pub fn action_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Action, "Action editor", &mode)
+    editor_element(state, EditorKind::Action, "Action editor", &mode, super::editor::StoredForm::Keep)
 }
 
 /// Command: lui/resource_editor
 /// An editor of a query's resource: its header and its key, with a store file selector.
 #[liquers_macro::command_version]
 pub fn resource_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Resource, "Resource editor", &mode)
+    editor_element(state, EditorKind::Resource, "Resource editor", &mode, super::editor::StoredForm::Keep)
 }
 
 /// Command: lui/key_editor
 /// An editor of a key, with a store file selector.
 #[liquers_macro::command_version]
 pub fn key_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Key, "Key editor", &mode)
+    editor_element(state, EditorKind::Key, "Key editor", &mode, super::editor::StoredForm::Keep)
 }
 
 /// Command: lui/recipes_editor
@@ -455,14 +464,19 @@ pub fn key_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
 /// Text, or no state, is edited in memory. `namespace` and `command`, both or neither, name the
 /// command a row click runs on the clicked node's key instead of opening the recipe form (design
 /// `recipes-editor-open-action`); a command the registry does not have is refused.
+/// `query_form` and `max_query_length` choose whether recipes are written with a query or a
+/// pipeline (design `editor-query-form`).
 #[liquers_macro::command_version]
 pub fn recipes_editor<E: Environment<Value = Value>>(
     state: &State<Value>,
     namespace: String,
     command: String,
+    query_form: String,
+    max_query_length: i64,
     context: Context<E>,
 ) -> Result<Value, Error> {
     use super::recipes::RecipesElement;
+    let form = super::editor::StoredForm::parse(&query_form, max_query_length)?;
     let open_command = match (namespace.is_empty(), command.is_empty()) {
         (true, true) => None,
         (false, false) => {
@@ -492,7 +506,8 @@ pub fn recipes_editor<E: Environment<Value = Value>>(
     let element = match open_command {
         Some((namespace, command)) => element.with_open_command(namespace, command),
         None => element,
-    };
+    }
+    .with_stored_form(form);
     Ok(Value::from(crate::value::ExtValue::UIElement {
         value: Arc::new(element),
     }))
@@ -500,10 +515,12 @@ pub fn recipes_editor<E: Environment<Value = Value>>(
 
 /// Command: lui/recipe_editor
 /// A form editing the recipe the state accessor reads, with the query editor inside (design
-/// `recipes-editor`). A recipe value is edited in memory.
+/// `recipes-editor`). A recipe value is edited in memory. `query_form` and `max_query_length`
+/// choose whether it is written with a query or a pipeline (design `editor-query-form`).
 #[liquers_macro::command_version]
-pub fn recipe_editor(state: &State<Value>) -> Result<Value, Error> {
+pub fn recipe_editor(state: &State<Value>, query_form: String, max_query_length: i64) -> Result<Value, Error> {
     use super::recipes::RecipeElement;
+    let form = super::editor::StoredForm::parse(&query_form, max_query_length)?;
     let element = if state.is_none() {
         RecipeElement::from_accessor(
             "Recipe",
@@ -521,6 +538,7 @@ pub fn recipe_editor(state: &State<Value>) -> Result<Value, Error> {
             ),
         }
     };
+    let element = element.with_stored_form(form);
     Ok(Value::from(crate::value::ExtValue::UIElement {
         value: Arc::new(element),
     }))
@@ -697,6 +715,13 @@ macro_rules! register_lui_commands {
                 label: "Update mode",
                 description: "When an edit takes effect: preview (shown in place until ✓), immediate (written at once) or on_demand (written on ✓)",
                 enum: ["preview", "immediate", "on_demand"]
+            ), query_form: String = "keep" (
+                label: "Write queries as",
+                description: "keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)",
+                enum: ["keep", "pipeline", "auto"]
+            ), max_query_length: i64 = 80 (
+                label: "Query length limit",
+                description: "With auto: the most characters a query may have before it is written as a pipeline"
             )) -> result
             namespace: "lui"
             label: "Query editor"
@@ -743,6 +768,13 @@ macro_rules! register_lui_commands {
             ), command: String = "" (
                 label: "Open command",
                 description: "Name of the command a row click runs on the node's key (empty: open the recipe form)"
+            ), query_form: String = "keep" (
+                label: "Write queries as",
+                description: "keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)",
+                enum: ["keep", "pipeline", "auto"]
+            ), max_query_length: i64 = 80 (
+                label: "Query length limit",
+                description: "With auto: the most characters a query may have before it is written as a pipeline"
             ), context) -> result
             namespace: "lui"
             label: "Recipes editor"
@@ -750,7 +782,14 @@ macro_rules! register_lui_commands {
         version: auto
         )?;
         register_command!($cr,
-            fn recipe_editor(state) -> result
+            fn recipe_editor(state, query_form: String = "keep" (
+                label: "Write queries as",
+                description: "keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)",
+                enum: ["keep", "pipeline", "auto"]
+            ), max_query_length: i64 = 80 (
+                label: "Query length limit",
+                description: "With auto: the most characters a query may have before it is written as a pipeline"
+            )) -> result
             namespace: "lui"
             label: "Recipe editor"
             doc: "A form editing the recipe the state accessor reads, with the query editor inside"
@@ -799,8 +838,8 @@ mod tests {
             let editor = element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).ok_or("editor")?;
             Ok(editor.update_mode())
         };
-        assert_eq!(editor_mode(query_editor(&state, "preview".into())?)?, UpdateMode::LivePreview);
-        assert_eq!(editor_mode(query_editor(&state, "immediate".into())?)?, UpdateMode::ApplyImmediately);
+        assert_eq!(editor_mode(query_editor(&state, "preview".into(), "keep".into(), 80)?)?, UpdateMode::LivePreview);
+        assert_eq!(editor_mode(query_editor(&state, "immediate".into(), "keep".into(), 80)?)?, UpdateMode::ApplyImmediately);
         assert_eq!(editor_mode(key_editor(&state, "on_demand".into())?)?, UpdateMode::OnDemand);
         assert!(query_console(&state, "sometimes".into()).is_err());
         Ok(())

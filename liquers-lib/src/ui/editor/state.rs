@@ -22,6 +22,7 @@ use serde_json::Value as Json;
 
 use super::catalog::command_catalog;
 use super::command::{EditorCommand, EditorEffect, NewElement};
+use super::form::StoredForm;
 use super::tree::{
     default_text, effective_gui, enum_alternatives, is_numeric, item_type, json_text,
     scale_numeric, shape_components,
@@ -409,6 +410,10 @@ pub struct EditorState {
     message: Option<(NodePath, String)>,
     /// The folder of the edited recipe, for Node arguments (design `recipe-tree`).
     node_context: Option<NodeContext>,
+    /// The form a query editor writes (design `editor-query-form`).
+    stored_form: StoredForm,
+    /// The value last loaded was a query, so *keep* writes a query.
+    loaded_query: bool,
     tree: EditorTree,
 }
 
@@ -436,6 +441,8 @@ impl EditorState {
             confirmation: None,
             message: None,
             node_context: None,
+            stored_form: StoredForm::Keep,
+            loaded_query: false,
             tree: EditorTree::default(),
         };
         state.rebuild();
@@ -452,6 +459,74 @@ impl EditorState {
     /// The folder set by [`Self::set_node_context`].
     pub fn node_context(&self) -> Option<&NodeContext> {
         self.node_context.as_ref()
+    }
+
+    /// Writes a query editor's value in `form` (builder style; design `editor-query-form`).
+    pub fn with_stored_form(mut self, form: StoredForm) -> Self {
+        self.set_stored_form(form);
+        self
+    }
+
+    /// Sets the form a query editor writes, without writing: the next edit is written in it
+    /// (AC-6). Under *pipeline* and *auto* the working copy is held as a pipeline, so an edit
+    /// that leaves no query form is allowed (AC-5); back under *keep*, a copy loaded as a query
+    /// is a query again when it still has a query form.
+    pub fn set_stored_form(&mut self, form: StoredForm) {
+        self.stored_form = form;
+        if self.kind == EditorKind::Query {
+            let converted = match &self.root {
+                Some(Edited::Query(q)) if form.edits_a_pipeline() => {
+                    PipelineEditor::from_query(&q.query(), self.registry.clone()).ok().map(Edited::Pipeline)
+                }
+                Some(Edited::Pipeline(p)) if !form.edits_a_pipeline() && self.loaded_query => Query::try_from(p)
+                    .and_then(|q| QueryEditor::from_query(&q, self.registry.clone()))
+                    .ok()
+                    .map(Edited::Query),
+                Some(Edited::Query(_)) | Some(Edited::Pipeline(_)) | Some(Edited::Key(_)) | None => None,
+            };
+            if let Some(root) = converted {
+                self.root = Some(root);
+            }
+        }
+        self.rebuild();
+    }
+
+    /// The form a query editor writes.
+    pub fn stored_form(&self) -> StoredForm {
+        self.stored_form
+    }
+
+    /// The value leaving the editor (a write or a preview), in the stored form (AC-1 to AC-4,
+    /// AC-11). Editors other than query editors, and *keep*, give the working copy as it is.
+    fn output(&self, root: &Edited) -> Value {
+        let max_length = match (self.kind, self.stored_form) {
+            (EditorKind::Query, StoredForm::Pipeline) => None,
+            (EditorKind::Query, StoredForm::Auto { max_length }) => Some(max_length),
+            (EditorKind::Query, StoredForm::Keep)
+            | (EditorKind::Action | EditorKind::Resource | EditorKind::Key, _) => return root.value(),
+        };
+        let pipeline = match root {
+            Edited::Query(q) => {
+                let query = q.query();
+                if max_length.is_some_and(|max| query.encode().chars().count() <= max) {
+                    return root.value();
+                }
+                match Pipeline::try_from(&query) {
+                    Ok(p) => p,
+                    Err(_) => return root.value(),
+                }
+            }
+            Edited::Pipeline(p) => p.pipeline().clone(),
+            Edited::Key(_) => return root.value(),
+        };
+        if let Some(max) = max_length {
+            if let Ok(query) = pipeline.to_query_with(&self.registry) {
+                if query.encode().chars().count() <= max {
+                    return Value::from_query(&query);
+                }
+            }
+        }
+        Value::from_pipeline(pipeline.typed_with(&self.registry).without_positions())
     }
 
     /// Sets the update mode without writing. A new state is in `ApplyImmediately`.
@@ -498,7 +573,7 @@ impl EditorState {
     }
     /// The working copy as a value (`None` before the first snapshot).
     pub fn value(&self) -> Option<Value> {
-        self.root.as_ref().map(Edited::value)
+        self.root.as_ref().map(|root| self.output(root))
     }
 
     /// Makes the editor read-only with a reason (a binding that failed, or cannot be written).
@@ -521,6 +596,14 @@ impl EditorState {
                 self.registry.clone(),
             )?)),
             EditorKind::Query | EditorKind::Resource => match value.try_into_query() {
+                // Under *pipeline* and *auto* a query is edited as a pipeline (AC-5); one the
+                // pipeline editor cannot open stays a query.
+                Ok(query) if self.kind == EditorKind::Query && self.stored_form.edits_a_pipeline() => {
+                    match PipelineEditor::from_query(&query, self.registry.clone()) {
+                        Ok(editor) => Ok(Edited::Pipeline(editor)),
+                        Err(_) => Ok(Edited::Query(QueryEditor::from_query(&query, self.registry.clone())?)),
+                    }
+                }
                 Ok(query) => Ok(Edited::Query(QueryEditor::from_query(&query, self.registry.clone())?)),
                 Err(_) => Ok(Edited::Pipeline(PipelineEditor::from_pipeline(
                     value.try_into_pipeline()?,
@@ -549,6 +632,7 @@ impl EditorState {
         let loaded = self.load(value);
         match loaded {
             Ok(root) => {
+                self.loaded_query = value.try_into_query().is_ok();
                 self.root = Some(root);
                 self.fingerprint = fingerprint;
                 self.typed_text = None;
@@ -574,7 +658,7 @@ impl EditorState {
             UpdateMode::ApplyImmediately if self.pending => self.write(),
             // The applied value is shown again; edits made meanwhile are previewed.
             UpdateMode::LivePreview => match (&self.root, self.pending) {
-                (Some(root), true) => EditorEffect::Preview(root.value()),
+                (Some(root), true) => EditorEffect::Preview(self.output(root)),
                 (Some(_), false) | (None, _) => EditorEffect::ClearPreview,
             },
             UpdateMode::ApplyImmediately | UpdateMode::OnDemand => EditorEffect::None,
@@ -619,7 +703,7 @@ impl EditorState {
             Some(root) if !self.read_only && !self.write_in_flight => {
                 self.write_in_flight = true;
                 self.pending = false;
-                EditorEffect::Write { value: root.value(), expected: self.fingerprint }
+                EditorEffect::Write { value: self.output(root), expected: self.fingerprint }
             }
             Some(_) | None => EditorEffect::None,
         }
@@ -633,7 +717,7 @@ impl EditorState {
         match self.update_mode {
             UpdateMode::ApplyImmediately => self.write(),
             UpdateMode::LivePreview => match &self.root {
-                Some(root) => EditorEffect::Preview(root.value()),
+                Some(root) => EditorEffect::Preview(self.output(root)),
                 None => EditorEffect::None,
             },
             UpdateMode::OnDemand => EditorEffect::None,
@@ -1095,7 +1179,7 @@ impl EditorState {
                 self.update_mode = mode;
                 match (mode, self.pending) {
                     (UpdateMode::ApplyImmediately, true) => Ok(self.write()),
-                    (UpdateMode::LivePreview, true) => Ok(self.root.as_ref().map(|r| EditorEffect::Preview(r.value())).unwrap_or(EditorEffect::None)),
+                    (UpdateMode::LivePreview, true) => Ok(self.root.as_ref().map(|r| EditorEffect::Preview(self.output(r))).unwrap_or(EditorEffect::None)),
                     (UpdateMode::OnDemand, _) | (UpdateMode::LivePreview, false) | (UpdateMode::ApplyImmediately, false) => {
                         Ok(if was == UpdateMode::LivePreview { EditorEffect::ClearPreview } else { EditorEffect::None })
                     }

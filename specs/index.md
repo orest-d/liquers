@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 273
+Total rows: 274
 - P1: 1
 - P2: 69
-- P3: 203
+- P3: 204
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -152,6 +152,7 @@ Total rows: 273
 | [`UI-ELEMENT-KEEPS-AN-EXPIRED-VALUE-AND-NEVER-RE-REQUESTS`](issues/UI-ELEMENT-KEEPS-AN-EXPIRED-VALUE-AND-NEVER-RE-REQUESTS.md) | issue | A UI element keeps an expired asset's value and never requests the query again | draft |  |  | P3 | S | lib/ui |  | 2026-11-15 |
 | [`VALIDATE-PHASE-COMPACT-SIZE-IGNORES-SOURCE-COMPLEXITY`](issues/VALIDATE-PHASE-COMPACT-SIZE-IGNORES-SOURCE-COMPLEXITY.md) | issue | validate_phase.py checks every compact design against the M size limit | draft |  |  | P3 | S | docs;build |  | 2026-10-27 |
 | [`VALIDATE-PHASE-PHASE1-SIZE-COUNTS-EXCLUDED-SECTIONS`](issues/VALIDATE-PHASE-PHASE1-SIZE-COUNTS-EXCLUDED-SECTIONS.md) | issue | validate_phase.py counts the problem example and readiness section against Phase 1's size limit | draft |  |  | P3 | S | docs |  | 2026-10-31 |
+| [`VALUE-DISPLAY-DOC-EXAMPLE-FAILS`](issues/VALUE-DISPLAY-DOC-EXAMPLE-FAILS.md) | issue | The value display's module example fails - a late snapshot of the old query is Settled, not Ignored | draft |  |  | P3 | S | lib/ui |  | 2026-12-06 |
 | [`WEB-COMMAND-NAME-WITH-A-DASH-IS-ACCEPTED`](issues/WEB-COMMAND-NAME-WITH-A-DASH-IS-ACCEPTED.md) | issue | registerCommand accepts a command name that no query can spell | draft |  |  | P3 | S | web;core/commands |  | 2026-11-10 |
 | [`WEB-IMPORTED-COMMAND-RECEIVES-NO-CONTEXT`](issues/WEB-IMPORTED-COMMAND-RECEIVES-NO-CONTEXT.md) | issue | A JavaScript command bound to imported metadata cannot receive the context | draft |  |  | P3 | S | web |  | 2026-10-31 |
 | [`WEB-JS-STORE-BYTES-WITHOUT-METADATA-READ-AS-BINARY`](issues/WEB-JS-STORE-BYTES-WITHOUT-METADATA-READ-AS-BINARY.md) | issue | A page store returning data without metadata may read a .txt key as bytes, not text | draft |  |  | P3 | S | web;core/store |  | 2026-10-31 |

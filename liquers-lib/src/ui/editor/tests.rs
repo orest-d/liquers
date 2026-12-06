@@ -1426,3 +1426,127 @@ fn shaped_json_form_change_rewrites_items() {
     assert_eq!(JsonForm::List.convert(&["row", "0", "col", "8"]), vec!["", "0", "8"]);
     assert_eq!(JsonForm::from_label("dictionary"), Some(JsonForm::Dictionary));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Stored form (design `editor-query-form`)
+// ---------------------------------------------------------------------------------------------
+
+fn written(effect: EditorEffect) -> Value {
+    match effect {
+        EditorEffect::Write { value, .. } => value,
+        other => panic!("expected a write, got {other:?}"),
+    }
+}
+
+fn formed(form: StoredForm, query: &str) -> EditorState {
+    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry())).with_stored_form(form);
+    let q = parse_query(query).expect("query");
+    state.on_snapshot(&Value::from_query(&q), Some(fp(1))).expect("snapshot");
+    state
+}
+
+/// editor-query-form AC-3
+#[test]
+fn stored_form_keep_writes_the_loaded_form() {
+    let mut state = formed(StoredForm::Keep, PROBLEM);
+    assert_eq!(state.stored_form(), StoredForm::Keep);
+    let value = written(state.apply(set(3, "n", "20")).expect("edit"));
+    assert!(value.try_into_query().is_ok(), "{value:?}");
+    // A pipeline stays a pipeline.
+    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()));
+    let pipeline = Pipeline::try_from(&parse_query("-R/a.csv/-/ns-pl/head-3").expect("q")).expect("p");
+    state.on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1))).expect("snapshot");
+    let value = written(state.apply(set(1, "n", "4")).expect("edit"));
+    assert!(value.try_into_pipeline().is_ok() && value.try_into_query().is_err());
+}
+
+/// editor-query-form AC-2, AC-11
+#[test]
+fn stored_form_pipeline_writes_a_clean_pipeline() {
+    let mut state = formed(StoredForm::Pipeline, "-R/a.csv/-/ns-pl/head-3");
+    assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-3");
+    let value = written(state.apply(set(1, "n", "4")).expect("edit"));
+    let pipeline = value.try_into_pipeline().expect("a pipeline");
+    let yaml = serde_yaml::to_string(&pipeline).expect("yaml");
+    assert!(!yaml.contains("pos"), "{yaml}");
+    assert!(yaml.contains("- 4"), "typed scalar: {yaml}");
+    assert_eq!(
+        pipeline.to_query_with(&registry()).expect("query").encode(),
+        "-R/a.csv/-/ns-pl/head-4"
+    );
+    assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-4");
+}
+
+/// editor-query-form AC-1, AC-4
+#[test]
+fn stored_form_auto_switches_past_the_limit_and_back() {
+    let limit = PROBLEM.len();
+    let mut state = formed(StoredForm::Auto { max_length: limit }, PROBLEM);
+    // One character longer than the limit: a pipeline.
+    let value = written(state.apply(set(3, "n", "100")).expect("longer"));
+    assert!(value.try_into_query().is_err(), "{value:?}");
+    let pipeline = value.try_into_pipeline().expect("pipeline");
+    assert_eq!(pipeline.filename.as_deref(), Some("top.csv"));
+    state.on_written(fp(2));
+    // Back to the limit: a query again.
+    let value = written(state.apply(set(3, "n", "10")).expect("shorter"));
+    assert_eq!(value.try_into_query().expect("a query").encode(), PROBLEM);
+}
+
+/// editor-query-form AC-5: under *auto* the copy is a pipeline editor, so a pipeline with no
+/// query form is edited and written as a pipeline however short it is.
+#[test]
+fn stored_form_allows_an_edit_without_a_query_form() {
+    let mut pipeline = Pipeline::try_from(&parse_query("ns-pl/head-3").expect("q")).expect("p");
+    pipeline.elements.insert(
+        0,
+        Located::new(ElementKind::Value(Operand::Literal(serde_json::json!({"a": 1})))),
+    );
+    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()))
+        .with_stored_form(StoredForm::Auto { max_length: 1000 });
+    state.on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1))).expect("snapshot");
+    assert!(state.tree().text_note.is_some(), "no query form");
+    let value = written(state.apply(set(1, "n", "4")).expect("edit"));
+    assert!(value.try_into_pipeline().is_ok() && value.try_into_query().is_err());
+    // A query opened under *auto* is held as a pipeline: switching to *keep* makes it a query.
+    let mut state = formed(StoredForm::Auto { max_length: 1000 }, PROBLEM);
+    assert!(state.value().expect("value").try_into_query().is_ok());
+    state.set_stored_form(StoredForm::Keep);
+    assert_eq!(state.tree().text, PROBLEM);
+}
+
+/// editor-query-form AC-6
+#[test]
+fn stored_form_opening_writes_nothing() {
+    let mut state = formed(StoredForm::Pipeline, PROBLEM);
+    assert!(!state.is_pending());
+    state.set_stored_form(StoredForm::Auto { max_length: 10 });
+    assert!(!state.is_pending());
+    assert!(state.apply(EditorCommand::Undo).map(|e| !is_write(&e)).unwrap_or(true));
+}
+
+/// editor-query-form AC-8
+#[test]
+fn stored_form_parses_its_arguments() {
+    assert_eq!(StoredForm::parse("", 80).expect("empty"), StoredForm::Keep);
+    assert_eq!(StoredForm::parse("keep", 0).expect("keep"), StoredForm::Keep);
+    assert_eq!(StoredForm::parse("pipeline", 0).expect("pipeline"), StoredForm::Pipeline);
+    assert_eq!(StoredForm::parse("auto", 60).expect("auto"), StoredForm::Auto { max_length: 60 });
+    assert!(StoredForm::parse("auto", 0).is_err());
+    assert!(StoredForm::parse("yaml", 80).is_err());
+    assert_eq!(StoredForm::Keep.with_name("auto"), Some(StoredForm::Auto { max_length: DEFAULT_MAX_QUERY_LENGTH }));
+}
+
+/// editor-query-form AC-9
+#[test]
+fn editor_element_keeps_its_stored_form() {
+    let element = EditorElement::new("q", EditorKind::Query, EditorBinding::Memory(String::new()))
+        .with_stored_form(StoredForm::Auto { max_length: 60 });
+    let text = serde_json::to_string(&element).expect("serialize");
+    let back: EditorElement = serde_json::from_str(&text).expect("deserialize");
+    assert_eq!(back.stored_form(), StoredForm::Auto { max_length: 60 });
+    let old = text.replace(",\"stored_form\":{\"auto\":{\"max_length\":60}}", "");
+    assert_ne!(old, text, "{text}");
+    let back: EditorElement = serde_json::from_str(&old).expect("old element");
+    assert_eq!(back.stored_form(), StoredForm::Keep);
+}

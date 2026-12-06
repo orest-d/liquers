@@ -36,7 +36,9 @@ fn registry() -> Arc<CommandMetadataRegistry> {
     m.argument_type = ArgumentType::Node(NodeArgument::new("mat"));
     material.with_argument(m);
     cmr.add_command(&material);
-    cmr.add_command(&CommandMetadata::new("head"));
+    let mut head = CommandMetadata::new("head");
+    head.with_argument(ArgumentInfo::integer_argument("n", false).with_default(5));
+    cmr.add_command(&head);
     Arc::new(cmr)
 }
 
@@ -706,3 +708,160 @@ fn menu_edit_sends_rc_edit() {
     assert_eq!(panel_commands(&event, &state), vec![RecipesCommand::Edit("a.csv".into())]);
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Stored form (design `editor-query-form`)
+// ---------------------------------------------------------------------------------------------
+
+use crate::ui::editor::StoredForm;
+
+fn form_command(id: &str, command: FormCommand) -> RecipesCommand {
+    RecipesCommand::Form { id: id.into(), command }
+}
+
+fn set_text(id: &str, text: &str) -> RecipesCommand {
+    form_command(id, FormCommand::Editor(EditorCommand::SetText(text.into())))
+}
+
+fn recipe(state: &RecipesState, file: &str) -> liquers_core::recipes::Recipe {
+    state.list().expect("list").get(file).expect("recipe").clone()
+}
+
+/// editor-query-form AC-1, AC-4, AC-11: past the limit the recipe is written as a clean
+/// pipeline keeping the node's filename; short again, as a query.
+#[test]
+fn form_writes_a_long_query_as_a_pipeline_with_its_filename() {
+    let mut state = panel(FLAT).with_stored_form(StoredForm::Auto { max_length: 20 });
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    let effect = state.apply(set_text("a.csv", "-R/data/x.csv/-/head/head")).expect("long");
+    let written = recipe(&state, "a.csv");
+    assert!(written.query.is_empty(), "{written:?}");
+    let pipeline = written.pipeline.expect("a pipeline");
+    assert_eq!(pipeline.filename.as_deref(), Some("a.csv"));
+    let yaml = written_text(&effect);
+    assert!(yaml.contains("pipeline:") && !yaml.contains("pos"), "{yaml}");
+    state.on_written(fp(2));
+    state.apply(set_text("a.csv", "-R/x/-/a.csv")).expect("short");
+    let written = recipe(&state, "a.csv");
+    assert_eq!(written.query, "-R/x/-/a.csv");
+    assert!(written.pipeline.is_none());
+}
+
+/// editor-query-form AC-1: a recipe with argument overrides keeps a query, and the form says why.
+#[test]
+fn form_with_overrides_keeps_a_query() {
+    let text = "recipes:\n- {query: -R/data/x.csv/-/head/a.csv, arguments: {n: 3}}\n";
+    let mut state = panel(text).with_stored_form(StoredForm::Pipeline);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    assert!(state.form("a.csv").expect("form").form_note().is_some());
+    state.apply(set_text("a.csv", "-R/data/y.csv/-/head/a.csv")).expect("edit");
+    let written = recipe(&state, "a.csv");
+    assert_eq!(written.query, "-R/data/y.csv/-/head/a.csv");
+    assert!(written.pipeline.is_none());
+}
+
+/// editor-query-form AC-10: a recipe with a pipeline and a query opens as one pipeline and is
+/// written as one; nothing is dropped.
+#[test]
+fn form_edits_a_recipe_with_both_parts() {
+    let text = "recipes:\n- {pipeline: [\"-R/data/x.csv\"], query: head/a.csv}\n";
+    let mut state = panel(text);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    let form = state.form("a.csv").expect("form");
+    assert_eq!(form.query_editor().tree().text, "-R/data/x.csv/-/head/a.csv");
+    state.apply(set_text("a.csv", "-R/data/x.csv/-/head/head/a.csv")).expect("edit");
+    let written = recipe(&state, "a.csv");
+    assert!(written.query.is_empty(), "{written:?}");
+    let pipeline = written.pipeline.expect("pipeline");
+    assert_eq!(pipeline.to_query_text().expect("query"), "-R/data/x.csv/-/head/head/a.csv");
+}
+
+/// editor-query-form AC-10: with overrides as well, the form cannot keep everything: read-only.
+#[test]
+fn form_with_both_parts_and_overrides_is_read_only() {
+    let text = "recipes:\n- {pipeline: [\"-R/data/x.csv\"], query: head/a.csv, arguments: {n: 3}}\n";
+    let mut state = panel(text);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    assert!(state.form("a.csv").expect("form").query_editor().tree().read_only);
+    assert!(state.apply(set_text("a.csv", "-R/data/x.csv/-/head/a.csv")).is_err());
+    let unchanged = recipe(&state, "a.csv");
+    assert!(unchanged.pipeline.is_some() && unchanged.query == "head/a.csv");
+}
+
+/// editor-query-form AC-7: the panel's setting reaches the windows already open.
+#[test]
+fn panel_passes_its_stored_form_to_open_forms() {
+    let mut state = panel(FLAT);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    state.apply(RecipesCommand::SetStoredForm(StoredForm::Pipeline)).expect("set");
+    assert_eq!(state.stored_form(), StoredForm::Pipeline);
+    assert_eq!(state.form("a.csv").expect("form").stored_form(), StoredForm::Pipeline);
+    state.apply(set_text("a.csv", "-R/data/z.csv/-/head/a.csv")).expect("edit");
+    assert!(recipe(&state, "a.csv").pipeline.is_some());
+    // A window opened later gets it too.
+    state.apply(RecipesCommand::Open("b.csv".into())).expect("open b");
+    assert_eq!(state.form("b.csv").expect("form b").stored_form(), StoredForm::Pipeline);
+}
+
+/// editor-query-form AC-8: the browser's select sets the form, keeping the limit.
+#[test]
+fn web_select_sets_the_stored_form() {
+    use crate::ui::event::{UIEvent, UIEventKind};
+    let state = panel(FLAT).with_stored_form(StoredForm::Auto { max_length: 50 });
+    let event = |name: &str| {
+        UIEvent::new(UIEventKind::Change("query_form".into())).with_field("query_form", Value::from(name))
+    };
+    assert_eq!(
+        panel_commands(&event("pipeline"), &state),
+        vec![RecipesCommand::SetStoredForm(StoredForm::Pipeline)]
+    );
+    assert_eq!(
+        panel_commands(&event("auto"), &state),
+        vec![RecipesCommand::SetStoredForm(StoredForm::Auto { max_length: 50 })]
+    );
+    assert!(panel_commands(&event("yaml"), &state).is_empty());
+    #[cfg(feature = "webui")]
+    {
+        let html = crate::ui::web::recipes::recipes_html(&state, "Recipes");
+        assert!(html.contains("data-lq-field=\"query_form\""), "{html}");
+    }
+}
+
+/// editor-query-form AC-9
+#[test]
+fn recipes_element_keeps_its_stored_form() {
+    use crate::ui::editor::EditorBinding;
+    let element = RecipesElement::new("R", EditorBinding::Memory(String::new()))
+        .with_stored_form(StoredForm::Auto { max_length: 60 });
+    let text = serde_json::to_string(&element).expect("serialize");
+    let back: RecipesElement = serde_json::from_str(&text).expect("deserialize");
+    assert_eq!(back.stored_form(), StoredForm::Auto { max_length: 60 });
+    let old = text.replace(",\"stored_form\":{\"auto\":{\"max_length\":60}}", "");
+    assert_ne!(old, text, "{text}");
+    let back: RecipesElement = serde_json::from_str(&old).expect("old element");
+    assert_eq!(back.stored_form(), StoredForm::Keep);
+    let single = RecipeElement::new("r", EditorBinding::Memory(String::new())).with_stored_form(StoredForm::Pipeline);
+    let back: RecipeElement = serde_json::from_str(&serde_json::to_string(&single).expect("s")).expect("d");
+    assert_eq!(back.stored_form(), StoredForm::Pipeline);
+}
+
+/// editor-query-form AC-1 (review): an override added to a recipe written as a pipeline turns it
+/// back into a query, so the recipe stays valid.
+#[test]
+fn override_turns_a_pipeline_recipe_back_into_a_query() {
+    let mut state = panel(FLAT).with_stored_form(StoredForm::Pipeline);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    state.apply(set_text("a.csv", "-R/data/x.csv/-/head/head")).expect("pipeline");
+    assert!(recipe(&state, "a.csv").pipeline.is_some());
+    state.on_written(fp(2));
+    state
+        .apply(form_command("a.csv", FormCommand::SetOverride { name: "n".into(), text: "3".into() }))
+        .expect("override");
+    let written = recipe(&state, "a.csv");
+    assert_eq!(written.query, "-R/data/x.csv/-/head/head/a.csv");
+    assert!(written.pipeline.is_none());
+    assert!(written.combined_pipeline().is_ok());
+    let form = state.form("a.csv").expect("form");
+    assert!(form.form_note().is_some());
+    assert_eq!(form.query_editor().tree().text, "-R/data/x.csv/-/head/head/a.csv");
+}

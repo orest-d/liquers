@@ -70,6 +70,8 @@
 #             column names the shape of a variadic argument). No signature changed.
 # 2026-11-26  recipes-editor-open-action: lui/recipes_editor takes `namespace` and `command`
 #             (both "" by default), the open command a row click runs on the node's key.
+# 2026-12-06  editor-query-form: lui/query_editor, lui/recipes_editor and lui/recipe_editor take
+#             `query_form` (keep|pipeline|auto, "keep") and `max_query_length` (80) last.
 # CHANGELOG-END
 commands:
 - realm: store_config
@@ -810,10 +812,32 @@ commands:
       others_allowed: false
       value_type: string
     gui_info: VerticalRadioEnum
+  - name: query_form
+    label: Write queries as
+    description: keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)
+    default: !Value keep
+    argument_type: !Enum
+      name: query_form
+      values:
+      - alias: keep
+        value: !Value keep
+      - alias: pipeline
+        value: !Value pipeline
+      - alias: auto
+        value: !Value auto
+      others_allowed: false
+      value_type: string
+    gui_info: VerticalRadioEnum
+  - name: max_query_length
+    label: Query length limit
+    description: 'With auto: the most characters a query may have before it is written as a pipeline'
+    default: !Value 80
+    argument_type: int
+    gui_info: !TextField 40
   volatile: false
   expires: never
   definition: Registered
-  impl_version: f815148b3d8365012941a5816e6a16a1
+  impl_version: aace644a50b4fc3f8d4fdd7a7fe015a4
 - namespace: lui
   name: action_editor
   label: Action editor
@@ -841,7 +865,7 @@ commands:
   volatile: false
   expires: never
   definition: Registered
-  impl_version: 31250a7dd69a90091a7b8207c524eb83
+  impl_version: 6e0152b2a050ba4ed5d21af50d4e3ee0
 - namespace: lui
   name: resource_editor
   label: Resource editor
@@ -869,7 +893,7 @@ commands:
   volatile: false
   expires: never
   definition: Registered
-  impl_version: b9cb45e8e3905dd2b2f7d22d2faacbcc
+  impl_version: bad33673cca7218cfc515cc205a43ae2
 - namespace: lui
   name: key_editor
   label: Key editor
@@ -897,7 +921,7 @@ commands:
   volatile: false
   expires: never
   definition: Registered
-  impl_version: 202368a1f00bd87e5c0182904bc26b54
+  impl_version: 39d1583b9c1cf9ad3f34054e1378df17
 - namespace: lui
   name: recipes_editor
   label: Recipes editor
@@ -920,10 +944,32 @@ commands:
     default: !Value ''
     argument_type: string
     gui_info: !TextField 40
+  - name: query_form
+    label: Write queries as
+    description: keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)
+    default: !Value keep
+    argument_type: !Enum
+      name: query_form
+      values:
+      - alias: keep
+        value: !Value keep
+      - alias: pipeline
+        value: !Value pipeline
+      - alias: auto
+        value: !Value auto
+      others_allowed: false
+      value_type: string
+    gui_info: VerticalRadioEnum
+  - name: max_query_length
+    label: Query length limit
+    description: 'With auto: the most characters a query may have before it is written as a pipeline'
+    default: !Value 80
+    argument_type: int
+    gui_info: !TextField 40
   volatile: false
   expires: never
   definition: Registered
-  impl_version: 0791ed1068f6ef7463c94c406add607f
+  impl_version: 0a02bd322add630f812dbf0eafefb8fa
 - namespace: lui
   name: recipe_editor
   label: Recipe editor
@@ -933,10 +979,33 @@ commands:
     label: state
     default: None
     gui_info: !TextField 40
+  arguments:
+  - name: query_form
+    label: Write queries as
+    description: keep (the form a query or pipeline has), pipeline (always), or auto (a pipeline once the query is longer than the limit)
+    default: !Value keep
+    argument_type: !Enum
+      name: query_form
+      values:
+      - alias: keep
+        value: !Value keep
+      - alias: pipeline
+        value: !Value pipeline
+      - alias: auto
+        value: !Value auto
+      others_allowed: false
+      value_type: string
+    gui_info: VerticalRadioEnum
+  - name: max_query_length
+    label: Query length limit
+    description: 'With auto: the most characters a query may have before it is written as a pipeline'
+    default: !Value 80
+    argument_type: int
+    gui_info: !TextField 40
   volatile: false
   expires: never
   definition: Registered
-  impl_version: 9ec351bb869ce0c7ce8b3499e83df53f
+  impl_version: 33296366268835d94b830eb0d2dd1ba6
 - namespace: lui
   name: submit
   label: Submit

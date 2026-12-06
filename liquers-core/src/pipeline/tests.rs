@@ -285,3 +285,20 @@ fn non_finite_and_exact_floats_round_trip() -> Result<(), Box<dyn std::error::Er
     }
     Ok(())
 }
+
+/// `editor-query-form` AC-11 — a pipeline converted from a parsed query serializes no position
+/// once `without_positions` cleared them, nested pipelines included, and stays equal.
+#[test]
+fn without_positions_clears_every_position() -> Result<(), Box<dyn std::error::Error>> {
+    let query = crate::parse::parse_query(
+        "-R/data/sales.csv/-/ns-pl/from_csv/is_in-region-EU-US/head-10/-abc/ns-x/run/eu.csv",
+    )?;
+    let converted = Pipeline::try_from(&query)?;
+    assert!(serde_yaml::to_string(&converted)?.contains("pos:"));
+    let clean = converted.without_positions();
+    let text = serde_yaml::to_string(&clean)?;
+    assert!(!text.contains("pos"), "{text}");
+    assert_eq!(clean, converted);
+    assert_eq!(clean.to_query_text()?, query.encode());
+    Ok(())
+}

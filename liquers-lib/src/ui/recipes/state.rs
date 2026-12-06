@@ -13,7 +13,7 @@ use liquers_core::value::ValueInterface;
 use super::form::{FormChange, FormCommand, RecipeForm};
 use super::rows::{RecipeLabel, RecipeRow, RecipesView, RowSource};
 use super::yaml::parse_recipes;
-use crate::ui::editor::NodeContext;
+use crate::ui::editor::{NodeContext, StoredForm};
 use crate::value::Value;
 
 /// The command a click on a row runs on the clicked node, instead of opening the recipe form
@@ -107,6 +107,9 @@ pub enum RecipesCommand {
     Revert,
     /// Apply immediately (`true`) or on demand (AC-13).
     SetContinuous(bool),
+    /// The form recipes are written in from their next edit, in every recipe window (design
+    /// `editor-query-form`, AC-7).
+    SetStoredForm(StoredForm),
 }
 
 /// What the element must do after a command.
@@ -175,6 +178,8 @@ pub struct RecipesState {
     open_command: Option<OpenCommand>,
     /// The row last clicked while there is an open command, drawn selected.
     selected: Option<String>,
+    /// The form recipes are written in (design `editor-query-form`).
+    stored_form: StoredForm,
 }
 
 /// The `folder/filename` key text of `filename` in `folder` (the root when empty).
@@ -223,6 +228,7 @@ impl RecipesState {
             write_error: None,
             open_command: None,
             selected: None,
+            stored_form: StoredForm::Keep,
         }
     }
 
@@ -244,6 +250,24 @@ impl RecipesState {
     pub fn with_open_command(mut self, open_command: Option<OpenCommand>) -> Self {
         self.open_command = open_command;
         self
+    }
+
+    /// Writes recipes in `form` from their next edit (builder style; design `editor-query-form`).
+    pub fn with_stored_form(mut self, form: StoredForm) -> Self {
+        self.set_stored_form(form);
+        self
+    }
+
+    /// The form recipes are written in.
+    pub fn stored_form(&self) -> StoredForm {
+        self.stored_form
+    }
+
+    fn set_stored_form(&mut self, form: StoredForm) {
+        self.stored_form = form;
+        for open in self.forms.iter_mut() {
+            open.set_stored_form(form);
+        }
     }
 
     /// The command a row click runs, if not the recipe form.
@@ -673,6 +697,7 @@ impl RecipesState {
             .recipe_of(id)
             .ok_or_else(|| Error::general_error(format!("There is no recipe '{id}'.")))?;
         let mut form = RecipeForm::new(id, recipe, self.registry.clone());
+        form.set_stored_form(self.stored_form);
         let folder = self.folder.clone().unwrap_or_default();
         form.set_node_context(self.list().map(|l| NodeContext::new(folder, l.clone(), self.listing())));
         self.forms.push(form);
@@ -791,6 +816,10 @@ impl RecipesState {
         match command {
             RecipesCommand::SetLabel(label) => {
                 self.label = label;
+                Ok(RecipesEffect::None)
+            }
+            RecipesCommand::SetStoredForm(form) => {
+                self.set_stored_form(form);
                 Ok(RecipesEffect::None)
             }
             RecipesCommand::SetView(view) => {

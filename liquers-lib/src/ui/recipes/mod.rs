@@ -17,6 +17,13 @@
 //! instead of opening the recipe form, and the row menu's Edit still opens the form (design
 //! `recipes-editor-open-action`).
 //!
+//! Both elements take a [`StoredForm`](crate::ui::editor::StoredForm)
+//! (`lui/recipes_editor-<namespace>-<command>-<query_form>-<max_query_length>`, the panel's
+//! settings, or `with_stored_form`): the recipe forms then write a recipe as a pipeline, always or
+//! once its query is longer than the limit (design `editor-query-form`). A recipe with argument
+//! overrides keeps a query ([`RecipeForm::form_note`]); one with both a pipeline and a query is
+//! edited as one pipeline.
+//!
 //! # Main components
 //!
 //! - [`RecipesElement`]: the panel, built by `ns-lui/recipes_editor`; [`OpenCommand`]: what a row
@@ -53,6 +60,23 @@
 //! // The working copy changes at once; the write is what the effect asks for.
 //! let effect = state.apply(RecipesCommand::Rename { from: "b.csv".into(), to: "c".into() }).unwrap();
 //! assert!(matches!(effect, RecipesEffect::None | RecipesEffect::Write { .. } | RecipesEffect::SaveTree { .. }));
+//! ```
+//!
+//! Writing recipes as pipelines:
+//!
+//! ```
+//! use liquers_lib::ui::editor::{EditorCommand, StoredForm};
+//! use liquers_lib::ui::recipes::{FormCommand, RecipesCommand, RecipesState};
+//! use liquers_lib::value::Value;
+//!
+//! let mut state = RecipesState::new(Default::default()).with_stored_form(StoredForm::Pipeline);
+//! state.on_snapshot(&Value::from("recipes:\n- {query: -R/data/b.csv/-/b.csv}\n"), None).unwrap();
+//! state.apply(RecipesCommand::Open("b.csv".into())).unwrap();
+//! let edit = FormCommand::Editor(EditorCommand::SetText("-R/data/c.csv/-/b.csv".into()));
+//! state.apply(RecipesCommand::Form { id: "b.csv".into(), command: edit }).unwrap();
+//! let recipe = state.list().unwrap().get("b.csv").unwrap().clone();
+//! assert!(recipe.query.is_empty());
+//! assert_eq!(recipe.pipeline.unwrap().filename.as_deref(), Some("b.csv"));
 //! ```
 
 mod element;
