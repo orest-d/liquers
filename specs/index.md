@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 273
+Total rows: 274
 - P1: 1
 - P2: 69
-- P3: 203
+- P3: 204
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -223,6 +223,7 @@ Total rows: 273
 | [`PY-CANNOT-INSPECT-THE-DEPENDENCY-MANAGER`](issues/PY-CANNOT-INSPECT-THE-DEPENDENCY-MANAGER.md) | feature | Python cannot inspect the dependency manager | draft |  |  | P3 | M | py |  | 2026-11-14 |
 | [`PY-EXIT-WITH-UNCANCELLABLE-COMMAND-CRASHES-BEFORE-3-14`](issues/PY-EXIT-WITH-UNCANCELLABLE-COMMAND-CRASHES-BEFORE-3-14.md) | issue | Exiting Python while a command ignores cancellation can still abort the process before CPython 3.14 | draft |  |  | P3 | M | py |  | 2026-10-31 |
 | [`QUERY-COST-IS-UNKNOWN-TO-THE-UI`](issues/QUERY-COST-IS-UNKNOWN-TO-THE-UI.md) | feature | The UI cannot tell an expensive query from a cheap one, so an element's update mode cannot follow it | draft |  |  | P3 | M | lib/ui;core/commands |  | 2026-11-24 |
+| [`QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE`](issues/QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE.md) | feature | The query editor and the recipe form cannot store a query as a pipeline, however long it gets | in_progress |  |  | P3 | M | lib/ui;lib/egui | [design](design/editor-query-form/DESIGN.md) | 2026-12-06 |
 | [`RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS`](issues/RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS.md) | feature | Python and JavaScript cannot validate or edit a recipe tree | draft |  |  | P3 | M | py;web |  | 2026-11-22 |
 | [`TEMPLATE-ERROR-AT-QUERY-LEVEL-LOSES-THE-TEMPLATE-POSITION`](issues/TEMPLATE-ERROR-AT-QUERY-LEVEL-LOSES-THE-TEMPLATE-POSITION.md) | issue | A template error raised through a query reports the position in the query, not in the template | draft |  |  | P3 | M | lib/commands |  | 2026-11-10 |
 | [`TEMPLATE-HAS-NO-MDBOOK-INCLUDE-SYNTAX`](issues/TEMPLATE-HAS-NO-MDBOOK-INCLUDE-SYNTAX.md) | feature | Liquers templates cannot read mdBook's {{#include}} syntax | draft |  |  | P3 | M | lib/commands;docs |  | 2026-11-01 |

@@ -422,6 +422,7 @@ deliberately folded behind a broader line.
 - design `docs-link-check-code-spans`
 - design `docs-tooling-tests-in-ci`
 - design `documentation-currentness-small-fixes`
+- design `editor-query-form`
 - design `enum-alternative-labels`
 - design `environment-orderly-shutdown`
 - design `error-store-name-payload`
@@ -706,6 +707,7 @@ deliberately folded behind a broader line.
 - feature `QUERY-CANNOT-CHOOSE-A-DATA-FORMAT`
 - feature `QUERY-CANNOT-MARK-CACHED-INTERMEDIATES`
 - feature `QUERY-COST-IS-UNKNOWN-TO-THE-UI`
+- feature `QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE`
 - feature `RECIPE-TREE-CANNOT-BE-EXPORTED-AS-AN-ARCHIVE`
 - feature `RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS`
 - feature `RECORD-FIELD-TYPE-HAS-NO-DECIMAL`
