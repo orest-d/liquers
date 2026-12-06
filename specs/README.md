@@ -422,6 +422,7 @@ deliberately folded behind a broader line.
 - design `docs-link-check-code-spans`
 - design `docs-tooling-tests-in-ci`
 - design `documentation-currentness-small-fixes`
+- design `editor-preview-split`
 - design `editor-query-form`
 - design `enum-alternative-labels`
 - design `environment-orderly-shutdown`
@@ -669,6 +670,7 @@ deliberately folded behind a broader line.
 - feature `DEPENDENCY-ANALYSIS-REWALKS-UPSTREAM-PER-EVALUATION`
 - feature `DEPENDENCY-ANALYSIS-SUMMARIES-NOT-REUSED-ACROSS-EVALUATIONS`
 - feature `DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS`
+- feature `EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN`
 - feature `EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE`
 - feature `EDITOR-HAS-NO-KEY-TO-DISCARD-A-PREVIEW`
 - feature `ENVIRONMENT-ORDERLY-SHUTDOWN`

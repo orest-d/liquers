@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 274
+Total rows: 275
 - P1: 1
 - P2: 69
-- P3: 204
+- P3: 205
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -212,6 +212,7 @@ Total rows: 274
 | [`AGENT-MEMORY-HAS-NO-MIGRATE-COMMAND`](issues/AGENT-MEMORY-HAS-NO-MIGRATE-COMMAND.md) | feature | Agent memory schema changes are applied by hand, with no migrate command | draft |  |  | P3 | M | lib/commands | [brainstorm](design/agent-memory-mvp/brainstorm-workflow-improvements.md)  [execution](design/agent-memory-mvp/execution-plan.md)  [interfaces](design/agent-memory-mvp/interfaces-and-mcp.md)  [memory](design/agent-memory-mvp/memory-systems-survey.md)  [migration](design/agent-memory-mvp/migration-guide-draft.md)  [phase1](design/agent-memory-mvp/phase1-high-level-design.md)  [phase2](design/agent-memory-mvp/phase2-architecture.md)  [phase3](design/agent-memory-mvp/phase3-examples.md)  [phase4](design/agent-memory-mvp/phase4-implementation.md)  [phase5](design/agent-memory-mvp/phase5-documentation.md)  [service](design/agent-memory-mvp/service-specification.md)  [template](design/agent-memory-mvp/template-language-evaluation.md)  [tiers](design/agent-memory-mvp/tiers-and-storage.md)  [workbench](design/agent-memory-mvp/workbench-direction.md)  [workflow](design/agent-memory-mvp/workflow-porting.md)  | 2026-10-17 |
 | [`COMMANDS-HAVE-NO-TOOL-PALETTE`](issues/COMMANDS-HAVE-NO-TOOL-PALETTE.md) | feature | Commands cannot be offered as a palette of tool buttons | draft |  |  | P3 | M | lib/ui |  | 2026-11-21 |
 | [`DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS`](issues/DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS.md) | feature | The documentation site publishes only the latest main, with no documentation per release | draft |  |  | P3 | M | docs;build |  | 2026-11-09 |
+| [`EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN`](issues/EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN.md) | feature | An editor shown with its value preview cannot be resized against it, and neither side can be hidden | in_progress |  |  | P3 | M | lib/ui;lib/egui | [design](design/editor-preview-split/DESIGN.md) | 2026-12-06 |
 | [`EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE`](issues/EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE.md) | feature | The query and pipeline editor shows a nested pipeline element read-only | draft |  |  | P3 | M | lib/ui |  | 2026-11-17 |
 | [`ICON-SETS-OTHER-THAN-PHOSPHOR-ARE-NOT-DRAWN`](issues/ICON-SETS-OTHER-THAN-PHOSPHOR-ARE-NOT-DRAWN.md) | feature | Renderers draw only Phosphor set icons; a theme cannot supply another icon set | draft |  |  | P3 | M | lib/ui;lib/egui | [phase1](design/query-editor-ergonomics/phase1-high-level-design.md)  [phase2](design/query-editor-ergonomics/phase2-architecture.md)  [phase3](design/query-editor-ergonomics/phase3-examples.md)  [phase4](design/query-editor-ergonomics/phase4-implementation.md)  [phase5](design/query-editor-ergonomics/phase5-documentation.md)  [reference](design/query-editor-ergonomics/reference-design.md)  [theme](design/query-editor-ergonomics/theme-formats.md)  | 2026-11-22 |
 | [`KEY-NAMES-CANNOT-HOLD-COMMON-WEB-FILENAMES`](issues/KEY-NAMES-CANNOT-HOLD-COMMON-WEB-FILENAMES.md) | issue | Key names cannot hold filenames common in web applications, so such files cannot be stored or served | draft |  |  | P3 | M | core/query;axum |  | 2026-11-06 |
