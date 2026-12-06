@@ -586,6 +586,36 @@ mod steps {
         serde_yaml::from_slice(&bytes).unwrap()
     }
 
+    fn recipe_from(value: &Value) -> liquers_core::recipes::Recipe {
+        serde_json::from_value(value.try_into_json_value().unwrap()).unwrap()
+    }
+
+    /// `editor-query-form`: the query field takes a pipeline (the recipe becomes one defined by
+    /// that pipeline, read back the same way) and a query again; overrides refuse a pipeline.
+    #[test]
+    fn query_field_takes_a_pipeline_and_a_query_again() {
+        use liquers_core::pipeline::Pipeline;
+        use liquers_core::recipes::Recipe;
+        let step = QueryFieldStep;
+        let pipeline = Pipeline::from_query_text(QUERY).unwrap();
+        let parent = Value::from_recipe(Recipe { query: QUERY.into(), ..Default::default() });
+        let written = ProjectionStep::<Value>::put(&step, &parent, Value::from_pipeline(pipeline.clone())).unwrap();
+        let recipe = recipe_from(&written);
+        assert!(recipe.query.is_empty());
+        assert_eq!(recipe.pipeline.as_ref(), Some(&pipeline));
+        let read = ProjectionStep::<Value>::get(&step, &written).unwrap().expect("the pipeline");
+        assert_eq!(read.try_into_pipeline().unwrap(), pipeline);
+        let query = liquers_core::parse::parse_query(QUERY).unwrap();
+        let back = ProjectionStep::<Value>::put(&step, &written, Value::from_query(&query)).unwrap();
+        let recipe = recipe_from(&back);
+        assert_eq!(recipe.query, QUERY);
+        assert!(recipe.pipeline.is_none());
+        let mut with_overrides = Recipe { query: QUERY.into(), ..Default::default() };
+        with_overrides.arguments.insert("n".into(), serde_json::json!(5));
+        let parent = Value::from_recipe(with_overrides);
+        assert!(ProjectionStep::<Value>::put(&step, &parent, Value::from_pipeline(pipeline)).is_err());
+    }
+
     #[tokio::test]
     async fn recipe_argument_projection_reads_part_and_hints() {
         let envref = env().await;

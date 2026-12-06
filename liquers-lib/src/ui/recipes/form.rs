@@ -220,6 +220,7 @@ impl RecipeForm {
 
     fn apply_inner(&mut self, command: FormCommand) -> Result<FormChange, Error> {
         let mut recipe = self.recipe.clone();
+        let mut converted = false;
         match command {
             FormCommand::SetTitle(title) => recipe.title = title,
             FormCommand::SetDescription(description) => recipe.description = description,
@@ -237,6 +238,20 @@ impl RecipeForm {
                     return Err(Error::general_error("an override needs an argument name".to_owned()));
                 }
                 let value = serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text));
+                // An override needs a query: a recipe defined by a pipeline alone becomes its
+                // query first, or the override is refused (design `editor-query-form`).
+                if recipe.query.is_empty() {
+                    if let Some(pipeline) = recipe.pipeline.take() {
+                        recipe.query = pipeline.to_query_with(&self.registry).map_err(|e| {
+                            Error::general_error(format!(
+                                "an override needs a query, and the recipe's pipeline has none: {}",
+                                e.message
+                            ))
+                        })?
+                        .encode();
+                        converted = true;
+                    }
+                }
                 recipe.arguments.insert(name, value);
             }
             FormCommand::RemoveOverride(name) => {
@@ -288,9 +303,14 @@ impl RecipeForm {
                 | EditorEffect::ClearPreview => return Ok(FormChange::None),
             },
         }
-        self.recipe = recipe.clone();
-        // An override added or removed changes the form the query is written in.
-        self.query.set_stored_form(self.effective_form());
+        if converted {
+            // The recipe is a query now: the editor reloads it as one.
+            self.reload(recipe.clone());
+        } else {
+            self.recipe = recipe.clone();
+            // An override added or removed changes the form the query is written in.
+            self.query.set_stored_form(self.effective_form());
+        }
         Ok(FormChange::Recipe(recipe))
     }
 

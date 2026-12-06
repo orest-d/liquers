@@ -3,7 +3,7 @@ title: Value Accessors
 kind: reference
 audience: internal
 area: [core/value, core/assets, core/query, lib/value, axum, py, web]
-reviewed: 2026-11-24
+reviewed: 2026-12-06
 ---
 
 # Value Accessors
@@ -218,7 +218,7 @@ Core (`liquers-core/src/accessor/steps.rs`):
 | `ItemStep(index)` | an item of a list | anchor: the index and the list length, so an insertion or a removal invalidates the item projections of that list |
 | `RecipeStep(index)` | a recipe of a `recipes.yaml` (a `recipes:` list or a bare list), as `Value::Recipe` | reports the recipe's `arguments` and `links` as overridden |
 | `RecipeFileStep(filename)` | the recipe of a `recipes.yaml` whose query produces `filename`, as `Value::Recipe` | found by filename, so it follows its recipe when the list is reordered; a `put` that changes the filename is refused (a rename goes through `TreeEditor::rename`); anchor: the filename |
-| `QueryFieldStep` | a recipe's query, as a query value | |
+| `QueryFieldStep` | a recipe's query, as a query value; for a recipe defined by a pipeline alone, that pipeline. A pipeline written to it makes the recipe one defined by that pipeline (refused with overrides, or with a pipeline before the query); a query written to a pipeline-only recipe replaces the pipeline | |
 | `PipelineFieldStep` | a recipe's pipeline | |
 | `ActionStep(index)` | one action of a query or pipeline, as a one-element pipeline in the parent's realm | element 0 is a query's resource; anchor: element count and command, so an inserted step or a renamed command invalidates it |
 | `ArgumentStep(name)` | one argument of the first action, as its JSON value | an argument the action does not give reads as `none`, and setting `none` unsets it; a set goes through `ActionEditor::set`, so a wrong type or an unknown argument is refused and nothing is written |
@@ -306,6 +306,7 @@ spawn it on construction. Contracts of each integration: [`PYTHON_INTEGRATION.md
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-06 | §6 `QueryFieldStep` reads and writes a pipeline-only recipe's pipeline, so a query editor set to store pipelines can write through it. That row reviewed against the implementation. | `design/editor-query-form/` |
 | 2026-11-16 | Created: roots and projections, the hub, fingerprints and conflicts, events, the first-class accessors, the steps, the `acc` commands, the web routes and the Python and JavaScript wrappers. | `design/settable-value-accessor/` |
 | 2026-11-16 | Review fixes: a wrapper projection's `set` checks its last-seen fingerprint; the WebSocket reads the root on connect; the record steps keep row identity and sources. | PR #274 review |
 | 2026-11-24 | §6–7: `RecipeFileStep` and `acc/recipe_file-<filename>`, a recipe by filename. Those rows reviewed against the implementation. | `design/recipes-editor/` |

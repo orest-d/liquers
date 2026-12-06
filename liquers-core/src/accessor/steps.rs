@@ -389,7 +389,8 @@ impl<V: ValueInterface> ProjectionStep<V> for RecipeFileStep {
     }
 }
 
-/// A recipe's query, as `Value::Query`; absent for a recipe defined by a pipeline.
+/// A recipe's definition for a query editor: its query as `Value::Query`, or, for a recipe
+/// defined by a pipeline alone, that pipeline; absent for an empty recipe.
 #[derive(Debug, Clone, Default)]
 pub struct QueryFieldStep;
 
@@ -399,14 +400,43 @@ impl<V: ValueInterface> ProjectionStep<V> for QueryFieldStep {
     }
     fn get(&self, parent: &V) -> Result<Option<V>, Error> {
         let recipe = recipe_of(parent)?;
-        if recipe.query.is_empty() {
-            return Ok(None);
+        match (recipe.query.is_empty(), recipe.pipeline.clone()) {
+            // A recipe defined by a pipeline alone: that pipeline is its definition.
+            (true, Some(pipeline)) => Ok(Some(V::from_pipeline(pipeline))),
+            (true, None) => Ok(None),
+            (false, Some(_)) | (false, None) => Ok(Some(V::from_query(&recipe.get_query()?))),
         }
-        Ok(Some(V::from_query(&recipe.get_query()?)))
     }
+    /// A query replaces the query; on a recipe defined by a pipeline alone it replaces that
+    /// pipeline. A pipeline makes the recipe one defined by that pipeline alone, which a recipe
+    /// with argument or link overrides (they need a query) or with a pipeline before its query
+    /// refuses (design `editor-query-form`).
     fn put(&self, parent: &V, part: V) -> Result<V, Error> {
         let mut recipe = recipe_of(parent)?;
-        recipe.query = part.try_into_query()?.encode();
+        let pipeline_only = recipe.query.is_empty() && recipe.pipeline.is_some();
+        match part.try_into_query() {
+            Ok(query) => {
+                recipe.query = query.encode();
+                if pipeline_only {
+                    recipe.pipeline = None;
+                }
+            }
+            Err(_) => {
+                let pipeline = part.try_into_pipeline()?;
+                if recipe.has_arguments() {
+                    return Err(Error::general_error(
+                        "a recipe with argument or link overrides needs a query, not a pipeline".to_string(),
+                    ));
+                }
+                if recipe.pipeline.is_some() && !pipeline_only {
+                    return Err(Error::general_error(
+                        "the recipe has a pipeline before its query: write its pipeline part instead".to_string(),
+                    ));
+                }
+                recipe.pipeline = Some(pipeline);
+                recipe.query = String::new();
+            }
+        }
         Ok(V::from_recipe(recipe))
     }
     fn describe(&self, _parent: &V) -> Result<PartDescription, Error> {

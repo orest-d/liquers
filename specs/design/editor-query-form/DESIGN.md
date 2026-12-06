@@ -310,6 +310,13 @@ by the tests of Phase 3, all passing (`cargo test -p liquers-lib --lib --tests`,
 - The recipe form shows `RecipeForm::form_note` when overrides keep a query (egui: under "Query";
   browser: `small.lq-recipe-note`).
 
+- Review (Codex, PR #294): adding an override to a recipe written as a pipeline left an invalid
+  recipe; `SetOverride` now turns it back into its query, or refuses when it has none
+  (`override_turns_a_pipeline_recipe_back_into_a_query`). A query editor bound to a recipe's
+  `/query` accessor could not write a pipeline; `QueryFieldStep` now reads and writes a
+  pipeline-only recipe's pipeline (`query_field_takes_a_pipeline_and_a_query_again`,
+  `VALUE_ACCESSORS.md` §6).
+
 ### Documents and module docs
 
 - `reference/UI_INTERFACE_FSD.md` §Editors and §Recipe editors (stored form), History row, reviewed.

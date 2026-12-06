@@ -36,7 +36,9 @@ fn registry() -> Arc<CommandMetadataRegistry> {
     m.argument_type = ArgumentType::Node(NodeArgument::new("mat"));
     material.with_argument(m);
     cmr.add_command(&material);
-    cmr.add_command(&CommandMetadata::new("head"));
+    let mut head = CommandMetadata::new("head");
+    head.with_argument(ArgumentInfo::integer_argument("n", false).with_default(5));
+    cmr.add_command(&head);
     Arc::new(cmr)
 }
 
@@ -841,4 +843,25 @@ fn recipes_element_keeps_its_stored_form() {
     let single = RecipeElement::new("r", EditorBinding::Memory(String::new())).with_stored_form(StoredForm::Pipeline);
     let back: RecipeElement = serde_json::from_str(&serde_json::to_string(&single).expect("s")).expect("d");
     assert_eq!(back.stored_form(), StoredForm::Pipeline);
+}
+
+/// editor-query-form AC-1 (review): an override added to a recipe written as a pipeline turns it
+/// back into a query, so the recipe stays valid.
+#[test]
+fn override_turns_a_pipeline_recipe_back_into_a_query() {
+    let mut state = panel(FLAT).with_stored_form(StoredForm::Pipeline);
+    state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
+    state.apply(set_text("a.csv", "-R/data/x.csv/-/head/head")).expect("pipeline");
+    assert!(recipe(&state, "a.csv").pipeline.is_some());
+    state.on_written(fp(2));
+    state
+        .apply(form_command("a.csv", FormCommand::SetOverride { name: "n".into(), text: "3".into() }))
+        .expect("override");
+    let written = recipe(&state, "a.csv");
+    assert_eq!(written.query, "-R/data/x.csv/-/head/head/a.csv");
+    assert!(written.pipeline.is_none());
+    assert!(written.combined_pipeline().is_ok());
+    let form = state.form("a.csv").expect("form");
+    assert!(form.form_note().is_some());
+    assert_eq!(form.query_editor().tree().text, "-R/data/x.csv/-/head/head/a.csv");
 }
