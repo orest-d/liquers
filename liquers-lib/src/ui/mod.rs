@@ -65,6 +65,7 @@ pub mod resolve;
 pub mod native;
 pub mod runner;
 pub mod shortcuts;
+pub mod split;
 pub mod theme;
 pub mod ui_context;
 #[cfg(feature = "webui")]

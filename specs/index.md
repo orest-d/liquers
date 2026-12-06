@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 274
+Total rows: 278
 - P1: 1
 - P2: 69
-- P3: 204
+- P3: 208
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -125,6 +125,7 @@ Total rows: 274
 | [`GUIDE-SECTION-ANCHORS-DIFFER-BETWEEN-RENDERERS`](issues/GUIDE-SECTION-ANCHORS-DIFFER-BETWEEN-RENDERERS.md) | issue | Section links between chapters break in the EPUB and PDF | draft |  |  | P3 | S | docs |  | 2026-11-01 |
 | [`LANGUAGE-EXCEPTION-FIELDS-LOST-IN-TRANSPORT`](issues/LANGUAGE-EXCEPTION-FIELDS-LOST-IN-TRANSPORT.md) | issue | Language exception class and stack are lost in transport | accepted |  |  | P3 | S | web |  | 2026-08-08 |
 | [`LANGUAGE-GUIDE-PIPELINE-COVERAGE-INCOMPLETE`](issues/LANGUAGE-GUIDE-PIPELINE-COVERAGE-INCOMPLETE.md) | issue | The Language Integration Guide's PIPELINE feature is missing from the profiles, the value bridge and the reference tests | draft |  |  | P3 | S | docs |  | 2026-11-04 |
+| [`LAYOUT-SPEC-HAS-NO-SPLIT`](issues/LAYOUT-SPEC-HAS-NO-SPLIT.md) | feature | A UI spec cannot lay out two elements with a draggable boundary between them | draft |  |  | P3 | S | lib/ui;lib/egui |  | 2026-12-06 |
 | [`LIQUERS-DOCS-DUPLICATES-MARKDOWN-PARSING`](issues/LIQUERS-DOCS-DUPLICATES-MARKDOWN-PARSING.md) | issue | liquers-docs parses Markdown with its own helpers instead of liquers-markdown | draft |  |  | P3 | S | docs |  | 2026-11-01 |
 | [`MEMORY-STORE-RAW-WRITE-IS-NOT-SEARCHED`](issues/MEMORY-STORE-RAW-WRITE-IS-NOT-SEARCHED.md) | issue | A file written with Store.set into a memory store is listed but its content is not searched | draft |  |  | P3 | S | core/store |  | 2026-11-09 |
 | [`PIPELINE-COMMAND-OPERAND-TYPES-UNCHECKED`](issues/PIPELINE-COMMAND-OPERAND-TYPES-UNCHECKED.md) | issue | A pipeline command's placeholder operand types and GUI info are not checked or inferred | draft |  |  | P3 | S | core/commands | [notation](design/composite-command-definition/notation-and-integration.md)  [phase1](design/composite-command-definition/phase1-high-level-design.md)  [phase2](design/composite-command-definition/phase2-architecture.md)  [phase3](design/composite-command-definition/phase3-examples.md)  [phase4](design/composite-command-definition/phase4-implementation.md)  [phase5](design/composite-command-definition/phase5-documentation.md)  [pipeline](design/composite-command-definition/pipeline-and-plan.md)  [pipeline](design/composite-command-definition/pipeline-structure-and-sources.md)  [recipe](design/composite-command-definition/recipe-and-pipeline-structures.md)  | 2026-11-04 |
@@ -150,6 +151,7 @@ Total rows: 274
 | [`TOP-LEVEL-RELATIVE-RESOURCE-QUERY-LOOKS-UP-A-RELATIVE-RECIPES-KEY`](issues/TOP-LEVEL-RELATIVE-RESOURCE-QUERY-LOOKS-UP-A-RELATIVE-RECIPES-KEY.md) | issue | A top-level query reading a relative key fails on './recipes.yaml', while its pipeline form resolves the key | draft |  |  | P3 | S | core/assets |  | 2026-11-04 |
 | [`UI-DOCUMENT-CANNOT-NAME-ITS-THEME`](issues/UI-DOCUMENT-CANNOT-NAME-ITS-THEME.md) | feature | A saved UI document cannot name the theme, colour mode or density it opens with | draft |  |  | P3 | S | lib/ui |  | 2026-11-21 |
 | [`UI-ELEMENT-KEEPS-AN-EXPIRED-VALUE-AND-NEVER-RE-REQUESTS`](issues/UI-ELEMENT-KEEPS-AN-EXPIRED-VALUE-AND-NEVER-RE-REQUESTS.md) | issue | A UI element keeps an expired asset's value and never requests the query again | draft |  |  | P3 | S | lib/ui |  | 2026-11-15 |
+| [`UI-SPEC-LAYOUT-LOGS-EVERY-FRAME`](issues/UI-SPEC-LAYOUT-LOGS-EVERY-FRAME.md) | issue | A horizontal UI-spec layout writes two lines to stderr on every egui frame | draft |  |  | P3 | S | lib/ui |  | 2026-12-06 |
 | [`VALIDATE-PHASE-COMPACT-SIZE-IGNORES-SOURCE-COMPLEXITY`](issues/VALIDATE-PHASE-COMPACT-SIZE-IGNORES-SOURCE-COMPLEXITY.md) | issue | validate_phase.py checks every compact design against the M size limit | draft |  |  | P3 | S | docs;build |  | 2026-10-27 |
 | [`VALIDATE-PHASE-PHASE1-SIZE-COUNTS-EXCLUDED-SECTIONS`](issues/VALIDATE-PHASE-PHASE1-SIZE-COUNTS-EXCLUDED-SECTIONS.md) | issue | validate_phase.py counts the problem example and readiness section against Phase 1's size limit | draft |  |  | P3 | S | docs |  | 2026-10-31 |
 | [`VALUE-DISPLAY-DOC-EXAMPLE-FAILS`](issues/VALUE-DISPLAY-DOC-EXAMPLE-FAILS.md) | issue | The value display's module example fails - a late snapshot of the old query is Settled, not Ignored | draft |  |  | P3 | S | lib/ui |  | 2026-12-06 |
@@ -161,6 +163,7 @@ Total rows: 274
 | [`WEB-ONEVENT-SHOW-GUARD-IGNORES-THE-MOUNT`](issues/WEB-ONEVENT-SHOW-GUARD-IGNORES-THE-MOUNT.md) | issue | show() from an onEvent is refused for the same handle number in another mount | draft |  |  | P3 | S | web |  | 2026-10-31 |
 | [`WEB-PAGE-CANNOT-PASS-A-PIPELINE-VALUE`](issues/WEB-PAGE-CANNOT-PASS-A-PIPELINE-VALUE.md) | feature | A page cannot pass a pipeline to a command as a value | draft |  |  | P3 | S | web |  | 2026-11-04 |
 | [`WEB-PIPELINE-EDITOR-HAS-NO-DEFINITION-MODE`](issues/WEB-PIPELINE-EDITOR-HAS-NO-DEFINITION-MODE.md) | feature | The JavaScript pipeline editors have no command-definition mode, so they refuse placeholders | draft |  |  | P3 | S | web |  | 2026-11-04 |
+| [`WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST`](issues/WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST.md) | issue | Dragging the editor/preview boundary in the browser is not exercised by any test | draft |  |  | P3 | S | lib/ui;web |  | 2026-12-06 |
 | [`WEB-UNREGISTER-DEPENDS-ON-FIRST-EVALUATION`](issues/WEB-UNREGISTER-DEPENDS-ON-FIRST-EVALUATION.md) | issue | unregisterCommand removes a built-in command before the first evaluation but not after it | draft |  |  | P3 | S | web |  | 2026-10-26 |
 | [`WEBUI-SHORTCUTS-RUN-IN-EVERY-MOUNT`](issues/WEBUI-SHORTCUTS-RUN-IN-EVERY-MOUNT.md) | issue | With two web UI mounts on one page, an unfocused menu shortcut runs in both | draft |  |  | P3 | S | lib/ui;web |  | 2026-10-31 |
 | [`DEPENDENCY-ANALYSIS-REWALKS-UPSTREAM-PER-EVALUATION`](issues/DEPENDENCY-ANALYSIS-REWALKS-UPSTREAM-PER-EVALUATION.md) | feature | Each plan analysis re-walks the whole upstream recipe graph | draft | ready | not-eligible | P3 | M | core/plan;core/assets | [design](design/payload-requirement-skips-dependency-analysis/DESIGN.md) | 2026-10-08 |
@@ -224,6 +227,7 @@ Total rows: 274
 | [`PY-CANNOT-INSPECT-THE-DEPENDENCY-MANAGER`](issues/PY-CANNOT-INSPECT-THE-DEPENDENCY-MANAGER.md) | feature | Python cannot inspect the dependency manager | draft |  |  | P3 | M | py |  | 2026-11-14 |
 | [`PY-EXIT-WITH-UNCANCELLABLE-COMMAND-CRASHES-BEFORE-3-14`](issues/PY-EXIT-WITH-UNCANCELLABLE-COMMAND-CRASHES-BEFORE-3-14.md) | issue | Exiting Python while a command ignores cancellation can still abort the process before CPython 3.14 | draft |  |  | P3 | M | py |  | 2026-10-31 |
 | [`QUERY-COST-IS-UNKNOWN-TO-THE-UI`](issues/QUERY-COST-IS-UNKNOWN-TO-THE-UI.md) | feature | The UI cannot tell an expensive query from a cheap one, so an element's update mode cannot follow it | draft |  |  | P3 | M | lib/ui;core/commands |  | 2026-11-24 |
+| [`RECIPE-FORM-HAS-NO-PREVIEW`](issues/RECIPE-FORM-HAS-NO-PREVIEW.md) | feature | The recipe form shows no preview of the recipe it edits | draft |  |  | P3 | M | lib/ui;lib/egui |  | 2026-12-06 |
 | [`RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS`](issues/RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS.md) | feature | Python and JavaScript cannot validate or edit a recipe tree | draft |  |  | P3 | M | py;web |  | 2026-11-22 |
 | [`TEMPLATE-ERROR-AT-QUERY-LEVEL-LOSES-THE-TEMPLATE-POSITION`](issues/TEMPLATE-ERROR-AT-QUERY-LEVEL-LOSES-THE-TEMPLATE-POSITION.md) | issue | A template error raised through a query reports the position in the query, not in the template | draft |  |  | P3 | M | lib/commands |  | 2026-11-10 |
 | [`TEMPLATE-HAS-NO-MDBOOK-INCLUDE-SYNTAX`](issues/TEMPLATE-HAS-NO-MDBOOK-INCLUDE-SYNTAX.md) | feature | Liquers templates cannot read mdBook's {{#include}} syntax | draft |  |  | P3 | M | lib/commands;docs |  | 2026-11-01 |

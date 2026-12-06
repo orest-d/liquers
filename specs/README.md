@@ -422,6 +422,7 @@ deliberately folded behind a broader line.
 - design `docs-link-check-code-spans`
 - design `docs-tooling-tests-in-ci`
 - design `documentation-currentness-small-fixes`
+- design `editor-preview-split`
 - design `editor-query-form`
 - design `enum-alternative-labels`
 - design `environment-orderly-shutdown`
@@ -681,6 +682,7 @@ deliberately folded behind a broader line.
 - feature `ISSUE-REPORT-PLAN-AND-METADATA-LOGGING`
 - feature `LANGUAGE-STORE-CONFIG-FUNCTION-NOT-DEFINABLE`
 - feature `LANGUAGE-STORE-TYPE-NOT-DEFINABLE`
+- feature `LAYOUT-SPEC-HAS-NO-SPLIT`
 - feature `LIB-RECIPE-PROVIDERS-HAVE-NO-VALIDATION-CLI`
 - feature `LIQUERS-DOCS-HAS-NO-LIVE-PREVIEW`
 - feature `MANIFEST-TEMPLATE-BATCH-ONLY-AT-THE-END-OF-THE-QUERY`
@@ -707,6 +709,7 @@ deliberately folded behind a broader line.
 - feature `QUERY-CANNOT-CHOOSE-A-DATA-FORMAT`
 - feature `QUERY-CANNOT-MARK-CACHED-INTERMEDIATES`
 - feature `QUERY-COST-IS-UNKNOWN-TO-THE-UI`
+- feature `RECIPE-FORM-HAS-NO-PREVIEW`
 - feature `RECIPE-TREE-CANNOT-BE-EXPORTED-AS-AN-ARCHIVE`
 - feature `RECIPE-TREES-NOT-IN-LANGUAGE-BINDINGS`
 - feature `RECORD-FIELD-TYPE-HAS-NO-DECIMAL`

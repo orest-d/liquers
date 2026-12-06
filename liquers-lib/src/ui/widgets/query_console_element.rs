@@ -2,8 +2,9 @@
 //!
 //! The console holds a query text with history, shows the evaluated value or its metadata, offers
 //! the next presets of the last command, and opens an editor panel from its edit (pencil) button:
-//! an editor (`ui::editor::EditorState`) of the whole query, drawn as a narrow column beside the
-//! value, in Simple mode (the last action) or Advanced mode (every step, all collapsed but one).
+//! an editor (`ui::editor::EditorState`) of the whole query, drawn as a pane beside the value
+//! with a boundary the user drags (`ui::split`, design `editor-preview-split`; the value pane has
+//! a toggle of its own, and one pane is always shown), in Simple mode (the last action) or Advanced mode (every step, all collapsed but one).
 //! The panel does not repeat the query text; `Ctrl+J` in the console's query field opens the
 //! panel on the step under the cursor, in Advanced mode when that is not the last action.
 //!
@@ -26,7 +27,9 @@
 //!
 //! - [`QueryConsoleElement`]: the element; `show_parameters`, `parameters_tree` and
 //!   `apply_parameter_commands` drive the editor panel (still called the Parameters panel in
-//!   the API); `update_mode`, `set_update_mode` and `check_mark_enabled` the update modes.
+//!   the API); `update_mode`, `set_update_mode` and `check_mark_enabled` the update modes;
+//!   `split` / `set_split`, `value_shown` / `set_value_shown` and `panes` the split of the editor
+//!   and the value.
 //!
 //! # Where it is used
 //!
@@ -53,6 +56,9 @@
 //! assert_eq!(console.update_mode(), UpdateMode::OnDemand);
 //! // Nothing evaluated yet: ✓ would evaluate the text.
 //! assert!(console.check_mark_enabled());
+//! // Hiding the value opens the editor, so one pane is always shown.
+//! console.set_value_shown(false);
+//! assert!(console.show_parameters());
 //! ```
 
 use std::sync::Arc;
@@ -76,6 +82,7 @@ use crate::ui::theme::Density;
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::event::{UIEvent, UIEventKind};
 use crate::ui::handle::UIHandle;
+use crate::ui::split::SplitLayout;
 use crate::ui::message::AppMessage;
 use crate::ui::ui_context::UIContext;
 use crate::ui::widgets::value_display::{DisplayTimer, SnapshotOutcome, ValueDisplay};
@@ -85,6 +92,8 @@ use crate::value::Value;
 /// The event Enter in a Parameters panel field sends in the browser: it edits the query and never
 /// submits it, unlike the console's own `Submit` (Enter in the query input, ✓).
 const PARAMETERS_SUBMIT: &str = "qc:apply";
+/// Shows or hides the value pane beside the editor (design `editor-preview-split`).
+const VALUE_TOGGLE: &str = "qc:value";
 /// ✓: applies the query text (as Enter does).
 const UPDATE_EVENT: &str = "qc:update";
 /// `qc:mode::<name>`: switches the update mode.
@@ -154,6 +163,14 @@ pub struct QueryConsoleElement {
     /// Whether the Parameters panel (an editor of the whole query) is open.
     #[serde(default)]
     show_parameters: bool,
+
+    /// Where the editor is beside the value, and its size (design `editor-preview-split`).
+    #[serde(default)]
+    split: SplitLayout,
+
+    /// The value pane hidden while the editor is open.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    value_hidden: bool,
 
     /// The Parameters panel's mode (AC-12): Simple, the last action, unless switched.
     #[serde(default)]
@@ -234,6 +251,8 @@ impl QueryConsoleElement {
             volatile_pending: None,
             next_presets: Vec::new(),
             show_parameters: false,
+            split: SplitLayout::default(),
+            value_hidden: false,
             mode: EditorMode::Simple,
             density: None,
             theme: None,
@@ -256,6 +275,39 @@ impl QueryConsoleElement {
             self.open_card = None;
         }
         self.show_parameters = on;
+        // Closing the editor brings the value back, so that one pane is always shown.
+        if !on {
+            self.value_hidden = false;
+        }
+    }
+
+    /// Whether the value pane is shown (always, while the Parameters panel is closed).
+    pub fn value_shown(&self) -> bool {
+        !self.value_hidden || !self.show_parameters
+    }
+
+    /// Shows or hides the value pane; hiding it opens the Parameters panel, so that one pane is
+    /// always shown.
+    pub fn set_value_shown(&mut self, on: bool) {
+        if !on && !self.show_parameters {
+            self.set_show_parameters(true);
+        }
+        self.value_hidden = !on;
+    }
+
+    /// Where the editor is beside the value, and its size.
+    pub fn split(&self) -> &SplitLayout {
+        &self.split
+    }
+
+    /// Sets where the editor is beside the value, and its size.
+    pub fn set_split(&mut self, split: SplitLayout) {
+        self.split = split;
+    }
+
+    /// The panes drawn: the editor while the Parameters panel is open, the value unless hidden.
+    pub fn panes(&self) -> crate::ui::split::Panes {
+        SplitLayout::panes(self.show_parameters, self.value_shown(), true)
     }
 
     /// When the value is evaluated. A console has two modes; Live preview (an editor's) reads as
@@ -616,6 +668,21 @@ impl QueryConsoleElement {
                     UpdateResponse::Unchanged
                 }
             }
+            UIEventKind::Named(name) if name == crate::ui::split::SPLIT_EVENT => {
+                if self.split.on_event(event) {
+                    UpdateResponse::NeedsRepaint
+                } else {
+                    UpdateResponse::Unchanged
+                }
+            }
+            UIEventKind::Named(name) if name == VALUE_TOGGLE => {
+                let on = !self.value_shown();
+                self.set_value_shown(on);
+                if self.show_parameters {
+                    let _ = self.parameters_tree(ctx);
+                }
+                UpdateResponse::NeedsRepaint
+            }
             UIEventKind::Named(name) if name == "qc:params" => {
                 self.set_show_parameters(!self.show_parameters);
                 if self.show_parameters {
@@ -900,6 +967,19 @@ impl QueryConsoleElement {
                 .clicked()
             {
                 self.set_show_parameters(!self.show_parameters);
+            }
+            // The value pane toggle (design `editor-preview-split`): hiding the value needs the
+            // editor open.
+            if ui
+                .add_enabled(
+                    self.show_parameters,
+                    egui::Button::selectable(self.value_shown(), glyph("monitor", "\u{25A3}")),
+                )
+                .on_hover_text("Show or hide the value")
+                .clicked()
+            {
+                let on = !self.value_shown();
+                self.set_value_shown(on);
             }
 
             // Presets dropdown (only if presets available)
@@ -1186,21 +1266,38 @@ impl UIElement for QueryConsoleElement {
         ui.vertical(|ui| {
             self.show_toolbar(ui, ctx);
             ui.separator();
-            if self.show_parameters {
-                // The editor is a narrow, resizable column beside the value.
-                let panel_id = ui.id().with(("lq-console-editor", self.handle.map(|h| h.0)));
-                egui::Panel::right(panel_id)
-                    .resizable(true)
-                    .default_size(320.0)
-                    .size_range(220.0..=640.0)
-                    .frame(egui::Frame::new().inner_margin(egui::Margin { left: 6, right: 0, top: 0, bottom: 0 }))
-                    .show(ui, |ui| {
-                        egui::ScrollArea::vertical().id_salt("lq-console-editor-scroll").show(ui, |ui| {
-                            self.show_editor_panel(ui, ctx);
-                        });
-                    });
+            // The editor and the value, split (design `editor-preview-split`).
+            let panes = self.panes();
+            let split_id = ui.id().with(("lq-console-split", self.handle.map(|h| h.0)));
+            let mut split = self.split.clone();
+            if panes.editor && panes.preview {
+                let this = &mut *self;
+                // Both closures need the element: draw the editor first into its pane, then the
+                // value, through a cell that hands the element to one closure at a time.
+                let cell = std::cell::RefCell::new((this, app_state));
+                crate::egui::split::show_split(
+                    ui,
+                    split_id,
+                    &mut split,
+                    panes,
+                    |ui| {
+                        let mut guard = cell.borrow_mut();
+                        guard.0.show_editor_panel(ui, ctx);
+                    },
+                    |ui| {
+                        let mut guard = cell.borrow_mut();
+                        let (this, app_state) = &mut *guard;
+                        this.show_content(ui, ctx, &mut **app_state);
+                    },
+                );
+            } else if panes.editor {
+                egui::ScrollArea::vertical().id_salt("lq-console-editor-scroll").show(ui, |ui| {
+                    self.show_editor_panel(ui, ctx);
+                });
+            } else {
+                self.show_content(ui, ctx, app_state);
             }
-            self.show_content(ui, ctx, app_state);
+            self.split = split;
         })
         .response
     }
@@ -1267,7 +1364,14 @@ impl UIElement for QueryConsoleElement {
             redo,
             if self.show_parameters { " lq-mode-on" } else { "" },
             named("qc:params"),
-            widgets::status_html(self.display.status())
+            format!(
+                "<button type=\"button\" class=\"lq-qc-value{}\" title=\"Show or hide the value\" aria-label=\"Show or hide the value\"{}{}>{}</button>{}",
+                if self.value_shown() { " lq-mode-on" } else { "" },
+                if self.show_parameters { "" } else { " disabled" },
+                named(VALUE_TOGGLE),
+                ph_html("monitor", "\u{25A3}"),
+                widgets::status_html(self.display.status())
+            )
         );
         // The typed text's error and the status bar (AC-4, AC-14, AC-21, AC-22).
         let mut status = String::new();
@@ -1336,15 +1440,16 @@ impl UIElement for QueryConsoleElement {
             content_class.push_str(" lq-value-preview");
         }
 
-        // The editor is a narrow column beside the value.
-        let parameters = if parameters.is_empty() {
-            parameters
-        } else {
-            format!("<div class=\"lq-qc-editor\">{parameters}</div>")
-        };
+        // The editor and the value, split (design `editor-preview-split`).
+        let value = format!("<div class=\"{}\">{}{}</div>", content_class, error, content);
+        let body = crate::ui::split::Panes { editor: !parameters.is_empty(), ..self.panes() };
+        let body = crate::ui::split::Panes { preview: body.preview || !body.editor, ..body };
         format!(
-            "<div id=\"{}\" class=\"lq-element lq-QueryConsoleElement\">{}{}<div class=\"lq-qc-body\"><div class=\"{}\">{}{}</div>{}</div></div>",
-            dom_id, toolbar, status, content_class, error, content, parameters
+            "<div id=\"{}\" class=\"lq-element lq-QueryConsoleElement\">{}{}<div class=\"lq-qc-body\">{}</div></div>",
+            dom_id,
+            toolbar,
+            status,
+            crate::ui::web::split::split_html(&self.split, body, &parameters, &value)
         )
     }
 }
@@ -2030,7 +2135,7 @@ mod tests {
         #[cfg(feature = "webui")]
         {
             let html = c.render_web(&DirectAppState::new());
-            assert!(html.contains("lq-qc-editor") && html.contains("lq-qc-body"), "{html}");
+            assert!(html.contains("lq-split-editor") && html.contains("lq-split-handle") && html.contains("lq-qc-body"), "{html}");
             assert!(!html.contains(">Parameters<"), "an icon button, not a Parameters label: {html}");
             assert_eq!(html.matches("<details open class=\"lq-card\"").count(), 1, "{html}");
             let panel = &html[html.find("lq-editor").expect("panel")..];
@@ -2440,5 +2545,55 @@ mod tests {
             let html = c.render_web(&DirectAppState::new());
             assert!(html.contains("lq-value-preview"), "{html}");
         }
+    }
+
+    /// editor-preview-split AC-4: the value pane gains a toggle; hiding it opens the editor,
+    /// closing the editor brings the value back, so one pane is always shown; a drag's size is
+    /// kept.
+    #[test]
+    fn console_value_toggle_uses_split() {
+        use crate::ui::split::{Panes, SPLIT_EVENT};
+        let mut c = QueryConsoleElement::new("C".to_string(), "-R/a.csv".to_string());
+        let (ctx, _rx) = create_test_context();
+        assert_eq!(c.panes(), Panes { editor: false, preview: true }, "today's console");
+        c.update(&UpdateMessage::UI(UIEvent::new(UIEventKind::Named(VALUE_TOGGLE.into()))), &ctx);
+        assert!(c.show_parameters(), "hiding the value opens the editor");
+        assert_eq!(c.panes(), Panes { editor: true, preview: false });
+        c.update(&UpdateMessage::UI(UIEvent::new(UIEventKind::Named("qc:params".into()))), &ctx);
+        assert_eq!(c.panes(), Panes { editor: false, preview: true }, "closing the editor shows the value");
+        c.set_show_parameters(true);
+        assert_eq!(c.panes(), Panes { editor: true, preview: true });
+        let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from("500".to_string()));
+        assert_eq!(c.update(&UpdateMessage::UI(drag), &ctx), UpdateResponse::NeedsRepaint);
+        assert_eq!(c.split().size, 500.0);
+        #[cfg(feature = "webui")]
+        {
+            let html = c.render_web(&DirectAppState::new());
+            // No registry here, so no editor to draw: the value fills the body.
+            assert!(html.contains("lq-split lq-split-left") && html.contains("lq-split-preview"), "{html}");
+            assert!(html.contains("lq-qc-value lq-mode-on") && !html.contains("lq-qc-value lq-mode-on\" title=\"Show or hide the value\" aria-label=\"Show or hide the value\" disabled"), "{html}");
+        }
+    }
+
+    /// editor-preview-split AC-5: a console saved before the split loads with the defaults; the
+    /// layout and the value toggle round-trip.
+    #[test]
+    fn console_old_save_loads_defaults() {
+        use crate::ui::split::{SplitLayout, SplitSide};
+        let mut c = QueryConsoleElement::new("C".to_string(), "-R/a.csv".to_string());
+        c.set_split(SplitLayout::new(SplitSide::Right).with_size(280.0));
+        c.set_show_parameters(true);
+        c.set_value_shown(false);
+        let json = serde_json::to_value(&c).expect("json");
+        let back: QueryConsoleElement = serde_json::from_value(json.clone()).expect("back");
+        assert_eq!(back.split(), &SplitLayout::new(SplitSide::Right).with_size(280.0));
+        assert!(!back.value_shown());
+        let mut old = json;
+        for key in ["split", "value_hidden"] {
+            old.as_object_mut().expect("object").remove(key);
+        }
+        let old: QueryConsoleElement = serde_json::from_value(old).expect("old");
+        assert_eq!(old.split(), &SplitLayout::default());
+        assert!(old.value_shown());
     }
 }

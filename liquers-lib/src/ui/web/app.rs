@@ -97,6 +97,7 @@ mod browser {
         click: Closure<dyn FnMut(web_sys::Event)>,
         keydown: Closure<dyn FnMut(web_sys::Event)>,
         change: Closure<dyn FnMut(web_sys::Event)>,
+        pointer: Closure<dyn FnMut(web_sys::Event)>,
     }
 
     impl MountHandle {
@@ -118,6 +119,9 @@ mod browser {
                     "change",
                     dom.change.as_ref().unchecked_ref(),
                 );
+                for kind in SPLIT_POINTER_EVENTS {
+                    let _ = dom.root.remove_event_listener_with_callback(kind, dom.pointer.as_ref().unchecked_ref());
+                }
                 dom.root.set_inner_html("");
             }
         }
@@ -209,6 +213,98 @@ mod browser {
         };
         if dispatched {
             ev.prevent_default();
+        }
+    }
+
+    /// The pointer events a boundary drag listens to on the root (a captured pointer's events
+    /// reach the handle, and bubble to the root).
+    const SPLIT_POINTER_EVENTS: [&str; 4] = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
+
+    /// A drag of the boundary between an editor and its preview, in progress.
+    struct SplitDrag {
+        split: web_sys::HtmlElement,
+        side: crate::ui::split::SplitSide,
+        start_pos: f64,
+        start_size: f64,
+        size: f64,
+    }
+
+    /// Moves the boundary of a `.lq-split` while the pointer is down on its handle, without a
+    /// re-render, and sends `SPLIT_EVENT` with the size when it is released, so the element keeps
+    /// it (design `editor-preview-split`).
+    fn dispatch_split_pointer(
+        ev: &web_sys::Event,
+        drag: &Rc<std::cell::RefCell<Option<SplitDrag>>>,
+        ctx: &UIContext,
+    ) {
+        use crate::ui::split::{SplitSide, MIN_EDITOR, MIN_PREVIEW, SPLIT_EVENT};
+        let Some(pointer) = ev.dyn_ref::<web_sys::PointerEvent>() else {
+            return;
+        };
+        let along = |side: SplitSide| {
+            if side.is_horizontal() {
+                f64::from(pointer.client_x())
+            } else {
+                f64::from(pointer.client_y())
+            }
+        };
+        match ev.type_().as_str() {
+            "pointerdown" => {
+                let Some(handle) = ev
+                    .target()
+                    .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                    .filter(|t| t.class_list().contains("lq-split-handle"))
+                else {
+                    return;
+                };
+                let Some(split) = handle.parent_element().and_then(|p| p.dyn_into::<web_sys::HtmlElement>().ok()) else {
+                    return;
+                };
+                let side = match split.get_attribute("data-lq-split").as_deref() {
+                    Some("right") => SplitSide::Right,
+                    Some("top") => SplitSide::Top,
+                    Some("bottom") => SplitSide::Bottom,
+                    Some(_) | None => SplitSide::Left,
+                };
+                let Some(editor) = split.query_selector(":scope > .lq-split-editor").ok().flatten() else {
+                    return;
+                };
+                let rect = editor.get_bounding_client_rect();
+                let start_size = if side.is_horizontal() { rect.width() } else { rect.height() };
+                let _ = handle.set_pointer_capture(pointer.pointer_id());
+                let _ = split.class_list().add_1("lq-split-dragging");
+                *drag.borrow_mut() = Some(SplitDrag { split, side, start_pos: along(side), start_size, size: start_size });
+                ev.prevent_default();
+            }
+            "pointermove" => {
+                let mut state = drag.borrow_mut();
+                let Some(d) = state.as_mut() else {
+                    return;
+                };
+                let delta = along(d.side) - d.start_pos;
+                let delta = match d.side {
+                    SplitSide::Left | SplitSide::Top => delta,
+                    SplitSide::Right | SplitSide::Bottom => -delta,
+                };
+                let whole = d.split.get_bounding_client_rect();
+                let whole = if d.side.is_horizontal() { whole.width() } else { whole.height() };
+                let max = (whole - f64::from(MIN_PREVIEW)).max(f64::from(MIN_EDITOR));
+                d.size = (d.start_size + delta).clamp(f64::from(MIN_EDITOR), max);
+                let _ = d.split.style().set_property("--lq-split-size", &format!("{}px", d.size.round()));
+                ev.prevent_default();
+            }
+            "pointerup" | "pointercancel" => {
+                let Some(d) = drag.borrow_mut().take() else {
+                    return;
+                };
+                let _ = d.split.class_list().remove_1("lq-split-dragging");
+                if let Some(owner) = nearest_element_handle(&d.split) {
+                    let event = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.to_string()))
+                        .with_field("size", Value::from(format!("{}", d.size.round())));
+                    ctx.send_ui_event(owner, event);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -736,7 +832,7 @@ mod browser {
         let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
             return;
         };
-        let css = format!("{}{}", state.theme.to_css(), crate::ui::web::editor::EDITOR_CSS);
+        let css = format!("{}{}{}", state.theme.to_css(), crate::ui::web::editor::EDITOR_CSS, crate::ui::web::split::SPLIT_CSS);
         let style = match doc.get_element_by_id("lq-theme") {
             Some(style) => Some(style),
             None => doc.create_element("style").ok().and_then(|style| {
@@ -808,6 +904,16 @@ mod browser {
         }) as Box<dyn FnMut(web_sys::Event)>);
         root.add_event_listener_with_callback("click", click.as_ref().unchecked_ref())
             .map_err(|_| Error::general_error("failed to attach click listener".to_string()))?;
+        // Dragging the boundary of an editor and its preview (design `editor-preview-split`).
+        let drag_state: Rc<std::cell::RefCell<Option<SplitDrag>>> = Rc::new(std::cell::RefCell::new(None));
+        let drag_ctx = ctx.clone();
+        let pointer = Closure::wrap(Box::new(move |ev: web_sys::Event| {
+            dispatch_split_pointer(&ev, &drag_state, &drag_ctx);
+        }) as Box<dyn FnMut(web_sys::Event)>);
+        for kind in SPLIT_POINTER_EVENTS {
+            root.add_event_listener_with_callback(kind, pointer.as_ref().unchecked_ref())
+                .map_err(|_| Error::general_error("failed to attach pointer listener".to_string()))?;
+        }
         root.add_event_listener_with_callback("change", change.as_ref().unchecked_ref())
             .map_err(|_| Error::general_error("failed to attach change listener".to_string()))?;
         // Keys go to the document, not the root: with nothing focused the browser targets
@@ -847,6 +953,7 @@ mod browser {
                 click,
                 keydown,
                 change,
+                pointer,
             }),
             stopped,
         })

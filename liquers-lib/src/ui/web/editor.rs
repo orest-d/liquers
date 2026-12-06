@@ -93,6 +93,7 @@ pub const EDITOR_CSS: &str = r#"
 .lq-link-tree{border-left:1px dashed var(--lq-line-strong);padding-left:8px;margin-top:4px}
 .lq-qc-body{display:flex;gap:8px;align-items:flex-start}
 .lq-qc-content{flex:1;min-width:0}
+.lq-split-preview>.lq-qc-content{width:100%}
 .lq-ed-textrow{display:flex;gap:4px;align-items:center}
 .lq-ed-textrow .lq-ed-text{flex:1;min-width:0}
 .lq-ed-btn i::before,.lq-ed-auto i::before{content:attr(data-fallback);font-style:normal}
@@ -100,7 +101,6 @@ pub const EDITOR_CSS: &str = r#"
 .lq-ed-pending-check{color:var(--lq-accent)}
 .lq-ed-auto{color:var(--lq-ink-faint)}
 .lq-ed-auto.lq-ed-busy{color:var(--lq-accent)}
-.lq-qc-editor{flex:0 0 340px;max-width:45%;overflow:auto;border-left:1px solid var(--lq-line)}
 .lq-qc-toolbar i::before{content:attr(data-fallback);font-style:normal}
 .lq-qc-check.lq-ed-pending-check{color:var(--lq-accent)}
 .lq-status-bar{display:flex;gap:8px;align-items:center;color:var(--lq-ink-muted);font-size:var(--lq-size-small);padding:2px 4px}
