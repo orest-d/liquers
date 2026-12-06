@@ -321,6 +321,16 @@ pub enum Source {
     Multiple(Vec<Source>),
 }
 
+impl Source {
+    fn clear_positions(&mut self) {
+        match self {
+            Source::Pipeline(p) => p.clear_positions(),
+            Source::Multiple(items) => items.iter_mut().for_each(Source::clear_positions),
+            Source::Value(_) | Source::Placeholder(_) | Source::Link(_) | Source::State(_) => {}
+        }
+    }
+}
+
 impl From<Json> for Source {
     fn from(v: Json) -> Self {
         Source::Value(v)
@@ -337,6 +347,44 @@ impl Pipeline {
         Pipeline {
             elements,
             ..Default::default()
+        }
+    }
+
+    /// The pipeline with every source position cleared, in nested pipelines too, so it
+    /// serializes as if written by hand: a pipeline converted from a parsed query carries a
+    /// `pos` on each element and argument (design `editor-query-form`, AC-11). Equality ignores
+    /// positions, so the result is `==` to `self`.
+    pub fn without_positions(&self) -> Pipeline {
+        let mut out = self.clone();
+        out.clear_positions();
+        out
+    }
+
+    fn clear_positions(&mut self) {
+        for element in self.elements.iter_mut() {
+            element.pos = None;
+            match &mut element.item {
+                ElementKind::Action(action) => {
+                    for argument in action.parameters.iter_mut().chain(action.arguments.values_mut()) {
+                        argument.pos = None;
+                        argument.item.clear_positions();
+                    }
+                }
+                ElementKind::Pipeline(p) => p.clear_positions(),
+                ElementKind::Evaluate(Operand::Literal(QueryOrPipeline::Pipeline(p)))
+                | ElementKind::QueryValue(Operand::Literal(QueryOrPipeline::Pipeline(p))) => p.clear_positions(),
+                ElementKind::Evaluate(Operand::Literal(QueryOrPipeline::Query(_)))
+                | ElementKind::QueryValue(Operand::Literal(QueryOrPipeline::Query(_)))
+                | ElementKind::Evaluate(Operand::Placeholder(_))
+                | ElementKind::QueryValue(Operand::Placeholder(_))
+                | ElementKind::Text(_)
+                | ElementKind::Value(_)
+                | ElementKind::Resource { .. }
+                | ElementKind::KeyValue(_)
+                | ElementKind::Cwd(_)
+                | ElementKind::Quote
+                | ElementKind::Volatile => {}
+            }
         }
     }
 

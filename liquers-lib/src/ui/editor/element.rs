@@ -16,6 +16,7 @@ use super::view::EditorView;
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::handle::UIHandle;
 use crate::ui::theme::{Density, ThemeState};
+use super::form::StoredForm;
 use crate::ui::message::{AccessorOp, AccessorUpdate, AppMessage};
 use crate::ui::ui_context::UIContext;
 use crate::ui::widgets::value_display::ValueDisplay;
@@ -76,6 +77,9 @@ pub struct EditorElement {
     /// The editor's own density (AC-11); `None` follows the theme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     density: Option<Density>,
+    /// The form a query editor writes (design `editor-query-form`); `keep` when absent.
+    #[serde(default)]
+    stored_form: StoredForm,
     /// The theme last seen through the context, for renderers that get no context.
     #[serde(skip)]
     theme: Option<ThemeState>,
@@ -115,6 +119,7 @@ impl EditorElement {
             follow: None,
             mode: EditorMode::Simple,
             density: None,
+            stored_form: StoredForm::Keep,
             theme: None,
             state: None,
             view: EditorView::default(),
@@ -202,6 +207,25 @@ impl EditorElement {
         self
     }
 
+    /// Writes a query editor's value in `form` (builder style; design `editor-query-form`).
+    pub fn with_stored_form(mut self, form: StoredForm) -> Self {
+        self.set_stored_form(form);
+        self
+    }
+
+    /// The form a query editor writes.
+    pub fn stored_form(&self) -> StoredForm {
+        self.stored_form
+    }
+
+    /// Sets the form a query editor writes; the next edit is written in it.
+    pub fn set_stored_form(&mut self, form: StoredForm) {
+        self.stored_form = form;
+        if let Some(state) = &mut self.state {
+            state.set_stored_form(form);
+        }
+    }
+
     /// Uses `density` instead of the theme's (builder style).
     pub fn with_density(mut self, density: Density) -> Self {
         self.density = Some(density);
@@ -264,7 +288,8 @@ impl EditorElement {
                 self.state = Some(
                     EditorState::new(self.kind, registry.clone())
                         .with_update_modes(self.update_modes())
-                        .with_update_mode(mode),
+                        .with_update_mode(mode)
+                        .with_stored_form(self.stored_form),
                 );
             }
         }
