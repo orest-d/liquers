@@ -48,8 +48,8 @@ pub const SPLIT_CSS: &str = r#"
 .lq-split-top{flex-direction:column}
 .lq-split-bottom{flex-direction:column-reverse}
 .lq-split-editor{flex:0 1 var(--lq-split-size);min-width:0;min-height:0;overflow:auto}
-.lq-split-left>.lq-split-editor,.lq-split-right>.lq-split-editor{min-width:220px}
-.lq-split-top>.lq-split-editor,.lq-split-bottom>.lq-split-editor{min-height:220px}
+.lq-split-left>.lq-split-editor,.lq-split-right>.lq-split-editor{min-width:80px}
+.lq-split-top>.lq-split-editor,.lq-split-bottom>.lq-split-editor{min-height:80px}
 .lq-split-left>.lq-split-preview,.lq-split-right>.lq-split-preview{min-width:160px}
 .lq-split-top>.lq-split-preview,.lq-split-bottom>.lq-split-preview{min-height:160px}
 .lq-split-preview{flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:2px 6px}

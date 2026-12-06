@@ -216,6 +216,31 @@ mod tests {
         assert!(editor.expect("editor").width() >= MIN_EDITOR - 20.0);
     }
 
+    /// AC-2: wide editor content does not hold the pane open: it scrolls sideways, and the pane
+    /// keeps the narrow size it was given.
+    #[test]
+    fn show_split_narrow_editor_scrolls_wide_content() {
+        let ctx = egui::Context::default();
+        let mut layout = SplitLayout::new(SplitSide::Left).with_size(MIN_EDITOR);
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 600.0))),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                show_split(ui, Id::new("narrow"), &mut layout, Panes { editor: true, preview: true },
+                    |ui| {
+                        ui.add_sized([600.0, 20.0], egui::Label::new("a very wide editor row"));
+                    },
+                    |ui| ui.label("preview"));
+            });
+            output.textures_delta.clear();
+        }
+        let panel = egui::containers::panel::PanelState::load(&ctx, Id::new("narrow").with("editor-pane")).expect("panel");
+        assert!(panel.size().x < MIN_EDITOR + 20.0, "{:?}", panel.size());
+        assert!(layout.size < MIN_EDITOR + 20.0, "{}", layout.size);
+    }
+
     /// AC-3: the toggles never hide both panes.
     #[test]
     fn split_toggles_keep_one_pane() {

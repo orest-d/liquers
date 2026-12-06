@@ -501,7 +501,7 @@ browser switches with `ed:mode::simple|advanced`.
 **Editor and preview panes.** Where an editor is shown with the value it previews, the two are
 panes of one split (`ui::split`, design `design/editor-preview-split/`): `SplitLayout { side,
 size }` puts the editor pane on a side (`left` by default, also `right`, `top`, `bottom`) at a
-size in points (default 340, at least `MIN_EDITOR` 220, leaving the preview `MIN_PREVIEW` 160 when
+size in points (default 340, at least `MIN_EDITOR` 80, its content scrolling sideways when wider, leaving the preview `MIN_PREVIEW` 160 when
 there is room); `SplitLayout::panes(editor_on, preview_on, preview_present)` decides what is
 drawn, never neither and no preview pane without a preview. egui draws it with
 `egui::split::show_split` (an `egui::Panel` the user drags, its size copied back into the layout)

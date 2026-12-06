@@ -52,8 +52,8 @@ use crate::ui::event::{UIEvent, UIEventKind};
 /// The UI event a browser sends when a drag of the boundary ends; its `size` field is the
 /// editor pane's new size in pixels, as text.
 pub const SPLIT_EVENT: &str = "lq:split";
-/// The smallest editor pane a drag leaves.
-pub const MIN_EDITOR: f32 = 220.0;
+/// The smallest editor pane a drag leaves; content wider than the pane scrolls sideways.
+pub const MIN_EDITOR: f32 = 80.0;
 /// The smallest preview pane a drag leaves, when there is room for both minimums.
 pub const MIN_PREVIEW: f32 = 160.0;
 /// The editor pane's size when none was set.

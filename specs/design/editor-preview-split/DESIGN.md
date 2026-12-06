@@ -30,6 +30,9 @@ it, as egui's resizable panels do. Size and visibility are kept with the element
   and 4 written, decision log: none needing a decision.
 - **2026-12-06 20:30** Implemented, tested and documented (Phase 5).
 - **2026-12-06 20:41** Orest: "complete and merge". Design complete; issue closed.
+- **2026-12-06 21:45** Orest: the editor side should shrink further, with a horizontal
+  scrollbar. `MIN_EDITOR` lowered from 220 to 80 (egui and CSS); the pane's content already
+  scrolls both ways (`show_split_narrow_editor_scrolls_wide_content`).
 
 ## Phase 1: High-Level Design
 
@@ -167,7 +170,7 @@ pub struct SplitLayout { pub side: SplitSide, pub size: f32 }   // Default: Left
 pub struct Panes { pub editor: bool, pub preview: bool }
 
 pub const SPLIT_EVENT: &str = "lq:split";          // field "size": the dragged size, as text
-pub const MIN_EDITOR: f32 = 220.0;
+pub const MIN_EDITOR: f32 = 80.0;
 pub const MIN_PREVIEW: f32 = 160.0;
 
 impl SplitLayout {
