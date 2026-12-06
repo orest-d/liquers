@@ -44,6 +44,9 @@ new `Value` variant.
 - **2026-11-26** Scope note: design `recipes-editor-open-action` lets a host replace AC-4's row
   click by an open command (`lui/recipes_editor-<ns>-<command>`); the row menu's Edit keeps
   opening the window. See [`../recipes-editor-open-action/`](../recipes-editor-open-action/DESIGN.md).
+- **2026-12-06** Scope note: design `editor-query-form` lets the recipe forms write a recipe as a
+  pipeline (always, or once its query is long) and edits a recipe with both a pipeline and a query
+  as one pipeline. See [`../editor-query-form/`](../editor-query-form/DESIGN.md).
 
 ## Phases
 

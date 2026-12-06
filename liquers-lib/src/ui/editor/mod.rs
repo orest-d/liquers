@@ -26,6 +26,11 @@
 //!   is edited with whole rows ([`EditorCommand::InsertRow`], `RemoveRow`, `MoveRow`) or replaced
 //!   at once ([`EditorCommand::SetItems`], a JSON value changing its [`JsonForm`]), so the query
 //!   never holds part of an element.
+//! - [`StoredForm`]: whether a query editor writes a query or a pipeline: `Keep` (the form it
+//!   loaded), `Pipeline`, or `Auto` (a pipeline once the query is longer than a limit), written
+//!   clean (no positions, typed scalars). Set by `lui/query_editor-<mode>-<form>-<limit>` and
+//!   `EditorElement::with_stored_form`; the recipe editors pass theirs on (design
+//!   `editor-query-form`).
 //! - [`EditorView`]: what is being typed between frames, and the decoding of browser events.
 //! - [`NodeContext`] and [`recipe_folder`]: an editor bound to a recipe of a `recipes.yaml` asks
 //!   the runner for the folder's recipes and listing (`AppMessage::NodeContext`); its Node
@@ -71,7 +76,13 @@
 //! assert!(matches!(editor.apply(set("10"))?, EditorEffect::Write { .. }));
 //! assert_eq!(editor.tree().text, "-R/data.csv/-/head-10");
 //! assert!(editor.apply(set("abc")).is_err()); // a refused edit changes nothing
-//! assert_eq!(editor.tree().text, "-R/data.csv/-/head-10");
+//! # assert_eq!(editor.tree().text, "-R/data.csv/-/head-10");
+//!
+//! editor.set_stored_form(liquers_lib::ui::editor::StoredForm::Auto { max_length: 20 }); // a pipeline past 20 characters
+//! # editor.on_written(liquers_core::accessor::Fingerprint { anchor: 0, content: Default::default() });
+//! let EditorEffect::Write { value, .. } = editor.apply(set("100"))? else { unreachable!() };
+//! # assert!(value.try_into_query().is_err());
+//! assert_eq!(value.try_into_pipeline()?.elements.len(), 2);
 //! # Ok::<(), liquers_core::error::Error>(())
 //! ```
 //!

@@ -3,7 +3,7 @@ title: UI Interface Specification
 kind: reference
 audience: internal
 area: [lib/ui]
-reviewed: 2026-11-26
+reviewed: 2026-12-06
 ---
 # UI Interface Specification
 
@@ -424,6 +424,19 @@ second editor of the same recipe follows. A write is `set_if` against the finger
 loaded from: a conflict reloads the live value and reports the refused text. At most one write is
 in flight; edits made meanwhile are written when it completes.
 
+**Stored form.** A query editor writes its value as a query or as a pipeline by its
+`StoredForm` (design `design/editor-query-form/`): `Keep` (the default) writes the form the value
+was loaded in; `Pipeline` always writes a pipeline; `Auto { max_length }` writes a query when the
+value has a query form of at most `max_length` characters of encoded text, else a pipeline, and
+goes back to a query when it is short again. Under `Pipeline` and `Auto` the working copy is a
+`PipelineEditor`, so no edit is refused for leaving the value without a query form. A pipeline is
+written clean: `Pipeline::typed_with` (scalars typed by their arguments) and
+`Pipeline::without_positions` (no `pos`). Opening a value writes nothing; the form changes with the
+next write (also a Live preview). `lui/query_editor-<mode>-<query_form>-<max_query_length>`
+(`keep` / `pipeline` / `auto`, default `keep` and `80`; an unknown form or a limit below 1 is
+refused) and `EditorElement::with_stored_form` set it; it is serialized with the element (absent:
+`Keep`). Other editor kinds ignore it.
+
 **Node arguments.** A Node argument (`ArgumentType::Node`) is drawn as `NodeSelector`. An editor
 bound to a recipe of a `recipes.yaml` sends `AppMessage::NodeContext { handle, folder }`; the runner
 answers `UpdateMessage::NodeContext` with the folder's recipes and its asset-manager listing, and
@@ -604,6 +617,17 @@ open command takes the node as its input key; by convention it also accepts the 
 a node name as an argument (`-R-key/<folder>/-/ns-<namespace>/<command>-<name>`, resolved with
 `TreeEditor::resolve`): an empty name means the key is the node. The open command is serialized
 with the element.
+
+**Stored form.** `lui/recipes_editor-<namespace>-<command>-<query_form>-<max_query_length>` and
+`lui/recipe_editor-<query_form>-<max_query_length>` (or `with_stored_form` on either element) set
+the [stored form](#editors) of every recipe form they open (design `design/editor-query-form/`);
+the panel's settings (egui: "Write queries as", with the limit of `auto`; browser: a
+`query_form` select, keeping the limit) change it for the windows already open
+(`RecipesCommand::SetStoredForm`). A recipe written as a pipeline has `pipeline:` (with the node's
+filename) and no `query:`. A recipe with argument or link overrides is always written as a query,
+which the overrides need, and its form says so (`RecipeForm::form_note`). A recipe with both a
+pipeline and a query opens as its combined pipeline (`Recipe::combined_pipeline`) and is written as
+one; with overrides as well it opens read-only, to be edited as YAML.
 
 **Protocol.** Besides `AppMessage::Accessor` and `NodeContext` (whose `UpdateMessage::NodeContext`
 now carries the folder's `AssetInfo` by filename, the formats and a `notice`), the panel sends:
@@ -1029,4 +1053,5 @@ Candidate universal operations identified across use cases:
 | 2026-11-24 | Editors: update modes (On demand, Live preview, Apply immediately), Undo / Redo, ✓ beside the query field, `host_controls`; the query console's update modes, debounce, typed-text validation, `ValueDisplay` (no flicker, status bar, dimming, preview frame), expiry by mode, Browse in the panel, `schedule_event` (`design/query-update-modes/` Part A). Those parts reviewed against the implementation. | — |
 | 2026-11-24 | Editor element modes and Live preview through `AppMessage::Preview` (recipe folder as `cwd`, `lq:preview-end`), the `mode` arguments, mode names `on_demand` / `preview` / `immediate`, the value display adopting a re-pointed query (`design/query-update-modes/` Part B). Those parts reviewed against the implementation. | — |
 | 2026-11-26 | Recipe editors: New adds an empty `.node` node, used names are made unique, a query without a filename keeps the node's, the invalid-tree notice, the unsaved marker, Phosphor toolbar icons. That subsection reviewed against the implementation. | `design/strict-tree-editing/` |
+| 2026-12-06 | Editors and Recipe editors: the stored form (`StoredForm`: keep, pipeline, auto with a limit), the `query_form` / `max_query_length` arguments, the panel's setting, recipes with both a pipeline and a query. Those paragraphs reviewed against the implementation. | `design/editor-query-form/` |
 | 2026-11-26 | Recipe editors: the open command (`lui/recipes_editor` `namespace` / `command`, `RecipesCommand::Edit`, `rc:edit`, marked rows). That paragraph reviewed against the implementation. | `design/recipes-editor-open-action/` |

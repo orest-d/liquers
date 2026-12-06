@@ -32,7 +32,7 @@
 //! use liquers_lib::ui::UIElement;
 //! use liquers_lib::value::{ExtValueInterface, Value};
 //!
-//! let value = liquers_lib::ui::commands::query_editor(&State::<Value>::new(), "on_demand".into())?;
+//! let value = liquers_lib::ui::commands::query_editor(&State::<Value>::new(), "on_demand".into(), "auto".into(), 80)?;
 //! assert_eq!(value.as_ui_element()?.type_name(), "EditorElement");
 //! # Ok::<(), liquers_core::error::Error>(())
 //! ```

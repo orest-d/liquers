@@ -580,6 +580,7 @@ VALIDATE-PHASE-PHASE1-SIZE-COUNTS-EXCLUDED-SECTIONS,issue,validate_phase.py coun
 VALUE-ACCESSOR-CANNOT-LOCK,feature,An asset or value accessor cannot be locked against other writers,draft,local,,,,P3,L,core/assets;core/context,,,,,,2026-11-15,specs/issues/VALUE-ACCESSOR-CANNOT-LOCK.md
 VALUE-CONVERSION-CAPABILITY,feature,"Values cannot be converted between types, automatically or explicitly",draft,local,,needs-decision,not-eligible,P2,L,core/value;core/commands;lib/value,,,,value-conversion-registry,,2026-08-18,specs/issues/VALUE-CONVERSION-CAPABILITY.md
 VALUE-DESCRIPTION,feature,Value types have no auto-generated description,accepted,local,,needs-decision,not-eligible,P3,L,core/value;lib/value,,,,value-summary,,2026-08-08,specs/issues/VALUE-DESCRIPTION.md
+VALUE-DISPLAY-DOC-EXAMPLE-FAILS,issue,"The value display's module example fails - a late snapshot of the old query is Settled, not Ignored",draft,local,,,,P3,S,lib/ui,,,,,,2026-12-06,specs/issues/VALUE-DISPLAY-DOC-EXAMPLE-FAILS.md
 VALUE-EXTENDED-SCALAR-TYPES-MISSING,feature,Value types lack fifteen scalars most target ecosystems represent distinctly,draft,local,,needs-decision,not-eligible,P2,L,lib/value;core/value,,,,extended-scalar-value-types,,2026-10-20,specs/issues/VALUE-EXTENDED-SCALAR-TYPES-MISSING.md
 VALUE-HAS-NO-MEMORY-SIZE-ESTIMATE,feature,"A value cannot report its memory size, so the asset cache cannot be bounded in bytes",draft,local,,needs-decision,not-eligible,P3,L,core/value;lib/value;core/assets,,,,value-memory-size-budget,,2026-10-21,specs/issues/VALUE-HAS-NO-MEMORY-SIZE-ESTIMATE.md
 VALUE-NOT-CONVERTED-AUTOMATICALLY,feature,A command's state or link argument is not converted to the type the command declares,draft,local,,needs-decision,not-eligible,P2,L,core/commands;core/value;core/plan,,,,automatic-value-conversion,,2026-10-20,specs/issues/VALUE-NOT-CONVERTED-AUTOMATICALLY.md
@@ -760,7 +761,7 @@ DOCS-LINK-CHECK-CODE-SPANS,design,The docs dead-link check ignores code spans an
 DOCS-TOOLING-TESTS-IN-CI,design,The docs workflow runs the documentation tooling's unit tests,complete,local,,ready,eligible,P3,S,docs;build,,186,,docs-tooling-tests-in-ci,,2026-10-26,specs/design/docs-tooling-tests-in-ci/DESIGN.md
 DOCS-CURRENTNESS-SMALL-FIXES,design,Keep small current documentation claims and rustdoc links accurate,complete,local,,,,,,docs;build;core/plan;core/store;core/value,,,,documentation-currentness-small-fixes,,2026-09-04,specs/design/documentation-currentness-small-fixes/DESIGN.md
 DOCUMENTATION-SITE-TOOL,design,"A documentation tool builds the user documentation site with rustdoc, Liquers queries and Mustache",superseded,local,,,,P2,L,docs;build;lib/commands,233,,,documentation-site-tool,,2026-11-01,specs/design/documentation-site-tool/DESIGN.md
-EDITOR-QUERY-FORM,design,"Let the query editor and the recipes editor store a query as a pipeline, always or once it is long",in_review,local,high-level,,,P3,M,lib/ui;lib/egui,,,,editor-query-form,,2026-12-06,specs/design/editor-query-form/DESIGN.md
+EDITOR-QUERY-FORM,design,"Let the query editor and the recipes editor store a query as a pipeline, always or once it is long",approved,local,documentation,,,P3,M,lib/ui;lib/egui,,,,editor-query-form,,2026-12-06,specs/design/editor-query-form/DESIGN.md
 EGUI-NATIVE-APP,design,A reusable native UI driver and egui window in liquers-lib,complete,local,,ready,not-eligible,P1,L,lib/egui;lib/ui,,268,,egui-native-app,,2026-11-10,specs/design/egui-native-app/DESIGN.md
 ENUM-ALTERNATIVE-LABELS,design,An enum alternative carries an optional label and description,in_review,local,implementation,needs-decision,not-eligible,P3,M,core/commands;macro,,,,enum-alternative-labels,,2026-10-26,specs/design/enum-alternative-labels/DESIGN.md
 ENVIRONMENT-BUILDER,design,Environment builder,complete,local,,,,,,core/assets;core/context,,44;53,,environment-builder,,2026-08-27,specs/design/environment-builder/DESIGN.md
@@ -1116,7 +1117,7 @@ IMAGE_COMMAND_LIBRARY,reference,Image Command Library Specification,current,loca
 JAVASCRIPT_INTEGRATION,reference,JavaScript Integration,current,local,,,,,,web;core/value;core/error;core/store;lib/value,,,,,2026-11-04,,specs/reference/JAVASCRIPT_INTEGRATION.md
 MARKDOWN,reference,Markdown Navigation,current,local,,,,,,lib/commands;records,,,,,2026-11-01,,specs/reference/MARKDOWN.md
 PAYLOAD_GUIDE,reference,Payload Specification and Usage,current,local,,,,,,core/context;core/commands,,,,,2026-11-11,,specs/reference/PAYLOAD_GUIDE.md
-PIPELINES,reference,Pipelines,current,local,,,,,,core/commands;core/plan;core/query;core/validate,,,,,2026-11-23,,specs/reference/PIPELINES.md
+PIPELINES,reference,Pipelines,current,local,,,,,,core/commands;core/plan;core/query;core/validate,,,,,2026-12-06,,specs/reference/PIPELINES.md
 POLARS_COMMAND_LIBRARY,reference,Polars Command Library Specification,current,local,,,,,,lib/polars,,,,,2026-11-03,,specs/reference/POLARS_COMMAND_LIBRARY.md
 POSITIONING,reference,Positioning and Marketing Plan (draft),current,local,,,,,,docs,,,,,2026-10-15,,specs/reference/POSITIONING.md
 PROJECT_OVERVIEW,reference,Liquers Project Overview,current,local,,,,,,core/query;core/plan;core/assets;core/store;core/value,,,,,2026-11-04,,specs/reference/PROJECT_OVERVIEW.md
@@ -1131,7 +1132,7 @@ STORE_CONFIG_FSD,reference,Store Configuration Functional Specification,current,
 STORE_SEMANTICS,reference,Store Behavioural Semantics,current,local,,,,,,core/store;store/backends;web,,,,,2026-10-27,,specs/reference/STORE_SEMANTICS.md
 TEMPLATE_LANGUAGE,reference,Template Language,current,local,,,,,,core/query;lib/commands,,,,,2026-11-04,,specs/reference/TEMPLATE_LANGUAGE.md
 THEME,reference,UI Themes,current,local,,,,,,lib/ui;lib/egui,,,,,2026-11-24,,specs/reference/THEME.md
-UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-11-26,,specs/reference/UI_INTERFACE_FSD.md
+UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-12-06,,specs/reference/UI_INTERFACE_FSD.md
 VALUE_ACCESSORS,reference,Value Accessors,current,local,,,,,,core/value;core/assets;core/query;lib/value;axum;py;web,,,,,2026-11-24,,specs/reference/VALUE_ACCESSORS.md
 VALUE_TYPE_SYSTEM,reference,Value Type System,current,local,,,,,,core/value;lib/value,,,,,2026-11-16,,specs/reference/VALUE_TYPE_SYSTEM.md
 VISION,reference,Liquers Vision and Strategy,current,local,,,,,,docs,,,,,2026-10-15,,specs/reference/VISION.md

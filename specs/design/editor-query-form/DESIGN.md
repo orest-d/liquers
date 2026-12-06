@@ -5,7 +5,7 @@ title: Let the query editor and the recipes editor store a query as a pipeline, 
 form: compact
 workflow: liquers-project
 status: approved
-phase: implementation
+phase: documentation
 area: [lib/ui, lib/egui]
 issues: [QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE]
 affects_docs: [reference/UI_INTERFACE_FSD.md, reference/PIPELINES.md]
@@ -283,15 +283,58 @@ Run: `cargo test -p liquers-lib --lib ui:: && cargo test -p liquers-lib --test u
 
 ### Steps
 
-- [ ] 1. `liquers-core/src/pipeline/mod.rs` `Pipeline::without_positions` + test — `cargo test -p liquers-core --lib pipeline`
-- [ ] 2. `ui/editor/form.rs` `StoredForm`; `EditorState` load/output/setters; `EditorElement` field + tests — `cargo test -p liquers-lib --lib ui::editor`
-- [ ] 3. `ui/recipes/form.rs`, `state.rs`, `element.rs` (both elements, web events) + tests — `cargo test -p liquers-lib --lib ui::recipes`
-- [ ] 4. egui settings and browser select (`egui/recipes.rs`, `ui/web/recipes.rs`) — `cargo test -p liquers-lib --lib`
-- [ ] 5. `ui/commands.rs` arguments, `specs/command_registry.yaml` regenerated, integration test — `cargo test -p liquers-lib --test ui_recipes_editor --test registry_export`
-- [ ] 6. Docs: `UI_INTERFACE_FSD.md`, `PIPELINES.md`, module docs — `python3 scripts/check_api_docs.py …`, `python3 scripts/docs_index.py --check`
+- [x] 1. `liquers-core/src/pipeline/mod.rs` `Pipeline::without_positions` + test — `cargo test -p liquers-core --lib pipeline` (b3614ae)
+- [x] 2. `ui/editor/form.rs` `StoredForm`; `EditorState` load/output/setters; `EditorElement` field + tests — `cargo test -p liquers-lib --lib ui::editor` (b3614ae)
+- [x] 3. `ui/recipes/form.rs`, `state.rs`, `element.rs` (both elements, web events) + tests — `cargo test -p liquers-lib --lib ui::recipes` (f23a191)
+- [x] 4. egui settings and browser select (`egui/recipes.rs`, `ui/web/recipes.rs`) — `cargo test -p liquers-lib --lib` (f23a191)
+- [x] 5. `ui/commands.rs` arguments, `specs/command_registry.yaml` regenerated, integration test — `cargo test -p liquers-lib --test ui_recipes_editor --test registry_export` (b31b8f1)
+- [x] 6. Docs: `UI_INTERFACE_FSD.md`, `PIPELINES.md`, module docs — `python3 scripts/check_api_docs.py …`, `python3 scripts/docs_index.py --check` (this commit)
 
 ### Validation
 
 `cargo test -p liquers-lib --lib --tests`; `bash scripts/check-build-matrix.sh` (a new `ui`
 module under `#[cfg]` features); `python3 scripts/check_api_docs.py` on the touched module files.
+
+## Phase 5: Documentation
+
+### Built versus approved
+
+Built as approved in Phases 1-4, with the Design Readiness assumptions. AC-1 to AC-11 are covered
+by the tests of Phase 3, all passing (`cargo test -p liquers-lib --lib --tests`, 636 unit tests;
+`cargo test -p liquers-core --lib pipeline`). Differences:
+
+- AC-5: no editor command on a query produces a value without a query form today, so the test
+  shows the other half: under *auto* a pipeline without a query form is edited and written as a
+  pipeline, and a query opened under *auto* is held as a pipeline editor.
+- `lui/query_editor` takes the setting from its arguments and Rust only; the panel menus are the
+  recipes editor's (as Design Readiness said).
+- The recipe form shows `RecipeForm::form_note` when overrides keep a query (egui: under "Query";
+  browser: `small.lq-recipe-note`).
+
+### Documents and module docs
+
+- `reference/UI_INTERFACE_FSD.md` §Editors and §Recipe editors (stored form), History row, reviewed.
+- `reference/PIPELINES.md` §8 (`without_positions`), History row, reviewed.
+- Module docs: `liquers-lib/src/ui/editor/mod.rs`, `liquers-lib/src/ui/recipes/mod.rs` (an executed
+  example each); `check_api_docs.py`: 0 warnings, 0 errors. `liquers-lib/src/ui/editor/form.rs` is
+  a private module re-exported through `ui::editor`.
+- `specs/command_registry.yaml` regenerated, CHANGELOG line added.
+- Scope note in `design/recipes-editor/DESIGN.md`.
+- User guides: none (the editors are not in them, `USER-GUIDES-DO-NOT-DESCRIBE-THE-EDITORS`).
+
+### Issues
+
+- `QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE`: closed by this design once it is complete.
+- Found in passing, folded in (triage case 1): the recipe form dropped a recipe's pipeline part
+  (AC-10); pipelines converted from queries serialized positions (AC-11).
+- Found in passing, filed: `VALUE-DISPLAY-DOC-EXAMPLE-FAILS` (the value display's module example
+  fails on `main`; not this design's area, needs a decision on which behaviour is right, so not
+  eligible for an automatic fix).
+- Language integration: not needed, as decided in Phase 1 (no binding of the UI editors).
+
+### Learning
+
+The form a value is written in is an editor concern, not a recipe one: deciding it where the value
+leaves the editor (write and preview) kept the recipe form, the panel and the standalone editor on
+one rule.
 
