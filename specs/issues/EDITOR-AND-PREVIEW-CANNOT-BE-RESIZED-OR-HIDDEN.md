@@ -2,7 +2,7 @@
 id: EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN
 kind: feature
 title: An editor shown with its value preview cannot be resized against it, and neither side can be hidden
-status: in_progress
+status: closed
 priority: P3
 complexity: M
 area: [lib/ui, lib/egui]
@@ -35,3 +35,9 @@ one side the whole area.
 Editor and preview side by side (or stacked), separated by a draggable boundary, each side
 toggleable like an egui panel; the size and visibility kept with the element; the same in the
 browser.
+
+## Resolution
+
+2026-12-06: implemented by design `editor-preview-split` (PR #295): `SplitLayout` and the egui and
+browser split, used by the standalone editor's own preview and the query console, each pane with
+a toggle, layout and visibility saved with the element.

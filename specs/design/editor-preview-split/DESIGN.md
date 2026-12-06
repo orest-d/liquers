@@ -4,7 +4,7 @@ kind: design
 title: An editor and its value preview separated by a draggable boundary, each side toggleable
 form: compact
 workflow: liquers-project
-phase: documentation
+status: complete
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
 gh_pr: [295]
@@ -29,6 +29,7 @@ it, as egui's resizable panels do. Size and visibility are kept with the element
 - **2026-12-06 20:01** Orest: `proceed all`. Pre-approved after Phase 2 on 2026-12-06; Phases 3
   and 4 written, decision log: none needing a decision.
 - **2026-12-06 20:30** Implemented, tested and documented (Phase 5).
+- **2026-12-06 20:41** Orest: "complete and merge". Design complete; issue closed.
 
 ## Phase 1: High-Level Design
 
@@ -358,8 +359,7 @@ Built as approved (AC-1 to AC-8), with these differences:
 
 ### Issues
 
-- `EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN`: resolved by this design; set to `closed` once
-  the PR merges.
+- `EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN`: resolved by this design; `closed`.
 - Filed: `RECIPE-FORM-HAS-NO-PREVIEW` (Q3), `LAYOUT-SPEC-HAS-NO-SPLIT` (Q4),
   `UI-SPEC-LAYOUT-LOGS-EVERY-FRAME` (seen in passing), `WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST`.
 
