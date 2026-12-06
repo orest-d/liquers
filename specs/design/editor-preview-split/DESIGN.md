@@ -8,6 +8,7 @@ status: in_review
 phase: high-level
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
+gh_pr: [295]
 affects_docs: [reference/UI_INTERFACE_FSD.md]
 created: 2026-12-06
 ---
