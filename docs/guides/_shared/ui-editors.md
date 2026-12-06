@@ -70,6 +70,12 @@ to evaluate. When a value the console shows becomes out of date because somethin
 changed, Apply immediately recalculates it; On demand dims it and says "changed upstream" until
 you press ✓.
 
+The editor and the value it shows sit side by side, the editor on the left. Drag the boundary
+between them to give either more room. Two toggles in the toolbar show and hide each side: the
+pencil the editor, the screen icon the value. One side always stays visible, so hiding the value
+opens the editor. A standalone editor shows the toggles once it has a preview to show. The sizes
+and toggles are saved with the element.
+
 ### Keyboard
 
 On the desktop every action of the editor has a key. The ones used most:

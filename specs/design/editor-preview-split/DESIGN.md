@@ -4,7 +4,7 @@ kind: design
 title: An editor and its value preview separated by a draggable boundary, each side toggleable
 form: compact
 workflow: liquers-project
-phase: architecture
+phase: implementation
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
 gh_pr: [295]
@@ -26,6 +26,8 @@ it, as egui's resizable panels do. Size and visibility are kept with the element
   (`ui/recipes/form.rs` drops `EditorEffect::Preview`); see open question 3.
 - **2026-12-06 18:50** Orest: `proceed`. Phase 1 approved with the recommended answers (see
   Decisions); Phase 2 written.
+- **2026-12-06 20:01** Orest: `proceed all`. Pre-approved after Phase 2 on 2026-12-06; Phases 3
+  and 4 written, decision log: none needing a decision.
 
 ## Phase 1: High-Level Design
 
@@ -248,3 +250,68 @@ layout), `ui/widgets/query_console_element.rs`, `ui/web/app.rs` (the drag listen
   markup. Compatibility: older saved elements load with defaults (AC-5); the console's editor
   moves from right to left (Q1, approved).
 - Certainty: high for egui (existing pattern), medium for the browser drag (new listener).
+
+## Phase 3: Examples and Tests
+
+### Examples
+
+Rust host (AC-7), egui:
+
+```rust
+use liquers_lib::ui::split::{SplitLayout, SplitSide};
+let mut layout = SplitLayout::new(SplitSide::Left).with_size(300.0);
+let (mut editor_on, mut preview_on) = (true, true);
+liquers_lib::egui::split::split_toggles(ui, &mut editor_on, &mut preview_on, true);
+let panes = SplitLayout::panes(editor_on, preview_on, true);
+liquers_lib::egui::split::show_split(ui, ui.id().with("ws"), &mut layout, panes,
+    |ui| ui.label("editor"), |ui| ui.label("viewer"));
+```
+
+An element: `EditorElement::new(..).with_split(SplitLayout::new(SplitSide::Top))` puts the editor
+above its preview. Saved YAML of an element gains `split: {side: left, size: 340.0}` and
+`editor_hidden` / `preview_hidden` (console: `value_hidden`); a save without them loads the
+defaults. Browser: releasing a drag sends `lq:split` with field `size=412`.
+
+Edge cases: a size below `MIN_EDITOR` (from a hand-edited save or event) is clamped; a non-number
+`size` is ignored; hiding the editor while no preview is present still draws the editor (AC-8);
+a followed editor (`with_follow`) has no own preview and draws one pane.
+
+### Tests
+
+`cargo test -p liquers-lib --lib split` and `cargo test -p liquers-lib --lib editor console`:
+
+- `ui::split::tests::panes_never_hides_both` — AC-3, AC-8
+- `ui::split::tests::split_event_sets_and_clamps_size` — AC-2, AC-6
+- `ui::split::tests::layout_serde_defaults` — AC-5
+- `egui::split::tests::show_split_draws_two_panes_side_by_side` — AC-1, AC-7
+- `egui::split::tests::show_split_one_pane_takes_the_area` — AC-3
+- `egui::split::tests::show_split_keeps_minimums` — AC-2
+- `ui::web::split::tests::split_html_orders_panes_by_side` — AC-6
+- `ui::editor::tests::editor_split_toggles_and_round_trip` — AC-3, AC-5
+- `ui::editor::tests::editor_web_split_markup` — AC-1, AC-6
+- `ui::editor::tests::editor_without_preview_draws_editor_only` — AC-8
+- `ui::widgets::query_console_element::tests::console_value_toggle_uses_split` — AC-4
+- `ui::widgets::query_console_element::tests::console_old_save_loads_defaults` — AC-5
+
+The browser drag listener (wasm only) cannot run natively: its event path is `on_event`
+(tested above), and it is compiled by the wasm32 rows of `scripts/check-build-matrix.sh`.
+
+## Phase 4: Implementation Plan
+
+### Steps
+
+- [ ] 1. `ui/split.rs` (new) — `SplitSide`, `SplitLayout`, `Panes`, constants, `on_event`; `pub mod split` — `cargo test -p liquers-lib --lib split`
+- [ ] 2. `egui/split.rs` (new) — `show_split`, `split_toggles` — same command
+- [ ] 3. `ui/web/split.rs` (new) + CSS in `ui/web/editor.rs` — `split_html`, `split_toggles_html` — same command
+- [ ] 4. `ui/editor/element.rs` `EditorElement` — fields, builders, `show_in_egui`, `render_web`, `update` events — `cargo test -p liquers-lib --lib editor`
+- [ ] 5. `ui/widgets/query_console_element.rs` — fields, eye toggle `qc:value`, `show_split` / `split_html` — `cargo test -p liquers-lib --lib query_console`
+- [ ] 6. `ui/web/app.rs` browser module — pointer drag listener sending `lq:split` — `cargo check -p liquers-lib --target wasm32-unknown-unknown --no-default-features --features webui`
+- [ ] 7. Docs: `UI_INTERFACE_FSD.md` §Editors, `_shared/ui-editors.md`, module docs — `python3 scripts/check_api_docs.py <files>`, `cargo run -p liquers-docs -- check`
+
+Rollback: each step is one commit; revert it.
+
+### Validation
+
+`cargo test -p liquers-lib --lib --tests`; `bash scripts/check-build-matrix.sh` (new `#[cfg]`
+modules); a screenshot of the console and the standalone editor (`examples/` egui app, headless
+where possible); `python3 scripts/docs_index.py --check`.

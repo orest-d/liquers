@@ -498,6 +498,25 @@ others as closed `<details>` (`editor_html_open` names the open card). The mode
 and an optional `Density` are serialized with the element (`with_mode`, `with_density`); the
 browser switches with `ed:mode::simple|advanced`.
 
+**Editor and preview panes.** Where an editor is shown with the value it previews, the two are
+panes of one split (`ui::split`, design `design/editor-preview-split/`): `SplitLayout { side,
+size }` puts the editor pane on a side (`left` by default, also `right`, `top`, `bottom`) at a
+size in points (default 340, at least `MIN_EDITOR` 220, leaving the preview `MIN_PREVIEW` 160 when
+there is room); `SplitLayout::panes(editor_on, preview_on, preview_present)` decides what is
+drawn, never neither and no preview pane without a preview. egui draws it with
+`egui::split::show_split` (an `egui::Panel` the user drags, its size copied back into the layout)
+and the toggles with `split_toggles` (pencil for the editor, `monitor` for the value; a toggle
+that would leave nothing shown is disabled). The browser draws `ui::web::split::split_html`
+(`.lq-split`, `--lq-split-size`, `.lq-split-handle`); the driver moves the boundary while the
+pointer is down and sends `lq:split` with field `size` on release, which `SplitLayout::on_event`
+takes. `EditorElement` uses it for its own preview (an editor that follows no view), saving
+`split`, `editor_hidden` and `preview_hidden` (events `lq:split-editor`, `lq:split-preview`;
+`with_split`, `set_editor_shown`, `set_preview_shown`); with no preview the editor is drawn
+alone. `QueryConsoleElement` uses it for its Parameters panel and value: the pencil
+(`show_parameters`) is the editor's toggle, `qc:value` the value's (`value_hidden`), hiding the
+value opens the editor and closing the editor shows the value; `split` is saved. Elements saved
+before carry none of these fields and load with both panes and the default layout.
+
 **Cards.** A card's header is `header_parts`: chevron, icon, realm, label, the dimmed
 `namespace/name`, modified and error marks, its position and a menu (collapsed: icon, label, id).
 An expanded card shows `toolbar_items` (Reset, Presets, Next, Filename; Move up / down in
@@ -1054,4 +1073,5 @@ Candidate universal operations identified across use cases:
 | 2026-11-24 | Editor element modes and Live preview through `AppMessage::Preview` (recipe folder as `cwd`, `lq:preview-end`), the `mode` arguments, mode names `on_demand` / `preview` / `immediate`, the value display adopting a re-pointed query (`design/query-update-modes/` Part B). Those parts reviewed against the implementation. | — |
 | 2026-11-26 | Recipe editors: New adds an empty `.node` node, used names are made unique, a query without a filename keeps the node's, the invalid-tree notice, the unsaved marker, Phosphor toolbar icons. That subsection reviewed against the implementation. | `design/strict-tree-editing/` |
 | 2026-12-06 | Editors and Recipe editors: the stored form (`StoredForm`: keep, pipeline, auto with a limit), the `query_form` / `max_query_length` arguments, the panel's setting, recipes with both a pipeline and a query. Those paragraphs reviewed against the implementation. | `design/editor-query-form/` |
+| 2026-12-06 | Editors: editor and preview panes (`SplitLayout`, `show_split`, `split_html`, `lq:split`, the editor's and the console's toggles and saved fields). That paragraph reviewed against the implementation. | `design/editor-preview-split/` |
 | 2026-11-26 | Recipe editors: the open command (`lui/recipes_editor` `namespace` / `command`, `RecipesCommand::Edit`, `rc:edit`, marked rows). That paragraph reviewed against the implementation. | `design/recipes-editor-open-action/` |

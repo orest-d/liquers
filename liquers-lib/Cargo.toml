@@ -83,6 +83,8 @@ web-sys = { version = "0.3", optional = true, features = [
   "NodeList", "HtmlTextAreaElement",
   # HtmlSelectElement: the value of a <select> in a change event (query-pipeline-editor).
   "HtmlSelectElement",
+  # Dragging the boundary between an editor and its preview (editor-preview-split).
+  "MouseEvent", "PointerEvent", "DomRect", "CssStyleDeclaration",
 ] }
 
 tokio = { version = "1.53.1", features = ["sync", "rt", "macros", "time"] }

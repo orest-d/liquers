@@ -1550,3 +1550,144 @@ fn editor_element_keeps_its_stored_form() {
     let back: EditorElement = serde_json::from_str(&old).expect("old element");
     assert_eq!(back.stored_form(), StoredForm::Keep);
 }
+
+// --- editor and its own preview, split (design `editor-preview-split`) ----------------------------
+
+/// An editor over `PROBLEM` in memory (follows no view, Live preview) whose edit has been
+/// previewed and answered, so it shows a preview of its own.
+fn previewing_editor() -> (EditorElement, crate::ui::ui_context::UIContext) {
+    use crate::ui::app_state::{AppState, DirectAppState};
+    use crate::ui::element::UpdateMessage;
+    use crate::ui::handle::UIHandle;
+    use crate::ui::message::{app_message_channel, AssetSnapshot};
+    use crate::ui::ui_context::UIContext;
+    use liquers_core::metadata::{Metadata, Status};
+    let (tx, rx) = app_message_channel();
+    std::mem::forget(rx); // the runner is not under test; keep the channel open
+    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
+    let ctx = UIContext::new(app_state, tx).with_command_registry(Arc::new(registry()));
+    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    element.init(UIHandle(1), &ctx).expect("init");
+    assert_eq!(element.update_mode(), UpdateMode::LivePreview);
+    let value = Arc::new(Value::from_query(&parse_query(PROBLEM).expect("query")));
+    element.update(
+        &UpdateMessage::Accessor(crate::ui::message::AccessorUpdate::Snapshot { value, fingerprint: Some(fp(1)) }),
+        &ctx,
+    );
+    element.apply_commands(vec![set(3, "n", "4")], &ctx);
+    let query = element.display().requested().expect("a preview is awaited").to_string();
+    let snapshot = AssetSnapshot {
+        value: Some(Arc::new(Value::from("previewed".to_string()))),
+        metadata: Metadata::new(),
+        error: None,
+        status: Status::Ready,
+        query: Some(query),
+        preview: true,
+    };
+    element.update(&UpdateMessage::AssetUpdate(snapshot), &ctx);
+    assert!(element.display().is_preview());
+    (element, ctx)
+}
+
+/// editor-preview-split AC-3, AC-5: the toggles never hide both panes, and the layout and
+/// visibility are saved; an element saved before the split loads with the defaults.
+#[test]
+fn editor_split_toggles_and_round_trip() {
+    use crate::ui::element::UpdateMessage;
+    use crate::ui::event::{UIEvent, UIEventKind};
+    use crate::ui::split::{Panes, SplitLayout, SplitSide, SPLIT_EVENT};
+    let (mut element, ctx) = previewing_editor();
+    assert_eq!(element.panes(), Panes { editor: true, preview: true });
+    let event = |name: &str| UpdateMessage::UI(UIEvent::new(UIEventKind::Named(name.into())));
+    element.update(&event(SPLIT_EDITOR_EVENT), &ctx);
+    assert_eq!(element.panes(), Panes { editor: false, preview: true });
+    // Hiding the preview while the editor is hidden brings the editor back.
+    element.update(&event(SPLIT_PREVIEW_EVENT), &ctx);
+    assert_eq!(element.panes(), Panes { editor: true, preview: false });
+    element.update(&event(SPLIT_PREVIEW_EVENT), &ctx);
+    assert_eq!(element.panes(), Panes { editor: true, preview: true });
+    // A browser drag's size.
+    let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from("410".to_string()));
+    element.update(&UpdateMessage::UI(drag), &ctx);
+    assert_eq!(element.split().size, 410.0);
+
+    element.set_split(SplitLayout::new(SplitSide::Top).with_size(300.0));
+    element.set_preview_shown(false);
+    let json = serde_json::to_value(&element).expect("json");
+    assert_eq!(json["split"]["side"], "top");
+    assert_eq!(json["preview_hidden"], true);
+    let back: EditorElement = serde_json::from_value(json.clone()).expect("back");
+    assert_eq!(back.split(), &SplitLayout::new(SplitSide::Top).with_size(300.0));
+    assert!(!back.preview_shown() && back.editor_shown());
+
+    let mut old = json;
+    for key in ["split", "editor_hidden", "preview_hidden"] {
+        old.as_object_mut().expect("object").remove(key);
+    }
+    let old: EditorElement = serde_json::from_value(old).expect("old");
+    assert_eq!(old.split(), &SplitLayout::default());
+    assert!(old.editor_shown() && old.preview_shown());
+}
+
+/// editor-preview-split AC-8: with no preview of its own the editor is drawn alone, whatever
+/// its flags; a followed editor never has a preview pane.
+#[test]
+fn editor_without_preview_draws_editor_only() {
+    use crate::ui::split::Panes;
+    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    element.set_editor_shown(false);
+    assert_eq!(element.panes(), Panes { editor: true, preview: false });
+    let followed = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()))
+        .with_follow(crate::ui::handle::UIHandle(9));
+    assert_eq!(followed.panes(), Panes { editor: true, preview: false });
+}
+
+/// editor-preview-split AC-1, AC-6: the browser draws the editor and its preview as a split
+/// with the toggles; hiding a pane leaves it out.
+#[cfg(feature = "webui")]
+#[test]
+fn editor_web_split_markup() {
+    use crate::ui::app_state::DirectAppState;
+    let (mut element, _ctx) = previewing_editor();
+    let html = element.render_web(&DirectAppState::new());
+    assert!(html.contains("lq-split lq-split-left"), "{html}");
+    assert!(html.contains("lq-split-handle") && html.contains("lq-split-toggles"), "{html}");
+    let editor = html.find("lq-split-editor").expect("editor pane");
+    let preview = html.find("lq-ed-own-preview").expect("preview pane");
+    assert!(editor < preview, "{html}");
+    element.set_editor_shown(false);
+    let html = element.render_web(&DirectAppState::new());
+    assert!(!html.contains("lq-split-editor") && html.contains("lq-ed-own-preview"), "{html}");
+    // Before any preview there is no split and no toggle.
+    let plain = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    let html = plain.render_web(&DirectAppState::new());
+    assert!(!html.contains("lq-split-handle") && !html.contains("lq-split-toggles"), "{html}");
+}
+
+/// editor-preview-split AC-1: in egui the editor and its preview are drawn side by side.
+#[cfg(feature = "egui")]
+#[test]
+fn editor_egui_draws_split() {
+    use crate::ui::app_state::DirectAppState;
+    let (mut element, ctx) = previewing_editor();
+    let mut app_state = DirectAppState::new();
+    let egui_ctx = egui::Context::default();
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0))),
+        ..Default::default()
+    };
+    let mut output = egui_ctx.run_ui(input, |ui| {
+        element.show_in_egui(ui, &ctx, &mut app_state);
+    });
+    output.textures_delta.clear();
+    let text: String = output
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::epaint::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("|");
+    assert!(text.contains("previewed"), "the preview is drawn: {text}");
+}

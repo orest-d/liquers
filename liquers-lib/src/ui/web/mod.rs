@@ -8,6 +8,7 @@
 pub mod app;
 pub mod editor;
 pub mod recipes;
+pub mod split;
 #[cfg(feature = "polars")]
 pub mod dataframe;
 pub mod html;

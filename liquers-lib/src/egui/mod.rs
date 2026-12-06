@@ -57,6 +57,7 @@ pub mod commands;
 pub mod dataframe;
 pub mod editor;
 pub mod recipes;
+pub mod split;
 pub mod theme;
 pub mod widgets;
 

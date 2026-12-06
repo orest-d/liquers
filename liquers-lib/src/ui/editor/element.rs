@@ -15,6 +15,7 @@ use super::tree::{EditorTree, NodePath};
 use super::view::EditorView;
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::handle::UIHandle;
+use crate::ui::split::SplitLayout;
 use crate::ui::theme::{Density, ThemeState};
 use super::form::StoredForm;
 use crate::ui::message::{AccessorOp, AccessorUpdate, AppMessage};
@@ -25,6 +26,12 @@ use crate::value::Value;
 /// The event an editor sends the view it follows when its preview ends and the view should show
 /// its own query again (a recipe's view: its own query reads the recipe, which a write expires).
 pub const PREVIEW_END_EVENT: &str = "lq:preview-end";
+
+/// The UI event that shows or hides the editor pane beside the editor's own preview (design
+/// `editor-preview-split`).
+pub const SPLIT_EDITOR_EVENT: &str = "lq:split-editor";
+/// The UI event that shows or hides the editor's own preview pane.
+pub const SPLIT_PREVIEW_EVENT: &str = "lq:split-preview";
 
 /// Where the edited value lives.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,6 +87,16 @@ pub struct EditorElement {
     /// The form a query editor writes (design `editor-query-form`); `keep` when absent.
     #[serde(default)]
     stored_form: StoredForm,
+    /// Where the editor pane is beside its own preview, and its size (design
+    /// `editor-preview-split`); saved.
+    #[serde(default)]
+    split: SplitLayout,
+    /// The editor pane hidden while the preview is shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    editor_hidden: bool,
+    /// The preview pane hidden.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    preview_hidden: bool,
     /// The theme last seen through the context, for renderers that get no context.
     #[serde(skip)]
     theme: Option<ThemeState>,
@@ -120,6 +137,9 @@ impl EditorElement {
             mode: EditorMode::Simple,
             density: None,
             stored_form: StoredForm::Keep,
+            split: SplitLayout::default(),
+            editor_hidden: false,
+            preview_hidden: false,
             theme: None,
             state: None,
             view: EditorView::default(),
@@ -224,6 +244,60 @@ impl EditorElement {
         if let Some(state) = &mut self.state {
             state.set_stored_form(form);
         }
+    }
+
+    /// Lays the editor and its own preview out with `split` (builder style).
+    pub fn with_split(mut self, split: SplitLayout) -> Self {
+        self.split = split;
+        self
+    }
+
+    /// Where the editor pane is beside its own preview, and its size.
+    pub fn split(&self) -> &SplitLayout {
+        &self.split
+    }
+
+    /// Sets where the editor pane is and its size.
+    pub fn set_split(&mut self, split: SplitLayout) {
+        self.split = split;
+    }
+
+    /// Whether the editor pane is wanted beside the preview (it is drawn anyway while there is
+    /// no preview).
+    pub fn editor_shown(&self) -> bool {
+        !self.editor_hidden
+    }
+
+    /// Shows or hides the editor pane; hiding it also shows the preview pane, so that one pane
+    /// is always wanted.
+    pub fn set_editor_shown(&mut self, on: bool) {
+        self.editor_hidden = !on;
+        if !on {
+            self.preview_hidden = false;
+        }
+    }
+
+    /// Whether the preview pane is wanted.
+    pub fn preview_shown(&self) -> bool {
+        !self.preview_hidden
+    }
+
+    /// Shows or hides the preview pane; hiding it also shows the editor pane.
+    pub fn set_preview_shown(&mut self, on: bool) {
+        self.preview_hidden = !on;
+        if !on {
+            self.editor_hidden = false;
+        }
+    }
+
+    /// The panes to draw now: the preview only while this editor has one of its own (it
+    /// follows no view and a preview is shown).
+    pub fn panes(&self) -> crate::ui::split::Panes {
+        SplitLayout::panes(self.editor_shown(), self.preview_shown(), self.has_own_preview())
+    }
+
+    fn has_own_preview(&self) -> bool {
+        self.display.is_preview() && self.display.value().is_some()
     }
 
     /// Uses `density` instead of the theme's (builder style).
@@ -565,6 +639,22 @@ impl UIElement for EditorElement {
                 UpdateResponse::NeedsRepaint
             }
             UpdateMessage::UI(event) => {
+                // The split beside the editor's own preview (design `editor-preview-split`).
+                if self.split.on_event(event) {
+                    return UpdateResponse::NeedsRepaint;
+                }
+                if let crate::ui::event::UIEventKind::Named(name) = &event.kind {
+                    if name == SPLIT_EDITOR_EVENT {
+                        let on = !self.panes().editor;
+                        self.set_editor_shown(on);
+                        return UpdateResponse::NeedsRepaint;
+                    }
+                    if name == SPLIT_PREVIEW_EVENT {
+                        let on = !self.panes().preview;
+                        self.set_preview_shown(on);
+                        return UpdateResponse::NeedsRepaint;
+                    }
+                }
                 if let Some(mode) = EditorView::mode_event(event) {
                     // Commit what was typed but not yet submitted, then switch (AC-3).
                     let drafts = match self.tree() {
@@ -625,36 +715,71 @@ impl UIElement for EditorElement {
         let theme = ctx.theme();
         let density = self.effective_density(&theme);
         let mode = self.mode;
-        let view = &mut self.view;
-        let inner = ui.push_id(id, |ui| {
-            crate::egui::editor::show_editor(ui, &tree, view, mode, density, &theme, Some(ctx))
+        // The editor and its own preview, split (design `editor-preview-split`). An editor that
+        // follows a view, or has no preview yet, draws the editor alone.
+        let present = self.has_own_preview();
+        let (mut editor_on, mut preview_on) = (self.editor_shown(), self.preview_shown());
+        let outer = ui.push_id(id, |ui| {
+            if present {
+                ui.horizontal(|ui| {
+                    if crate::egui::split::split_toggles(ui, &mut editor_on, &mut preview_on, present) {
+                        ui.ctx().request_repaint();
+                    }
+                });
+            }
+            let panes = SplitLayout::panes(editor_on, preview_on, present);
+            let preview = if panes.preview { self.display.value().cloned() } else { None };
+            let dimmed = self.display.is_dimmed();
+            let colour = crate::egui::theme::color(theme.theme.palette(theme.mode).state.preview);
+            let view = &mut self.view;
+            let split = &mut self.split;
+            let theme_ref = &theme;
+            let (output, _) = crate::egui::split::show_split(
+                ui,
+                id.with("split"),
+                split,
+                panes,
+                |ui| crate::egui::editor::show_editor(ui, &tree, view, mode, density, theme_ref, Some(ctx)),
+                |ui| {
+                    // The preview, framed in the preview colour (AC-22).
+                    if let Some(value) = preview {
+                        egui::Frame::new()
+                            .stroke(egui::Stroke::new(2.0, colour))
+                            .inner_margin(egui::Margin::same(4))
+                            .show(ui, |ui| {
+                                if dimmed {
+                                    ui.multiply_opacity(0.45);
+                                }
+                                use crate::egui::UIValueExtension;
+                                value.as_ref().show(ui);
+                            });
+                    }
+                },
+            );
+            output
         });
-        if let Some(mode) = inner.inner.mode {
+        if present && (editor_on != self.editor_shown() || preview_on != self.preview_shown()) {
+            self.editor_hidden = !editor_on;
+            self.preview_hidden = !preview_on;
+        }
+        let Some(inner) = outer.inner else {
+            return outer.response;
+        };
+        if let Some(mode) = inner.mode {
             self.mode = mode;
         }
-        self.apply_commands(inner.inner.commands, ctx);
-        // The preview of an editor that follows no view, framed in the preview colour (AC-22).
-        if let Some(value) = self.display.value().filter(|_| self.display.is_preview()).cloned() {
-            let colour = crate::egui::theme::color(theme.theme.palette(theme.mode).state.preview);
-            egui::Frame::new()
-                .stroke(egui::Stroke::new(2.0, colour))
-                .inner_margin(egui::Margin::same(4))
-                .show(ui, |ui| {
-                    if self.display.is_dimmed() {
-                        ui.multiply_opacity(0.45);
-                    }
-                    use crate::egui::UIValueExtension;
-                    value.as_ref().show(ui);
-                });
-        }
-        inner.response
+        self.apply_commands(inner.commands, ctx);
+        outer.response
     }
 
     #[cfg(feature = "webui")]
     fn render_web(&self, app_state: &dyn crate::ui::app_state::AppState) -> String {
         let dom_id = crate::ui::web::element_dom_id(self.handle);
-        // The preview of an editor that follows no view (AC-17, AC-22).
-        let preview = match self.display.value().filter(|_| self.display.is_preview()) {
+        // The preview of an editor that follows no view (AC-17, AC-22), beside the editor
+        // (design `editor-preview-split`).
+        let panes = self.panes();
+        let present = self.has_own_preview();
+        let preview = match self.display.value().filter(|_| panes.preview) {
             Some(value) => format!(
                 "<div class=\"lq-ed-own-preview lq-value-preview{}\">{}</div>",
                 if self.display.is_dimmed() { " lq-value-stale" } else { "" },
@@ -662,10 +787,21 @@ impl UIElement for EditorElement {
             ),
             None => String::new(),
         };
+        let toggles = if present {
+            crate::ui::web::split::split_toggles_html(
+                self.editor_shown(),
+                self.preview_shown(),
+                present,
+                SPLIT_EDITOR_EVENT,
+                SPLIT_PREVIEW_EVENT,
+            )
+        } else {
+            String::new()
+        };
         match self.tree() {
             Some(tree) => format!(
-                "<div id=\"{dom_id}\" class=\"lq-element lq-EditorElement\">{}{preview}</div>",
-                {
+                "<div id=\"{dom_id}\" class=\"lq-element lq-EditorElement\">{toggles}{}</div>",
+                crate::ui::web::split::split_html(&self.split, panes, &{
                     let theme = self.theme_state();
                     let density = self.effective_density(&theme);
                     crate::ui::web::editor::editor_html_open(
@@ -676,7 +812,7 @@ impl UIElement for EditorElement {
                         &theme.theme,
                         self.open_card.as_ref(),
                     )
-                }
+                }, &preview)
             ),
             None => format!(
                 "<div id=\"{dom_id}\" class=\"lq-element lq-EditorElement\">{}</div>",

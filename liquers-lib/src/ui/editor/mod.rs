@@ -14,7 +14,10 @@
 //!   [`UpdateMode`] decides when an edit takes effect: Apply immediately sets each committed edit
 //!   into the accessor; On demand waits for ✓ (Update); Live preview (query editors) evaluates the
 //!   edit in place, in the view it follows, in the recipe's folder, without writing
-//!   (`AppMessage::Preview`), until ✓ writes it. Undo and Redo step through the edits.
+//!   (`AppMessage::Preview`), until ✓ writes it. Undo and Redo step through the edits. An editor
+//!   that follows no view shows its preview beside itself, as two panes of a
+//!   `crate::ui::split::SplitLayout` with a draggable boundary and a toggle each
+//!   (`with_split`, `set_editor_shown`, `set_preview_shown`; design `editor-preview-split`).
 //! - [`EditorState`]: the backend-free core. It applies every [`EditorCommand`] as a validated
 //!   edit (a refused edit changes nothing and is shown at its node), keeps at most one write in
 //!   flight, turns a change elsewhere into a reload or a conflict, and builds the [`EditorTree`].
@@ -103,7 +106,7 @@ mod view;
 
 pub use catalog::command_catalog;
 pub use command::{EditorCommand, EditorEffect, NewElement};
-pub use element::{recipe_folder, EditorBinding, EditorElement, PREVIEW_END_EVENT};
+pub use element::{recipe_folder, EditorBinding, EditorElement, PREVIEW_END_EVENT, SPLIT_EDITOR_EVENT, SPLIT_PREVIEW_EVENT};
 pub use form::{StoredForm, DEFAULT_MAX_QUERY_LENGTH};
 pub use keys::{editor_keymap, keymap_table, shortcut_text, EditorKey, KeyScope};
 pub use layout::{
