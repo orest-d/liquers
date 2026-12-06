@@ -4,7 +4,7 @@ kind: design
 title: An editor and its value preview separated by a draggable boundary, each side toggleable
 form: compact
 workflow: liquers-project
-phase: high-level
+phase: architecture
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
 gh_pr: [295]
@@ -24,6 +24,8 @@ it, as egui's resizable panels do. Size and visibility are kept with the element
   in a resizable right `egui::Panel` toggled by the pencil, value side always shown, browser
   column fixed at 340 px). The recipe form windows have no preview at all
   (`ui/recipes/form.rs` drops `EditorEffect::Preview`); see open question 3.
+- **2026-12-06 18:50** Orest: `proceed`. Phase 1 approved with the recommended answers (see
+  Decisions); Phase 2 written.
 
 ## Phase 1: High-Level Design
 
@@ -99,24 +101,150 @@ in the browser runtime; no new binding or type stub.
 - User guides: `docs/guides/_shared/ui-editors.md` (one paragraph, included by chapter 11 of all
   three guides).
 
+### Decisions
+
+Approved 2026-12-06 with the recommended answer to every open question below.
+
 ### Open Questions
 
-1. **Arrangement.** Recommended: side by side, editor on the left and value on the right, for
-   both elements (the console's editor moves from right to left, matching "Edit → see");
-   a `side` setting (left / right / top / bottom) on the element, Rust only. Alternative: keep
-   each element's current place (console editor right, standalone preview below).
-2. **The preview pane when there is no preview (AC-8).** Recommended: hidden until a preview
-   comes, as now. Alternative: always there, showing the last preview dimmed or a "No preview"
-   placeholder, so the boundary never jumps.
-3. **Recipe windows.** They show no preview today, so there is nothing to split. Recommended:
-   out of scope; file `RECIPE-FORM-HAS-NO-PREVIEW` (Live preview in the recipe form, then this
-   layout). Alternative: add the preview here, which makes the design `L`.
-4. **UI specs.** Recommended: later, as `LAYOUT-SPEC-HAS-NO-SPLIT` (a `split` layout of two
-   children with the same widget). Alternative: include it now.
-5. **Toggles' place.** Recommended: two small icon toggles (pencil for the editor, eye for the
-   value) in the element's toolbar; the console already has the pencil, the standalone editor
-   gains a thin header strip. Alternative: a collapsed pane leaves a thin clickable edge, like a
-   collapsed egui side panel.
-6. **Command arguments.** Recommended: none; visibility and size come from the UI and Rust
-   builders, saved with the element. Alternative: `lui/query_editor` arguments for the side and
-   initial visibility.
+Answered at the gate (recommended answer first, rejected alternative after the dash):
+1. Arrangement: side by side, editor left, `side` setting in Rust — keep each element's place.
+2. No preview yet: no preview pane until one comes — a placeholder so the boundary never jumps.
+3. Recipe windows: later (`RECIPE-FORM-HAS-NO-PREVIEW`) — add their preview here (`L`).
+4. UI specs: later (`LAYOUT-SPEC-HAS-NO-SPLIT`) — a `split` layout now.
+5. Toggles: pencil and eye in the toolbar — a thin clickable edge for a collapsed pane.
+6. Command arguments: none — `lui/query_editor` arguments for side and visibility.
+
+## Phase 2: Architecture
+
+### Solution
+
+One renderer-neutral layout value, `SplitLayout` (which side the editor is on and its size in
+points), saved with each element; one egui function that draws two panes with it on top of
+`egui::Panel` (resizable, inside the element's `Ui`); one HTML function and a pointer listener in
+the browser driver for the same layout. Which panes are shown stays with the element, because the
+two elements already differ there: the console's editor is its existing `show_parameters`
+(closed by default, saved since `query-update-modes`), the standalone editor's is new (open by
+default). `SplitLayout::panes` turns the element's two flags and "is there a preview" into what
+is drawn, so the "never both hidden" rule (AC-3) and AC-8 live in one place.
+
+Rejected:
+- `egui_tiles` / `egui_dock`: a new dependency for two panes, and no browser counterpart.
+- A splitter drawn by hand: `egui::Panel` already gives the drag handle, cursor, clamping and
+  separator line; its size lives in egui memory, which we seed from and copy back to the element.
+- A fraction instead of a size: egui panels and CSS `flex-basis` both work in points/pixels, and
+  a fixed editor width is what a user expects when the window grows.
+
+Known-issue preflight (none blocks, none must go first):
+- `WEB-QUERY-EDITOR-LIVE-PREVIEW` (design in implementation, not started in code) also edits the
+  console's `render_web`; whichever lands second rebases a few lines.
+- `PREVIEW-IS-FRAMED-ONLY-IN-THE-QUERY-CONSOLE`, `EDITOR-HAS-NO-KEY-TO-DISCARD-A-PREVIEW`: same
+  elements, independent behaviour; untouched.
+- `RECIPE-FORM-HAS-NO-PREVIEW`, `LAYOUT-SPEC-HAS-NO-SPLIT` (filed here) build on this design.
+  `UI-SPEC-LAYOUT-LOGS-EVERY-FRAME` filed in passing (a horizontal UI-spec layout prints two
+  `eprintln!` lines per frame), unrelated.
+
+Command namespaces: none changed (`lui` commands keep their signatures; Q6).
+
+### Changes
+
+**New `liquers-lib/src/ui/split.rs`** (every configuration; `pub mod split` in `ui/mod.rs`):
+
+```rust
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SplitSide { #[default] Left, Right, Top, Bottom }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SplitLayout { pub side: SplitSide, pub size: f32 }   // Default: Left, 340.0
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Panes { pub editor: bool, pub preview: bool }
+
+pub const SPLIT_EVENT: &str = "lq:split";          // field "size": the dragged size, as text
+pub const MIN_EDITOR: f32 = 220.0;
+pub const MIN_PREVIEW: f32 = 160.0;
+
+impl SplitLayout {
+    pub fn new(side: SplitSide) -> Self;
+    pub fn with_size(self, size: f32) -> Self;        // clamped to >= MIN_EDITOR
+    /// The panes to draw: the preview only when present and wanted; the editor whenever the
+    /// preview is not drawn (AC-3, AC-8).
+    pub fn panes(editor_on: bool, preview_on: bool, preview_present: bool) -> Panes;
+    /// A `SPLIT_EVENT` with a numeric `size` field sets the size; false for any other event.
+    pub fn on_event(&mut self, event: &UIEvent) -> bool;
+}
+```
+
+**New `liquers-lib/src/egui/split.rs`** (feature `egui`):
+
+```rust
+/// Draws the editor pane as an `egui::Panel` on `layout.side` (resizable, default size
+/// `layout.size`, range MIN_EDITOR ..= available - MIN_PREVIEW) and the preview in the rest,
+/// each in its own ScrollArea; copies the dragged size back into `layout`. A pane not in
+/// `panes` is not drawn and its closure not called; the other gets the whole area.
+pub fn show_split<A, B>(ui: &mut egui::Ui, id: egui::Id, layout: &mut SplitLayout, panes: Panes,
+    editor: impl FnOnce(&mut egui::Ui) -> A, preview: impl FnOnce(&mut egui::Ui) -> B,
+) -> (Option<A>, Option<B>);
+
+/// The pencil (editor) and eye (preview) toggles; a toggle that would hide the last pane is
+/// disabled, the eye too while there is no preview. Returns true when one changed.
+pub fn split_toggles(ui: &mut egui::Ui, editor_on: &mut bool, preview_on: &mut bool,
+    preview_present: bool) -> bool;
+```
+
+**New `liquers-lib/src/ui/web/split.rs`** (feature `webui`): `split_html(layout, panes,
+editor_html, preview_html) -> String` — `<div class="lq-split lq-split-<side>"
+style="--lq-split-size:<n>px">` holding the editor pane, a `.lq-split-handle` and the preview
+pane (only the panes in `panes`); `split_toggles_html(editor_on, preview_on, preview_present,
+editor_event, preview_event) -> String`. CSS beside the editor's in `ui/web/editor.rs`: flex row
+(column for top/bottom), editor `flex:0 0 var(--lq-split-size)`, preview `flex:1;min-width:0`,
+handle 6 px with `cursor:col-resize` / `row-resize`; `.lq-qc-editor`'s fixed 340 px goes.
+
+**Browser driver `liquers-lib/src/ui/web/app.rs`** (`browser` module, wasm): `pointerdown` on a
+`.lq-split-handle` starts a drag (pointer capture); `pointermove` sets `--lq-split-size` on its
+`.lq-split` directly (no re-render while dragging); `pointerup` sends `UIEvent` `SPLIT_EVENT`
+with field `size` to the nearest element handle, like `send_field_event`. `liquers-web`'s
+`mountUI` uses this driver unchanged.
+
+**`EditorElement`** (`ui/editor/element.rs`): new saved fields `#[serde(default)] split:
+SplitLayout`, `#[serde(default)] editor_hidden: bool`, `#[serde(default)] preview_hidden: bool`;
+builders `with_split(SplitLayout)`, getters/setters `split()`, `set_split`, `editor_shown`,
+`set_editor_shown`, `preview_shown`, `set_preview_shown`. `show_in_egui`: a thin strip with
+`split_toggles`, then `show_split` with the editor (today's `show_editor` call) and the framed
+preview (today's frame) as the two closures; `preview_present` is
+`display.is_preview()`. `render_web`: `split_toggles_html` + `split_html` over today's two HTML
+parts. `update`: `SPLIT_EVENT` → `split.on_event`; `lq:split-editor` / `lq:split-preview` flip
+the flags. An editor that follows a view has no own preview, so it draws only the editor, as now.
+
+**`QueryConsoleElement`** (`ui/widgets/query_console_element.rs`): new saved fields
+`#[serde(default)] split: SplitLayout`, `#[serde(default)] value_hidden: bool`; the editor pane
+is `show_parameters` as today, the value pane `!value_hidden` (always present). The toolbar's
+pencil stays; an eye toggle `qc:value` is added (egui and web). `show_in_egui` replaces its
+`egui::Panel::right` block with `show_split` (editor left by default, Q1); `render_web` replaces
+`lq-qc-body` with `split_html`. With the pencil off the layout is one pane, as today (AC-4).
+
+Errors: none new; a malformed `size` field is ignored (`on_event` returns false). Everything is
+synchronous UI code. No `ExtValue`, command, registry or `#[cfg]` change beyond the new modules'
+feature gates.
+
+Documents: `reference/UI_INTERFACE_FSD.md` §Editors (the split, toggles, saved fields, the
+`lq:split` event), `docs/guides/_shared/ui-editors.md` (one paragraph). Module docs: new
+`ui/split.rs`, `egui/split.rs`, `ui/web/split.rs`; changed `ui/editor/mod.rs` (the element's
+layout), `ui/widgets/query_console_element.rs`, `ui/web/app.rs` (the drag listener).
+
+### Risks
+
+- **egui panel inside a window:** a `Panel` drawn inside an auto-sizing `Window` can make the
+  window grow with the panel; the console already does this, so the same behaviour, but the
+  standalone editor is new there. Mitigation: the preview pane takes `available_width`, and
+  `show_split` sets the outer `Ui`'s minimum width to the two minimums; checked by a screenshot.
+- **Panel memory vs saved size:** egui keeps the panel width in its memory by id; the element's
+  size seeds `default_size` only on the first frame. Copying back after every frame keeps the
+  two in step; a loaded element with a different id starts from its saved size.
+- Tests likely to change: the console's `render_web` tests that look for `lq-qc-editor` /
+  `lq-qc-body` (they move to `lq-split`), and editor element HTML tests that check the preview
+  markup. Compatibility: older saved elements load with defaults (AC-5); the console's editor
+  moves from right to left (Q1, approved).
+- Certainty: high for egui (existing pattern), medium for the browser drag (new listener).
