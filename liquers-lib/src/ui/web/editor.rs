@@ -93,6 +93,7 @@ pub const EDITOR_CSS: &str = r#"
 .lq-link-tree{border-left:1px dashed var(--lq-line-strong);padding-left:8px;margin-top:4px}
 .lq-qc-body{display:flex;gap:8px;align-items:flex-start}
 .lq-qc-content{flex:1;min-width:0}
+.lq-split-preview>.lq-qc-content{width:100%}
 .lq-ed-textrow{display:flex;gap:4px;align-items:center}
 .lq-ed-textrow .lq-ed-text{flex:1;min-width:0}
 .lq-ed-btn i::before,.lq-ed-auto i::before{content:attr(data-fallback);font-style:normal}

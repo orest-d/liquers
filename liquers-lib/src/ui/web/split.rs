@@ -42,14 +42,18 @@ use crate::ui::web::html::{escape_html, event_attr};
 
 /// The split's stylesheet, written beside `EDITOR_CSS` by the browser driver.
 pub const SPLIT_CSS: &str = r#"
-.lq-split{display:flex;gap:0;align-items:stretch;min-height:0}
+.lq-split{display:flex;gap:0;align-items:stretch;flex:1 1 auto;width:100%;min-width:0;min-height:0;box-sizing:border-box}
 .lq-split-left{flex-direction:row}
 .lq-split-right{flex-direction:row-reverse}
 .lq-split-top{flex-direction:column}
 .lq-split-bottom{flex-direction:column-reverse}
-.lq-split-editor{flex:0 0 var(--lq-split-size);min-width:0;min-height:0;overflow:auto}
+.lq-split-editor{flex:0 1 var(--lq-split-size);min-width:0;min-height:0;overflow:auto}
+.lq-split-left>.lq-split-editor,.lq-split-right>.lq-split-editor{min-width:220px}
+.lq-split-top>.lq-split-editor,.lq-split-bottom>.lq-split-editor{min-height:220px}
+.lq-split-left>.lq-split-preview,.lq-split-right>.lq-split-preview{min-width:160px}
+.lq-split-top>.lq-split-preview,.lq-split-bottom>.lq-split-preview{min-height:160px}
 .lq-split-preview{flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:2px 6px}
-.lq-split-single>.lq-split-editor,.lq-split-single>.lq-split-preview{flex:1 1 auto}
+.lq-split-single>.lq-split-editor,.lq-split-single>.lq-split-preview{flex:1 1 auto;min-width:0;min-height:0}
 .lq-split-handle{flex:0 0 6px;background:var(--lq-line);touch-action:none;user-select:none}
 .lq-split-left>.lq-split-handle,.lq-split-right>.lq-split-handle{cursor:col-resize}
 .lq-split-top>.lq-split-handle,.lq-split-bottom>.lq-split-handle{cursor:row-resize}
@@ -134,6 +138,11 @@ mod tests {
         let one = split_html(&SplitLayout::default(), Panes { editor: false, preview: true }, "EDITOR", "PREVIEW");
         assert!(!one.contains("EDITOR") && !one.contains("lq-split-handle") && one.contains("lq-split-single"));
         assert!(SPLIT_CSS.contains(".lq-split-handle"));
+        // The split fills its container, and a saved size wider than it shrinks to leave the
+        // preview its minimum.
+        assert!(SPLIT_CSS.contains(".lq-split{display:flex;gap:0;align-items:stretch;flex:1 1 auto;width:100%"));
+        assert!(SPLIT_CSS.contains(".lq-split-editor{flex:0 1 var(--lq-split-size)"));
+        assert!(SPLIT_CSS.contains(".lq-split-left>.lq-split-preview,.lq-split-right>.lq-split-preview{min-width:160px}"));
     }
 
     /// AC-3, AC-6: the toggles' state and what is disabled.
