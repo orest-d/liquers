@@ -4,7 +4,6 @@ kind: design
 title: An editor and its value preview separated by a draggable boundary, each side toggleable
 form: compact
 workflow: liquers-project
-status: in_review
 phase: high-level
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
