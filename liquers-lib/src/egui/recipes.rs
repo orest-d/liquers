@@ -40,6 +40,7 @@ use egui::{Color32, RichText, Sense, TextFormat};
 
 use crate::egui::theme::color;
 use crate::ui::app_state::AppState;
+use crate::ui::editor::StoredForm;
 use crate::ui::element::UIElement;
 use crate::ui::recipes::{
     menu_items, yaml_spans, FormCommand, MenuAction, NewDialog, RecipeForm, RecipeLabel, RecipeRow, RecipesCommand,
@@ -142,6 +143,9 @@ pub fn show_form(
             });
             ui.separator();
             ui.label(RichText::new("Query").strong());
+            if let Some(note) = form.form_note() {
+                ui.label(RichText::new(note).small().color(color(theme.theme.palette(theme.mode).text.ink_muted)));
+            }
             let tree = form.query_editor().tree().clone();
             let mode = form.mode;
             let out = ui
@@ -440,6 +444,28 @@ fn toolbar(ui: &mut egui::Ui, element: &mut RecipesElement, state: &RecipesState
             if ui.checkbox(&mut continuous, "Apply immediately").changed() {
                 commands.push(RecipesCommand::SetContinuous(continuous));
             }
+            // The form recipes are written in (design `editor-query-form`).
+            ui.label(RichText::new("Write queries as").small());
+            let form = state.stored_form();
+            ui.horizontal(|ui| {
+                for name in StoredForm::NAMES {
+                    if ui.selectable_label(form.as_str() == name, name).clicked() && form.as_str() != name {
+                        if let Some(new) = form.with_name(name) {
+                            commands.push(RecipesCommand::SetStoredForm(new));
+                        }
+                    }
+                }
+                if let StoredForm::Auto { max_length } = form {
+                    let mut limit = max_length;
+                    let changed = ui
+                        .add(egui::DragValue::new(&mut limit).range(1..=10_000).suffix(" chars"))
+                        .on_hover_text("A query longer than this is written as a pipeline")
+                        .changed();
+                    if changed && limit != max_length {
+                        commands.push(RecipesCommand::SetStoredForm(StoredForm::Auto { max_length: limit }));
+                    }
+                }
+            });
         });
     }
     if !state.continuous() && state.is_pending() {

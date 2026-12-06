@@ -13,7 +13,7 @@ use liquers_core::value::ValueInterface;
 use super::form::{FormChange, FormCommand, RecipeForm};
 use super::rows::{RecipeLabel, RecipesView};
 use super::state::{OpenCommand, RecipesCommand, RecipesEffect, RecipesState};
-use crate::ui::editor::{EditorBinding, EditorCommand};
+use crate::ui::editor::{EditorBinding, EditorCommand, StoredForm};
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::event::{UIEvent, UIEventKind};
 use crate::ui::handle::UIHandle;
@@ -84,6 +84,9 @@ pub struct RecipesElement {
     /// What a row click runs instead of the recipe form (design `recipes-editor-open-action`).
     #[serde(default)]
     open_command: Option<OpenCommand>,
+    /// The form recipes are written in (design `editor-query-form`); `keep` when absent.
+    #[serde(default)]
+    stored_form: StoredForm,
     #[serde(skip)]
     state: Option<RecipesState>,
     #[serde(skip)]
@@ -106,6 +109,7 @@ impl RecipesElement {
             view: RecipesView::Outline,
             continuous: true,
             open_command: None,
+            stored_form: StoredForm::Keep,
             state: None,
             bound: false,
             live: None,
@@ -148,6 +152,20 @@ impl RecipesElement {
         self.open_command.as_ref()
     }
 
+    /// Writes recipes in `form` from their next edit (builder style; design `editor-query-form`).
+    pub fn with_stored_form(mut self, form: StoredForm) -> Self {
+        if let Some(state) = &mut self.state {
+            let _ = state.apply(RecipesCommand::SetStoredForm(form));
+        }
+        self.stored_form = form;
+        self
+    }
+
+    /// The form recipes are written in.
+    pub fn stored_form(&self) -> StoredForm {
+        self.stored_form
+    }
+
     /// The binding.
     pub fn binding(&self) -> &EditorBinding {
         &self.binding
@@ -179,7 +197,8 @@ impl RecipesElement {
                         .with_folder(self.folder())
                         .with_display(self.label, self.view)
                         .with_continuous(self.continuous)
-                        .with_open_command(self.open_command.clone()),
+                        .with_open_command(self.open_command.clone())
+                        .with_stored_form(self.stored_form),
                 );
             }
         }
@@ -221,6 +240,7 @@ impl RecipesElement {
             self.label = state.label();
             self.view = state.view();
             self.continuous = state.continuous();
+            self.stored_form = state.stored_form();
         }
         for effect in effects {
             self.run_effect(effect, ctx);
@@ -308,6 +328,13 @@ pub fn panel_commands(event: &UIEvent, state: &RecipesState) -> Vec<RecipesComma
                 return field_text(event, "label")
                     .and_then(|l| RecipeLabel::parse(&l))
                     .map(RecipesCommand::SetLabel)
+                    .into_iter()
+                    .collect()
+            }
+            "query_form" => {
+                return field_text(event, "query_form")
+                    .and_then(|f| state.stored_form().with_name(f.trim()))
+                    .map(RecipesCommand::SetStoredForm)
                     .into_iter()
                     .collect()
             }
@@ -547,6 +574,9 @@ pub struct RecipeElement {
     handle: Option<UIHandle>,
     title: String,
     binding: EditorBinding,
+    /// The form the recipe is written in (design `editor-query-form`); `keep` when absent.
+    #[serde(default)]
+    stored_form: StoredForm,
     #[serde(skip)]
     form: Option<RecipeForm>,
     #[serde(skip)]
@@ -572,6 +602,7 @@ impl RecipeElement {
             handle: None,
             title: title.into(),
             binding,
+            stored_form: StoredForm::Keep,
             form: None,
             registry: None,
             fingerprint: None,
@@ -593,6 +624,20 @@ impl RecipeElement {
         } else {
             RecipeElement::new(title, EditorBinding::Accessor(address))
         }
+    }
+
+    /// Writes the recipe in `form` from its next edit (builder style; design `editor-query-form`).
+    pub fn with_stored_form(mut self, form: StoredForm) -> Self {
+        self.stored_form = form;
+        if let Some(open) = &mut self.form {
+            open.set_stored_form(form);
+        }
+        self
+    }
+
+    /// The form the recipe is written in.
+    pub fn stored_form(&self) -> StoredForm {
+        self.stored_form
     }
 
     /// The form, once the recipe has been read.
@@ -689,7 +734,9 @@ impl RecipeElement {
                 None => {
                     if let Some(registry) = &self.registry {
                         let id = recipe.filename().ok().flatten().map(|f| f.name).unwrap_or_default();
-                        self.form = Some(RecipeForm::new(id, recipe, registry.clone()));
+                        let mut form = RecipeForm::new(id, recipe, registry.clone());
+                        form.set_stored_form(self.stored_form);
+                        self.form = Some(form);
                     }
                 }
             },

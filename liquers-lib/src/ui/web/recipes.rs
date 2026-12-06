@@ -38,6 +38,7 @@
 //! ```
 
 use super::html::escape_html;
+use crate::ui::editor::StoredForm;
 use crate::ui::recipes::{menu_items, yaml_spans, MenuAction, RecipeForm, RecipeLabel, RecipeRow, RecipesState, RecipesView, RowStatus};
 use crate::ui::theme::SyntaxRole;
 
@@ -224,6 +225,14 @@ pub fn recipes_html(state: &RecipesState, title: &str) -> String {
         html.push_str(&format!("<option value=\"{0}\"{selected}>{0}</option>", label.as_str()));
     }
     html.push_str("</select>");
+    // The form recipes are written in (design `editor-query-form`); the limit of `auto` comes
+    // from the element.
+    html.push_str("<select data-lq-field=\"query_form\" data-lq-event=\"change:query_form\" title=\"Write queries as\">");
+    for name in StoredForm::NAMES {
+        let selected = if state.stored_form().as_str() == name { " selected" } else { "" };
+        html.push_str(&format!("<option value=\"{name}\"{selected}>{name}</option>"));
+    }
+    html.push_str("</select>");
     let checked = if state.continuous() { "off" } else { "on" };
     html.push_str(&button(
         &format!("rc:continuous:{checked}"),
@@ -315,6 +324,9 @@ pub fn form_html(form: &RecipeForm, message: Option<&str>, read_only: bool) -> S
     ));
     html.push_str(&input("filename", "Filename", &form.filename().unwrap_or_default()));
     html.push_str(&input("query", "Query", &form.query_editor().tree().text));
+    if let Some(note) = form.form_note() {
+        html.push_str(&format!("<small class=\"lq-recipe-note\">{}</small>", escape_html(note)));
+    }
     html.push_str(&button(
         &format!("rf:options:{}", form.id),
         if form.options_open { "▾ Options" } else { "▸ Options" },
