@@ -4,8 +4,7 @@ kind: design
 title: Let the query editor and the recipes editor store a query as a pipeline, always or once it is long
 form: compact
 workflow: liquers-project
-status: approved
-phase: documentation
+status: complete
 area: [lib/ui, lib/egui]
 issues: [QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE]
 affects_docs: [reference/UI_INTERFACE_FSD.md, reference/PIPELINES.md]
@@ -324,7 +323,7 @@ by the tests of Phase 3, all passing (`cargo test -p liquers-lib --lib --tests`,
 
 ### Issues
 
-- `QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE`: closed by this design once it is complete.
+- `QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE`: closed.
 - Found in passing, folded in (triage case 1): the recipe form dropped a recipe's pipeline part
   (AC-10); pipelines converted from queries serialized positions (AC-11).
 - Found in passing, filed: `VALUE-DISPLAY-DOC-EXAMPLE-FAILS` (the value display's module example

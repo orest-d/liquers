@@ -2,7 +2,7 @@
 id: QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE
 kind: feature
 title: The query editor and the recipe form cannot store a query as a pipeline, however long it gets
-status: in_progress
+status: closed
 priority: P3
 complexity: M
 area: [lib/ui, lib/egui]
@@ -32,3 +32,8 @@ once the query text is longer than a limit), and the recipes editor passes it to
 
 Orest's request, 2026-12-06: "an option for a tree recipes editor to stick to a pipeline version -
 or to automatically switch to a pipeline when the query gets too long".
+
+## Resolution
+
+2026-12-06: implemented by design `editor-query-form` (PR #294): `StoredForm` keep / pipeline /
+auto on the query editor, passed on by the recipe editors.
