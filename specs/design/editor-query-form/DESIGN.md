@@ -4,8 +4,8 @@ kind: design
 title: Let the query editor and the recipes editor store a query as a pipeline, always or once it is long
 form: compact
 workflow: liquers-project
-status: in_review
-phase: high-level
+status: approved
+phase: implementation
 area: [lib/ui, lib/egui]
 issues: [QUERY-EDITOR-CANNOT-STORE-A-LONG-QUERY-AS-A-PIPELINE]
 affects_docs: [reference/UI_INTERFACE_FSD.md, reference/PIPELINES.md]
@@ -27,6 +27,10 @@ instead of ever longer query lines.
   makes an `Edited::Query` of anything that reads as a query. `QueryEditor` even refuses an edit
   after which the pipeline has no query form. `RecipeForm` (`ui/recipes/form.rs`) writes
   `recipe.query` or `recipe.pipeline` by the same rule.
+
+- **2026-12-06 17:10** Orest asked whether the editor command has an option to pick the form
+  (yes: AC-8, `query_form` / `max_query_length`), then said `proceed all`. Pre-approved after
+  Phase 1 on 2026-12-06; open questions take the recommended answers (Design Readiness).
 
 ## Phase 1: High-Level Design
 
@@ -159,3 +163,135 @@ request already).
 7. **Typing scalars when converting (AC-11).** Recommended: yes, with the registry the editor
    already holds, so the YAML reads as written by hand. Alternative: strip positions only and keep
    parameters as text (`'10'`), which is how `Pipeline::try_from(&query)` leaves them.
+
+### Design Readiness
+
+Pre-approved by `proceed all`; the open questions take the recommended answers: (1) characters
+of the encoded query, limit 80; (2) on the element; (3) *auto* goes back to a query; (4) no
+*query* setting; (6) the two arguments; (7) scalars typed. Assumptions made while writing Phase 2,
+none needing a decision:
+
+- **(5) narrowed.** A recipe with both parts is edited as its combined pipeline and written as one
+  `pipeline:` (or as a query under *auto* when short), under every setting; splitting it back into
+  two parts is not attempted. With argument or link overrides it opens read-only with a note.
+- **Overrides keep a query.** A recipe with argument or link overrides is written as a query
+  whatever the setting, since overrides need a query to apply to (`Recipe::combined_pipeline`
+  refuses them on a pipeline alone); the form's note says so.
+- **Menu.** The recipes editor's settings (egui) and toolbar (browser) offer the form; the limit
+  is an egui number field and an argument, not a browser control. The standalone query editor
+  takes the setting from its arguments and Rust only.
+
+## Phase 2: Architecture
+
+### Solution
+
+The setting is a `StoredForm` on `EditorState` (`liquers-lib/src/ui/editor/`). Under *pipeline* or
+*auto* a query editor holds its working copy as a `PipelineEditor`, so no edit is refused for
+lacking a query form (AC-5); the form is decided only when a value leaves the editor (write and
+preview), from the copy: *pipeline* gives the clean pipeline, *auto* gives the query when the
+pipeline converts to one of at most `max_length` characters, else the clean pipeline. *Keep*
+behaves as today. "Clean" is `Pipeline::typed_with(&registry)` followed by a new core
+`Pipeline::without_positions()` (AC-11). Only the `Query` kind is affected; the action, resource
+and key editors have one form.
+
+`RecipeForm` holds a `StoredForm` and gives its editor the *effective* one (*keep* when the recipe
+has overrides). It loads a recipe with both parts as `combined_pipeline()`, and writes a pipeline
+result into `recipe.pipeline` with `recipe.query` empty, carrying the node's filename into the
+pipeline as it does for a query. `RecipesState` keeps the panel's setting and passes it to every
+form; `RecipesElement`, `RecipeElement` and `EditorElement` serialize it (`#[serde(default)]`).
+
+Rejected: deciding the form in `RecipeForm` only (the query editor could not use it, and edits
+without a query form would still be refused); converting on load (AC-6); a setting in
+`recipes.yaml` (open question 2).
+
+**Known-issue preflight.** `EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE`: unaffected, the setting
+works at the top level. `RECIPE-OVERRIDES-MISS-A-FINAL-PIPELINE-COMMAND`: the reason overrides
+keep a query; not blocking. Namespace: `lui` only.
+
+### Changes
+
+- `liquers-core/src/pipeline/mod.rs`: `impl Pipeline { pub fn without_positions(&self) -> Pipeline }`
+  — every `pos` cleared, nested pipelines included.
+- `liquers-lib/src/ui/editor/form.rs` (new): `pub enum StoredForm { #[default] Keep, Pipeline,
+  Auto { max_length: usize } }` (serde snake_case), `StoredForm::parse(form: &str, max_length: i64)
+  -> Result<StoredForm, Error>`, `as_str()`, `DEFAULT_MAX_QUERY_LENGTH = 80`; re-exported from
+  `ui::editor`.
+- `ui/editor/state.rs`: `EditorState::{with_stored_form, set_stored_form, stored_form}`; `load`
+  opens a query as `Edited::Pipeline` under *pipeline* / *auto*; a private `output(&Edited) ->
+  Value` replaces `Edited::value` in `write`, `commit`, `on_written` and `value()`. Switching to
+  *keep* turns a copy that was loaded as a query back into a `QueryEditor` when it has a query form.
+- `ui/editor/element.rs`: `EditorElement` field `stored_form`, `with_stored_form` /
+  `set_stored_form`, passed to the state it builds.
+- `ui/recipes/form.rs`: `RecipeForm::{set_stored_form, stored_form}`; `query_value` loads
+  combined recipes; read-only note for both parts with overrides; pipeline write path.
+- `ui/recipes/state.rs`: `RecipesCommand::SetStoredForm(StoredForm)`, `with_stored_form`,
+  `stored_form()`. `ui/recipes/element.rs`: field and builder on `RecipesElement` and
+  `RecipeElement`; `panel_commands` reads `change:query_form`.
+- `egui/recipes.rs` settings group, `ui/web/recipes.rs` toolbar `<select data-lq-field="query_form">`.
+- `ui/commands.rs`: `query_editor`, `recipes_editor`, `recipe_editor` gain `query_form: String =
+  "keep"` (enum `keep`/`pipeline`/`auto`) and `max_query_length: i64 = 80`, after the existing
+  arguments; `specs/command_registry.yaml` regenerated.
+- Errors: `Error::general_error` for an unknown form or a limit below 1. All sync.
+- Docs: `UI_INTERFACE_FSD.md` §Editors and §Recipe editors, `PIPELINES.md` §8; module docs of
+  `ui/editor/mod.rs` and `ui/recipes/mod.rs`.
+
+### Risks
+
+Saved UIs load as *keep* (serde default), so nothing changes unasked. The positional argument
+order of the three commands only grows at the end. Existing editor tests keep *keep*. Certainty
+high: the conversion functions exist and are tested in core.
+
+## Phase 3: Examples and Tests
+
+### Examples
+
+The problem example is the primary one (AC-1): the recipes editor built with
+`…/ns-lui/recipes_editor---auto-80`, `select-region-amount` added in the form, `recipes.yaml`
+gets the clean pipeline. Secondary: `lui/query_editor-preview-pipeline` over a query accessor
+writes a pipeline value on the first edit.
+
+### Tests
+
+`liquers-core/src/pipeline/tests.rs`:
+- `without_positions_clears_every_position` (AC-11)
+
+`liquers-lib/src/ui/editor/tests.rs`:
+- `stored_form_keep_writes_the_loaded_form` (AC-3)
+- `stored_form_pipeline_writes_a_clean_pipeline` (AC-2, AC-11)
+- `stored_form_auto_switches_past_the_limit_and_back` (AC-1, AC-4)
+- `stored_form_allows_an_edit_without_a_query_form` (AC-5)
+- `stored_form_opening_writes_nothing` (AC-6)
+- `stored_form_parses_its_arguments` (AC-8)
+- `editor_element_keeps_its_stored_form` (AC-9)
+
+`liquers-lib/src/ui/recipes/tests.rs`:
+- `form_writes_a_long_query_as_a_pipeline_with_its_filename` (AC-1)
+- `form_with_overrides_keeps_a_query` (AC-1)
+- `form_edits_a_recipe_with_both_parts` (AC-10)
+- `form_with_both_parts_and_overrides_is_read_only` (AC-10)
+- `panel_passes_its_stored_form_to_open_forms` (AC-7)
+- `web_select_sets_the_stored_form` (AC-8)
+- `recipes_element_keeps_its_stored_form` (AC-9)
+
+`liquers-lib/tests/ui_recipes_editor.rs`:
+- `recipes_editor_command_takes_a_stored_form` (AC-8)
+
+Run: `cargo test -p liquers-lib --lib ui:: && cargo test -p liquers-lib --test ui_recipes_editor`,
+`cargo test -p liquers-core --lib pipeline`.
+
+## Phase 4: Implementation Plan
+
+### Steps
+
+- [ ] 1. `liquers-core/src/pipeline/mod.rs` `Pipeline::without_positions` + test — `cargo test -p liquers-core --lib pipeline`
+- [ ] 2. `ui/editor/form.rs` `StoredForm`; `EditorState` load/output/setters; `EditorElement` field + tests — `cargo test -p liquers-lib --lib ui::editor`
+- [ ] 3. `ui/recipes/form.rs`, `state.rs`, `element.rs` (both elements, web events) + tests — `cargo test -p liquers-lib --lib ui::recipes`
+- [ ] 4. egui settings and browser select (`egui/recipes.rs`, `ui/web/recipes.rs`) — `cargo test -p liquers-lib --lib`
+- [ ] 5. `ui/commands.rs` arguments, `specs/command_registry.yaml` regenerated, integration test — `cargo test -p liquers-lib --test ui_recipes_editor --test registry_export`
+- [ ] 6. Docs: `UI_INTERFACE_FSD.md`, `PIPELINES.md`, module docs — `python3 scripts/check_api_docs.py …`, `python3 scripts/docs_index.py --check`
+
+### Validation
+
+`cargo test -p liquers-lib --lib --tests`; `bash scripts/check-build-matrix.sh` (a new `ui`
+module under `#[cfg]` features); `python3 scripts/check_api_docs.py` on the touched module files.
+
