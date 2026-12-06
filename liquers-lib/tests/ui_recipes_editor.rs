@@ -282,3 +282,47 @@ async fn click_runs_the_open_command_through_the_runner() {
     assert_eq!(forms, 0);
 }
 
+
+/// `editor-query-form` AC-8, AC-1: `lui/recipes_editor---<form>-<limit>` sets the stored form; an
+/// unknown form or a limit below 1 is refused. Through the runner, the panel writes an edited
+/// recipe of `recipes.yaml` as a pipeline, keeping its filename, and it still evaluates.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recipes_editor_command_takes_a_stored_form() {
+    use liquers_lib::ui::editor::{EditorCommand, EditorElement, StoredForm};
+    use liquers_lib::value::ExtValueInterface;
+    let envref = environment().await;
+    let element_of = |state: State<Value>| state.value().expect("value").as_ui_element().expect("element").clone_boxed();
+    let state = envref.evaluate(&format!("{PANEL}/ns-lui/recipes_editor---auto-60")).await.expect("evaluate").get().await.expect("panel");
+    let element = element_of(state);
+    let panel = element.as_any().and_then(|a| a.downcast_ref::<RecipesElement>()).expect("panel");
+    assert_eq!(panel.stored_form(), StoredForm::Auto { max_length: 60 });
+    let state = envref.evaluate(&format!("{PANEL}/ns-lui/query_editor-preview-pipeline")).await.expect("evaluate").get().await.expect("editor");
+    let element = element_of(state);
+    let editor = element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).expect("editor");
+    assert_eq!(editor.stored_form(), StoredForm::Pipeline);
+    let state = envref.evaluate(&format!("{PANEL}/recipe_file-loud.txt/ns-lui/recipe_editor-pipeline")).await.expect("evaluate").get().await.expect("form");
+    let element = element_of(state);
+    let form = element.as_any().and_then(|a| a.downcast_ref::<RecipeElement>()).expect("form");
+    assert_eq!(form.stored_form(), StoredForm::Pipeline);
+    for query in ["ns-lui/recipes_editor---yaml", "ns-lui/recipes_editor---auto-0", "ns-lui/query_editor-preview-auto-0"] {
+        let result = match envref.evaluate(&format!("{PANEL}/{query}")).await {
+            Ok(asset) => asset.get().await.and_then(|s| s.value().map(|_| ())),
+            Err(e) => Err(e),
+        };
+        assert!(result.is_err(), "{query} should be refused");
+    }
+
+    let element = RecipesElement::new("Recipes", EditorBinding::Accessor(PANEL.to_owned())).with_stored_form(StoredForm::Pipeline);
+    let mut h = Harness::new(Box::new(element)).await;
+    h.panel(vec![RecipesCommand::Edit("loud.txt".into())]).await;
+    h.panel(vec![RecipesCommand::Form {
+        id: "loud.txt".into(),
+        command: FormCommand::Editor(EditorCommand::SetText("-R/data/hello.txt/-/shout/shout".into())),
+    }])
+    .await;
+    h.settle().await;
+    let stored = h.text("reports/recipes.yaml").await.expect("stored");
+    assert!(stored.contains("pipeline:") && stored.contains("filename: loud.txt") && !stored.contains("pos"), "{stored}");
+    let value = h.envref.evaluate("-R/reports/loud.txt").await.expect("evaluate").get().await.expect("loud");
+    assert_eq!(value.try_into_string().expect("text"), "hello!!");
+}
