@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 278
+Total rows: 279
 - P1: 1
 - P2: 69
-- P3: 208
+- P3: 209
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -163,6 +163,7 @@ Total rows: 278
 | [`WEB-ONEVENT-SHOW-GUARD-IGNORES-THE-MOUNT`](issues/WEB-ONEVENT-SHOW-GUARD-IGNORES-THE-MOUNT.md) | issue | show() from an onEvent is refused for the same handle number in another mount | draft |  |  | P3 | S | web |  | 2026-10-31 |
 | [`WEB-PAGE-CANNOT-PASS-A-PIPELINE-VALUE`](issues/WEB-PAGE-CANNOT-PASS-A-PIPELINE-VALUE.md) | feature | A page cannot pass a pipeline to a command as a value | draft |  |  | P3 | S | web |  | 2026-11-04 |
 | [`WEB-PIPELINE-EDITOR-HAS-NO-DEFINITION-MODE`](issues/WEB-PIPELINE-EDITOR-HAS-NO-DEFINITION-MODE.md) | feature | The JavaScript pipeline editors have no command-definition mode, so they refuse placeholders | draft |  |  | P3 | S | web |  | 2026-11-04 |
+| [`WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST`](issues/WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST.md) | issue | Dragging the editor/preview boundary in the browser is not exercised by any test | draft |  |  | P3 | S | lib/ui;web |  | 2026-12-06 |
 | [`WEB-UNREGISTER-DEPENDS-ON-FIRST-EVALUATION`](issues/WEB-UNREGISTER-DEPENDS-ON-FIRST-EVALUATION.md) | issue | unregisterCommand removes a built-in command before the first evaluation but not after it | draft |  |  | P3 | S | web |  | 2026-10-26 |
 | [`WEBUI-SHORTCUTS-RUN-IN-EVERY-MOUNT`](issues/WEBUI-SHORTCUTS-RUN-IN-EVERY-MOUNT.md) | issue | With two web UI mounts on one page, an unfocused menu shortcut runs in both | draft |  |  | P3 | S | lib/ui;web |  | 2026-10-31 |
 | [`DEPENDENCY-ANALYSIS-REWALKS-UPSTREAM-PER-EVALUATION`](issues/DEPENDENCY-ANALYSIS-REWALKS-UPSTREAM-PER-EVALUATION.md) | feature | Each plan analysis re-walks the whole upstream recipe graph | draft | ready | not-eligible | P3 | M | core/plan;core/assets | [design](design/payload-requirement-skips-dependency-analysis/DESIGN.md) | 2026-10-08 |

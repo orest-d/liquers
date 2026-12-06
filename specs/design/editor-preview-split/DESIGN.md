@@ -4,7 +4,7 @@ kind: design
 title: An editor and its value preview separated by a draggable boundary, each side toggleable
 form: compact
 workflow: liquers-project
-phase: implementation
+phase: documentation
 area: [lib/ui, lib/egui]
 issues: [EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN]
 gh_pr: [295]
@@ -28,6 +28,7 @@ it, as egui's resizable panels do. Size and visibility are kept with the element
   Decisions); Phase 2 written.
 - **2026-12-06 20:01** Orest: `proceed all`. Pre-approved after Phase 2 on 2026-12-06; Phases 3
   and 4 written, decision log: none needing a decision.
+- **2026-12-06 20:30** Implemented, tested and documented (Phase 5).
 
 ## Phase 1: High-Level Design
 
@@ -300,18 +301,70 @@ The browser drag listener (wasm only) cannot run natively: its event path is `on
 
 ### Steps
 
-- [ ] 1. `ui/split.rs` (new) — `SplitSide`, `SplitLayout`, `Panes`, constants, `on_event`; `pub mod split` — `cargo test -p liquers-lib --lib split`
-- [ ] 2. `egui/split.rs` (new) — `show_split`, `split_toggles` — same command
-- [ ] 3. `ui/web/split.rs` (new) + CSS in `ui/web/editor.rs` — `split_html`, `split_toggles_html` — same command
-- [ ] 4. `ui/editor/element.rs` `EditorElement` — fields, builders, `show_in_egui`, `render_web`, `update` events — `cargo test -p liquers-lib --lib editor`
-- [ ] 5. `ui/widgets/query_console_element.rs` — fields, eye toggle `qc:value`, `show_split` / `split_html` — `cargo test -p liquers-lib --lib query_console`
-- [ ] 6. `ui/web/app.rs` browser module — pointer drag listener sending `lq:split` — `cargo check -p liquers-lib --target wasm32-unknown-unknown --no-default-features --features webui`
-- [ ] 7. Docs: `UI_INTERFACE_FSD.md` §Editors, `_shared/ui-editors.md`, module docs — `python3 scripts/check_api_docs.py <files>`, `cargo run -p liquers-docs -- check`
+- [x] 1. `ui/split.rs` (new) — `SplitSide`, `SplitLayout`, `Panes`, constants, `on_event`; `pub mod split` — `cargo test -p liquers-lib --lib split`
+- [x] 2. `egui/split.rs` (new) — `show_split`, `split_toggles` — same command
+- [x] 3. `ui/web/split.rs` (new) + CSS in `ui/web/editor.rs` — `split_html`, `split_toggles_html` — same command
+- [x] 4. `ui/editor/element.rs` `EditorElement` — fields, builders, `show_in_egui`, `render_web`, `update` events — `cargo test -p liquers-lib --lib editor`
+- [x] 5. `ui/widgets/query_console_element.rs` — fields, eye toggle `qc:value`, `show_split` / `split_html` — `cargo test -p liquers-lib --lib query_console`
+- [x] 6. `ui/web/app.rs` browser module — pointer drag listener sending `lq:split` — `cargo check -p liquers-lib --target wasm32-unknown-unknown --no-default-features --features webui`
+- [x] 7. Docs: `UI_INTERFACE_FSD.md` §Editors, `_shared/ui-editors.md`, module docs — `python3 scripts/check_api_docs.py <files>`, `cargo run -p liquers-docs -- check`
 
-Rollback: each step is one commit; revert it.
+Rollback: revert commit 18adef5 (steps 1-7 landed together) and its follow-up.
+Steps 1-7: commit 18adef5.
 
 ### Validation
 
 `cargo test -p liquers-lib --lib --tests`; `bash scripts/check-build-matrix.sh` (new `#[cfg]`
 modules); a screenshot of the console and the standalone editor (`examples/` egui app, headless
 where possible); `python3 scripts/docs_index.py --check`.
+
+## Phase 5: Documentation
+
+### Built versus approved
+
+Built as approved (AC-1 to AC-8), with these differences:
+
+- **The value toggle is a `monitor` icon, not an eye.** The eye is already the Live preview
+  mode's icon in the same toolbar; a second eye meaning something else would mislead.
+- **Toggles of the standalone editor** appear only while it has a preview of its own (with none,
+  there is one pane and nothing to toggle, AC-8), in a strip above the panes; the console's are
+  in its toolbar beside the pencil.
+- **Console rules:** hiding the value opens the editor; closing the editor shows the value, so
+  the console never shows nothing. Its saved fields are `split` and `value_hidden`; the editor's
+  `split`, `editor_hidden`, `preview_hidden` (both omitted from a save while false).
+- **Browser:** the console's fixed 340 px editor column is gone; the editor is now on the left in
+  both renderers (Q1). The drag listener is compiled for wasm32 but not driven by a browser test:
+  filed `WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST`.
+- **egui:** proved by headless egui tests (`egui::split::tests`, `editor_egui_draws_split`), no
+  screenshot; browser screenshots of the SSR markup are in the project files
+  (`editor-preview-split/console.png`, `console-value-hidden.png`, `editor.png`).
+
+### Tests
+
+`cargo test -p liquers-lib --lib --tests` (default features) and
+`cargo test -p liquers-lib --lib --features webui ui::` pass; `cargo check -p liquers-lib` with
+`--no-default-features` alone, with `egui`, with `webui`, and for `wasm32-unknown-unknown` with
+`webui` is clean. The tests of Phase 3 exist under the names listed there, plus
+`egui::split::tests::split_toggles_keep_one_pane`,
+`ui::web::split::tests::split_toggles_html_disables_the_last_pane` (AC-3) and
+`ui::editor::tests::editor_egui_draws_split` (AC-1).
+
+### Documents
+
+- `reference/UI_INTERFACE_FSD.md` §Editors: new paragraph "Editor and preview panes"; History row.
+- `docs/guides/_shared/ui-editors.md`: one paragraph (chapter 11 of the three guides).
+- Module docs: new `ui/split.rs`, `egui/split.rs`, `ui/web/split.rs`; updated `ui/editor/mod.rs`
+  and `ui/widgets/query_console_element.rs` (`check_api_docs.py` clean).
+
+### Issues
+
+- `EDITOR-AND-PREVIEW-CANNOT-BE-RESIZED-OR-HIDDEN`: resolved by this design; set to `closed` once
+  the PR merges.
+- Filed: `RECIPE-FORM-HAS-NO-PREVIEW` (Q3), `LAYOUT-SPEC-HAS-NO-SPLIT` (Q4),
+  `UI-SPEC-LAYOUT-LOGS-EVERY-FRAME` (seen in passing), `WEB-SPLIT-DRAG-HAS-NO-BROWSER-TEST`.
+
+### Language integration
+
+Python: not needed, as decided. JavaScript: shipped in the browser renderer and driver of
+`liquers-lib` (`webui`), which `liquers-web`'s `mountUI` uses unchanged; no binding or stub
+changed, so the conformance matrix is unchanged.

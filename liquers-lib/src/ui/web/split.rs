@@ -48,7 +48,7 @@ pub const SPLIT_CSS: &str = r#"
 .lq-split-top{flex-direction:column}
 .lq-split-bottom{flex-direction:column-reverse}
 .lq-split-editor{flex:0 0 var(--lq-split-size);min-width:0;min-height:0;overflow:auto}
-.lq-split-preview{flex:1 1 0;min-width:0;min-height:0;overflow:auto}
+.lq-split-preview{flex:1 1 0;min-width:0;min-height:0;overflow:auto;padding:2px 6px}
 .lq-split-single>.lq-split-editor,.lq-split-single>.lq-split-preview{flex:1 1 auto}
 .lq-split-handle{flex:0 0 6px;background:var(--lq-line);touch-action:none;user-select:none}
 .lq-split-left>.lq-split-handle,.lq-split-right>.lq-split-handle{cursor:col-resize}
