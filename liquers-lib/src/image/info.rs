@@ -54,8 +54,8 @@ pub fn colortype(state: &State<Value>) -> Result<Value, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::DynamicImage;
     use crate::value::ExtValueInterface;
+    use image::DynamicImage;
     use liquers_core::{state::State, value::ValueInterface};
     use std::sync::Arc;
 

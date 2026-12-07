@@ -83,15 +83,18 @@ mod element;
 mod form;
 mod rows;
 mod state;
-mod yaml;
 #[cfg(test)]
 mod tests;
+mod yaml;
 
-pub use element::{form_field_changes, panel_commands, recipes_folder, NewDialog, RecipeElement, RecipesElement, RecipesUi};
+pub use element::{
+    form_field_changes, panel_commands, recipes_folder, NewDialog, RecipeElement, RecipesElement,
+    RecipesUi,
+};
 pub use form::{FormChange, FormCommand, RecipeForm};
 pub use rows::{
-    findings_by_row, menu_items, status_label, MenuAction, MenuItem, RecipeLabel, RecipeRow, RecipesView, RowSource,
-    RowStatus,
+    findings_by_row, menu_items, status_label, MenuAction, MenuItem, RecipeLabel, RecipeRow,
+    RecipesView, RowSource, RowStatus,
 };
 pub use state::{OpenCommand, RecipesCommand, RecipesEffect, RecipesState, YamlBuffer};
 pub use yaml::{parse_recipes, yaml_spans};

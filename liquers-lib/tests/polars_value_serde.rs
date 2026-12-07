@@ -67,12 +67,20 @@ fn polars_value_ipc_roundtrip_every_alias() {
         assert_eq!(decoded_df.schema(), df.schema(), "{format}: dtypes kept");
         for name in ["id", "label", "flag"] {
             assert!(
-                decoded_df.column(name).unwrap().equals_missing(df.column(name).unwrap()),
+                decoded_df
+                    .column(name)
+                    .unwrap()
+                    .equals_missing(df.column(name).unwrap()),
                 "{format}: {name}"
             );
         }
-        let amount: Vec<Option<f64>> =
-            decoded_df.column("amount").unwrap().f64().unwrap().iter().collect();
+        let amount: Vec<Option<f64>> = decoded_df
+            .column("amount")
+            .unwrap()
+            .f64()
+            .unwrap()
+            .iter()
+            .collect();
         assert!(amount[1].is_some_and(f64::is_nan), "{format}: NaN kept");
         assert_eq!(amount[2], None, "{format}: null kept");
     }
@@ -120,7 +128,11 @@ async fn stored_file_feeds_ns_pl_head(format: &str) -> Result<(), Box<dyn std::e
     metadata.data_format = Some(format.to_string());
     let name = format!("data/sales.{format}");
     store
-        .set(&parse_key(&name)?, &bytes, &Metadata::MetadataRecord(metadata))
+        .set(
+            &parse_key(&name)?,
+            &bytes,
+            &Metadata::MetadataRecord(metadata),
+        )
         .await?;
 
     let mut env = DefaultEnvironment::<Value>::new();

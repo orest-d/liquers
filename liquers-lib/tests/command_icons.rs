@@ -20,7 +20,10 @@ fn environment() -> Result<CommandEnvironment, Error> {
     liquers_lib::register_image_commands!(cr)?;
     liquers_lib::register_polars_commands!(cr)?;
     liquers_lib::register_records_commands!(cr)?;
-    let _ = (std::marker::PhantomData::<State<Value>>, std::marker::PhantomData::<Context<CommandEnvironment>>);
+    let _ = (
+        std::marker::PhantomData::<State<Value>>,
+        std::marker::PhantomData::<Context<CommandEnvironment>>,
+    );
     Ok(env)
 }
 
@@ -39,18 +42,27 @@ fn bundled_commands_declare_icons_and_valid_presets() {
         if let Some(hint) = md.hints.get("icon") {
             let icon = Icon::from_hint(hint).unwrap_or_else(|e| panic!("{ns}/{}: {e}", md.name));
             assert!(
-                icon.variants.iter().all(|v| is_known_set_icon(&builtin.icons.resolve_set(v))),
+                icon.variants
+                    .iter()
+                    .all(|v| is_known_set_icon(&builtin.icons.resolve_set(v))),
                 "{ns}/{}: unknown icon {hint}",
                 md.name
             );
             *with_icon.entry(ns.to_string()).or_default() += 1;
         }
         for preset in md.presets.iter().chain(md.next.iter()) {
-            assert!(!preset.action.encode().is_empty(), "{ns}/{}: {preset:?}", md.name);
+            assert!(
+                !preset.action.encode().is_empty(),
+                "{ns}/{}: {preset:?}",
+                md.name
+            );
         }
     }
     for ns in ["pl", "img", "rec"] {
-        assert!(with_icon.get(ns).copied().unwrap_or(0) >= 10, "{ns}: {with_icon:?}");
+        assert!(
+            with_icon.get(ns).copied().unwrap_or(0) >= 10,
+            "{ns}: {with_icon:?}"
+        );
     }
     let head = registry
         .commands

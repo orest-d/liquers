@@ -3,7 +3,7 @@ title: UI Interface Specification
 kind: reference
 audience: internal
 area: [lib/ui]
-reviewed: 2026-12-06
+reviewed: 2026-12-07
 ---
 # UI Interface Specification
 
@@ -366,6 +366,11 @@ An element whose egui rendering scrolls its own content (draws a `ScrollArea` fi
 it gets) returns `true` from `UIElement::scrolls_itself` (default `false`; the Markdown element
 does); the query console then draws it without a scroll area of its own, so there is one scroll
 bar.
+
+An element whose window should take exactly its content's size, without a resize handle (a tool
+palette, a small fixed dialog), returns `true` from `UIElement::fits_window_to_content` (default
+`false`); the egui rendering of a `windows` layout then draws its window `auto_sized`. In the
+browser the windows of a `windows` layout always take their content's size.
 
 **Web declarations.** `render_web` declares interest in markup (helpers in `ui/web/html.rs`):
 
@@ -1075,3 +1080,4 @@ Candidate universal operations identified across use cases:
 | 2026-12-06 | Editors and Recipe editors: the stored form (`StoredForm`: keep, pipeline, auto with a limit), the `query_form` / `max_query_length` arguments, the panel's setting, recipes with both a pipeline and a query. Those paragraphs reviewed against the implementation. | `design/editor-query-form/` |
 | 2026-12-06 | Editors: editor and preview panes (`SplitLayout`, `show_split`, `split_html`, `lq:split`, the editor's and the console's toggles and saved fields). That paragraph reviewed against the implementation. | `design/editor-preview-split/` |
 | 2026-11-26 | Recipe editors: the open command (`lui/recipes_editor` `namespace` / `command`, `RecipesCommand::Edit`, `rc:edit`, marked rows). That paragraph reviewed against the implementation. | `design/recipes-editor-open-action/` |
+| 2026-12-07 | `UIElement::fits_window_to_content`: a `windows` layout's egui window fits its content and is not resizable. | `issues/UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT.md` |

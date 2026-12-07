@@ -6,13 +6,13 @@
 //! attributes dispatched by a single delegated listener. See `specs/design/webui/`.
 
 pub mod app;
-pub mod editor;
-pub mod recipes;
-pub mod split;
 #[cfg(feature = "polars")]
 pub mod dataframe;
+pub mod editor;
 pub mod html;
 pub(crate) mod keys;
+pub mod recipes;
+pub mod split;
 pub mod widgets;
 
 pub use app::render_app_ssr;

@@ -22,7 +22,9 @@ pub enum StoredForm {
     #[default]
     Keep,
     Pipeline,
-    Auto { max_length: usize },
+    Auto {
+        max_length: usize,
+    },
 }
 
 impl StoredForm {
@@ -61,7 +63,9 @@ impl StoredForm {
         match name {
             "keep" => Some(StoredForm::Keep),
             "pipeline" => Some(StoredForm::Pipeline),
-            "auto" => Some(StoredForm::Auto { max_length: self.max_length() }),
+            "auto" => Some(StoredForm::Auto {
+                max_length: self.max_length(),
+            }),
             _ => None,
         }
     }

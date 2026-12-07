@@ -114,14 +114,17 @@ impl DataNode for DataFrameNode {
     }
     fn items(&self) -> Box<dyn NodeIter<'_> + '_> {
         let frame: &DataFrame = self.frame.as_ref();
-        Box::new((0..frame.height()).map(move |row| NodeRef::Owned(Box::new(FrameRow { frame, row }))))
+        Box::new(
+            (0..frame.height()).map(move |row| NodeRef::Owned(Box::new(FrameRow { frame, row }))),
+        )
     }
     fn keys(&self) -> Box<dyn KeyIter<'_> + '_> {
         Box::new(std::iter::empty())
     }
     fn index(&self, i: usize) -> Option<NodeRef<'_>> {
         let frame: &DataFrame = self.frame.as_ref();
-        (i < frame.height()).then(|| NodeRef::Owned(Box::new(FrameRow { frame, row: i })) as NodeRef<'_>)
+        (i < frame.height())
+            .then(|| NodeRef::Owned(Box::new(FrameRow { frame, row: i })) as NodeRef<'_>)
     }
     fn to_json(&self) -> Result<serde_json::Value, Error> {
         let frame: &DataFrame = self.frame.as_ref();
@@ -148,8 +151,19 @@ mod tests {
         assert_eq!(node.len(), Some(2));
         let row = node.index(1).expect("row");
         let name = row.node().get("name").expect("name");
-        assert_eq!(name.node().scalar().map(|s| s.to_text().into_owned()), Some("b".to_string()));
-        assert_eq!(row.node().get("n").and_then(|n| n.node().scalar().map(|s| s.kind())), Some(NodeKind::Integer));
-        assert_eq!(node.to_json().expect("json"), serde_json::json!([{"name": "a", "n": 1}, {"name": "b", "n": 2}]));
+        assert_eq!(
+            name.node().scalar().map(|s| s.to_text().into_owned()),
+            Some("b".to_string())
+        );
+        assert_eq!(
+            row.node()
+                .get("n")
+                .and_then(|n| n.node().scalar().map(|s| s.kind())),
+            Some(NodeKind::Integer)
+        );
+        assert_eq!(
+            node.to_json().expect("json"),
+            serde_json::json!([{"name": "a", "n": 1}, {"name": "b", "n": 2}])
+        );
     }
 }

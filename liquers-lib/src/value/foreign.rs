@@ -416,7 +416,10 @@ mod tests {
         use liquers_core::data_node::NodeKind;
         use liquers_core::value::ValueInterface;
         let value = std::sync::Arc::new(foreign(std::sync::Arc::new(Opaque)));
-        assert_eq!(crate::value::Value::data_node(value).kind(), NodeKind::Opaque);
+        assert_eq!(
+            crate::value::Value::data_node(value).kind(),
+            NodeKind::Opaque
+        );
     }
 
     /// AC-4: the node still answers after the `Value` it came from is dropped.
@@ -495,7 +498,8 @@ mod tests {
         use crate::value::ExtValue;
         use liquers_core::value::DefaultValueSerializer;
         register_foreign_decoder("mock.Serializable", decode_serializable);
-        let value = crate::value::Value::deserialize_from_bytes(b"{}", "mock.Serializable", "json")?;
+        let value =
+            crate::value::Value::deserialize_from_bytes(b"{}", "mock.Serializable", "json")?;
         let crate::value::Value::Extended(ExtValue::Foreign { value }) = value else {
             return Err("expected a foreign value".into());
         };

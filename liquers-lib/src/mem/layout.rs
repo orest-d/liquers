@@ -69,7 +69,10 @@ fn default_l1() -> Vec<TierSource> {
 
 impl Default for TierSources {
     fn default() -> Self {
-        TierSources { l0: default_l0(), l1: default_l1() }
+        TierSources {
+            l0: default_l0(),
+            l1: default_l1(),
+        }
     }
 }
 
@@ -270,7 +273,9 @@ pub fn join_path(root: &Key, rel: &str) -> Result<Key, Error> {
             "path '{rel}' must not contain '.' or '..'"
         )));
     }
-    Ok(parsed.iter().fold(root.clone(), |key, name| key.join(&name.name)))
+    Ok(parsed
+        .iter()
+        .fold(root.clone(), |key, name| key.join(&name.name)))
 }
 
 /// The names of `key` below `root`, or `None` when `key` is not under it.
@@ -278,7 +283,12 @@ pub fn relative_names(root: &Key, key: &Key) -> Option<Vec<String>> {
     if !key.has_key_prefix(root) {
         return None;
     }
-    Some(key.iter().skip(root.len()).map(|name| name.name.clone()).collect())
+    Some(
+        key.iter()
+            .skip(root.len())
+            .map(|name| name.name.clone())
+            .collect(),
+    )
 }
 
 /// `key` relative to `root`, as text.
@@ -336,7 +346,9 @@ impl MemoryLayout {
                 let matches = names.len() > folder.len() && names[..folder.len()] == folder[..];
                 let matches = matches
                     && match &collection.file {
-                        Some(file) => names.len() == folder.len() + 1 && &names[folder.len()] == file,
+                        Some(file) => {
+                            names.len() == folder.len() + 1 && &names[folder.len()] == file
+                        }
                         None => true,
                     };
                 matches.then_some((folder.len(), collection))
@@ -347,18 +359,23 @@ impl MemoryLayout {
 
     /// The collection named `name`.
     pub fn collection(&self, name: &str) -> Result<&CollectionSchema, Error> {
-        self.collections.iter().find(|c| c.name == name).ok_or_else(|| {
-            let names: Vec<&str> = self.collections.iter().map(|c| c.name.as_str()).collect();
-            Error::general_error(format!(
-                "no collection '{name}'; the collections are: {}",
-                names.join(", ")
-            ))
-        })
+        self.collections
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| {
+                let names: Vec<&str> = self.collections.iter().map(|c| c.name.as_str()).collect();
+                Error::general_error(format!(
+                    "no collection '{name}'; the collections are: {}",
+                    names.join(", ")
+                ))
+            })
     }
 
     /// The tier sources of a collection, else the memory's.
     pub fn tiers_for<'a>(&'a self, collection: Option<&'a CollectionSchema>) -> &'a TierSources {
-        collection.and_then(|c| c.tiers.as_ref()).unwrap_or(&self.tiers)
+        collection
+            .and_then(|c| c.tiers.as_ref())
+            .unwrap_or(&self.tiers)
     }
 }
 
@@ -404,7 +421,11 @@ impl CollectionSchema {
     /// The id a memory at `key` has: its file stem, or its folder name for an `entry`.
     pub fn id_of(&self, key: &Key) -> String {
         match &self.entry {
-            Some(_) => key.parent().filename().map(|n| n.name.clone()).unwrap_or_default(),
+            Some(_) => key
+                .parent()
+                .filename()
+                .map(|n| n.name.clone())
+                .unwrap_or_default(),
             None => {
                 let name = key.filename().map(|n| n.name.clone()).unwrap_or_default();
                 match name.rfind('.') {
@@ -417,7 +438,9 @@ impl CollectionSchema {
 
     /// Whether `key` is a memory of this collection rather than another file in its folder.
     pub fn is_memory(&self, root: &Key, key: &Key) -> bool {
-        let Some(names) = relative_names(root, key) else { return false };
+        let Some(names) = relative_names(root, key) else {
+            return false;
+        };
         let folder = folder_names(&self.folder);
         if names.len() <= folder.len() || names[..folder.len()] != folder[..] {
             return false;
@@ -582,9 +605,9 @@ collections:
 
     #[test]
     fn schema_version_newer_than_supported_is_refused() -> Result<(), Error> {
-        let error = MemoryLayout::parse("version: 2\ncollections: []\n").err().ok_or_else(|| {
-            Error::general_error("a newer version was accepted".to_string())
-        })?;
+        let error = MemoryLayout::parse("version: 2\ncollections: []\n")
+            .err()
+            .ok_or_else(|| Error::general_error("a newer version was accepted".to_string()))?;
         assert_eq!(error.error_type, ErrorType::ConfigurationError);
         assert!(error.message.contains("version 2") && error.message.contains("version 1"));
         assert_eq!(MemoryLayout::parse("collections: []\n")?.version, 1);
@@ -596,7 +619,10 @@ collections:
         let tiers: TierSources =
             serde_yaml::from_str("l0: [field:l0, heading]\nl1: ['section:Problem', paragraph]")
                 .map_err(|e| Error::general_error(e.to_string()))?;
-        assert_eq!(tiers.l0, vec![TierSource::Field("l0".into()), TierSource::Heading]);
+        assert_eq!(
+            tiers.l0,
+            vec![TierSource::Field("l0".into()), TierSource::Heading]
+        );
         assert_eq!(
             tiers.l1,
             vec![TierSource::Section("Problem".into()), TierSource::Paragraph]
@@ -610,10 +636,22 @@ collections:
         let layout = MemoryLayout::parse(LAYOUT)?;
         let root = Key::new();
         let issue = parse_key("specs/issues/X.md")?;
-        assert_eq!(layout.collection_for(&root, &issue).map(|c| c.name.as_str()), Some("issues"));
+        assert_eq!(
+            layout
+                .collection_for(&root, &issue)
+                .map(|c| c.name.as_str()),
+            Some("issues")
+        );
         let profile = parse_key("user/memories/profile.md")?;
-        assert_eq!(layout.collection_for(&root, &profile).map(|c| c.name.as_str()), Some("profile"));
-        assert!(layout.collection_for(&root, &parse_key("user/memories/other.md")?).is_none());
+        assert_eq!(
+            layout
+                .collection_for(&root, &profile)
+                .map(|c| c.name.as_str()),
+            Some("profile")
+        );
+        assert!(layout
+            .collection_for(&root, &parse_key("user/memories/other.md")?)
+            .is_none());
         let design = layout.collection("designs")?;
         let key = design.key_for_id(&root, "x")?;
         assert_eq!(key.encode(), "specs/design/x/DESIGN.md");
@@ -626,12 +664,26 @@ collections:
     fn ids_are_derived_in_the_declared_case() -> Result<(), Error> {
         let layout = MemoryLayout::parse(LAYOUT)?;
         let issues = layout.collection("issues")?.clone();
-        assert_eq!(issues.derive_id("Store write: no précondition!", ""), "STORE-WRITE-NO-PRECONDITION");
+        assert_eq!(
+            issues.derive_id("Store write: no précondition!", ""),
+            "STORE-WRITE-NO-PRECONDITION"
+        );
         let mut events = issues.clone();
-        events.id = IdRule { from: IdSource::DateTitle, case: IdCase::Kebab, max_len: Some(20) };
-        assert_eq!(events.derive_id("Met Alice at the café", "2026-10-19"), "2026-10-19-met-alice");
+        events.id = IdRule {
+            from: IdSource::DateTitle,
+            case: IdCase::Kebab,
+            max_len: Some(20),
+        };
+        assert_eq!(
+            events.derive_id("Met Alice at the café", "2026-10-19"),
+            "2026-10-19-met-alice"
+        );
         let mut as_is = issues.clone();
-        as_is.id = IdRule { from: IdSource::Title, case: IdCase::AsIs, max_len: Some(1) };
+        as_is.id = IdRule {
+            from: IdSource::Title,
+            case: IdCase::AsIs,
+            max_len: Some(1),
+        };
         assert_eq!(as_is.derive_id("été", ""), "é");
         Ok(())
     }
@@ -645,7 +697,10 @@ collections:
             assert!(issues.key_for_id(&Key::new(), id).is_err(), "{id:?}");
             assert!(designs.key_for_id(&Key::new(), id).is_err(), "{id:?}");
         }
-        assert_eq!(issues.key_for_id(&Key::new(), "X")?.encode(), "specs/issues/X.md");
+        assert_eq!(
+            issues.key_for_id(&Key::new(), "X")?.encode(),
+            "specs/issues/X.md"
+        );
         Ok(())
     }
 }

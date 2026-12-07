@@ -18,11 +18,13 @@ use liquers_core::value::ValueInterface;
 use liquers_macro::register_command;
 
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
-use liquers_lib::ui::editor::{EditorBinding, EditorCommand, EditorElement, EditorKind, EditorTree, NodePath, UpdateMode};
+use liquers_lib::ui::editor::{
+    EditorBinding, EditorCommand, EditorElement, EditorKind, EditorTree, NodePath, UpdateMode,
+};
 use liquers_lib::ui::payload::SimpleUIPayload;
 use liquers_lib::ui::{
-    app_message_channel, AppMessageSender, AppRunner, AppState, DirectAppState, ElementSource, UIContext,
-    UIElement, UIHandle,
+    app_message_channel, AppMessageSender, AppRunner, AppState, DirectAppState, ElementSource,
+    UIContext, UIElement, UIHandle,
 };
 use liquers_lib::value::Value;
 
@@ -91,7 +93,11 @@ async fn environment() -> EnvRef<CommandEnvironment> {
     );
     envref
         .get_asset_manager()
-        .set_binary(&key("reports/recipes.yaml"), recipes.as_bytes(), text_record())
+        .set_binary(
+            &key("reports/recipes.yaml"),
+            recipes.as_bytes(),
+            text_record(),
+        )
         .await
         .expect("recipes.yaml");
     envref
@@ -111,7 +117,13 @@ struct Harness {
 
 impl Harness {
     async fn new(elements: Vec<EditorElement>) -> (Harness, Vec<UIHandle>) {
-        Harness::of(elements.into_iter().map(|e| Box::new(e) as Box<dyn UIElement>).collect()).await
+        Harness::of(
+            elements
+                .into_iter()
+                .map(|e| Box::new(e) as Box<dyn UIElement>)
+                .collect(),
+        )
+        .await
     }
 
     /// A harness over any elements; `with_element` and `tree` work on its editors only.
@@ -124,10 +136,16 @@ impl Harness {
             direct.set_element(handle, element).expect("element");
             handles.push(handle);
         }
-        let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(direct));
+        let app_state: Arc<tokio::sync::Mutex<dyn AppState>> =
+            Arc::new(tokio::sync::Mutex::new(direct));
         let (tx, rx) = app_message_channel();
         let runner = AppRunner::new(envref.clone(), rx, tx.clone());
-        let harness = Harness { envref, app_state, runner, sender: tx };
+        let harness = Harness {
+            envref,
+            app_state,
+            runner,
+            sender: tx,
+        };
         for handle in handles.iter() {
             let ctx = harness.context(*handle);
             let mut state = harness.app_state.lock().await;
@@ -144,7 +162,11 @@ impl Harness {
             .with_command_registry(self.runner.command_registry().clone())
     }
 
-    async fn with_element<R>(&self, handle: UIHandle, f: impl FnOnce(&mut EditorElement, &UIContext) -> R) -> R {
+    async fn with_element<R>(
+        &self,
+        handle: UIHandle,
+        f: impl FnOnce(&mut EditorElement, &UIContext) -> R,
+    ) -> R {
         let ctx = self.context(handle);
         let mut state = self.app_state.lock().await;
         let element = state.take_element(handle).expect("take");
@@ -159,7 +181,8 @@ impl Harness {
     }
 
     async fn apply(&self, handle: UIHandle, command: EditorCommand) {
-        self.with_element(handle, |e, ctx| e.apply_commands(vec![command], ctx)).await;
+        self.with_element(handle, |e, ctx| e.apply_commands(vec![command], ctx))
+            .await;
     }
 
     async fn settle(&mut self) {
@@ -215,7 +238,12 @@ impl Harness {
     }
 
     async fn recipes(&self) -> String {
-        let bytes = self.envref.get_async_store().get_bytes(&key("reports/recipes.yaml")).await.expect("stored");
+        let bytes = self
+            .envref
+            .get_async_store()
+            .get_bytes(&key("reports/recipes.yaml"))
+            .await
+            .expect("stored");
         String::from_utf8(bytes).expect("utf-8")
     }
 }
@@ -228,15 +256,22 @@ fn recipe_editor(kind: EditorKind, query: &str) -> EditorElement {
 }
 
 fn append_apac() -> EditorCommand {
-    EditorCommand::InsertItem { path: NodePath::element(2), arg: "values".into(), at: 2, text: "APAC".into() }
+    EditorCommand::InsertItem {
+        path: NodePath::element(2),
+        arg: "values".into(),
+        at: 2,
+        text: "APAC".into(),
+    }
 }
 
 /// query-pipeline-editor AC-9, AC-26
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn two_editors_share_a_recipe_query() {
-    let (mut h, handles) =
-        Harness::new(vec![recipe_editor(EditorKind::Query, RECIPE_QUERY), recipe_editor(EditorKind::Query, RECIPE_QUERY)])
-            .await;
+    let (mut h, handles) = Harness::new(vec![
+        recipe_editor(EditorKind::Query, RECIPE_QUERY),
+        recipe_editor(EditorKind::Query, RECIPE_QUERY),
+    ])
+    .await;
     h.settle().await;
     assert_eq!(h.tree(handles[0]).await.text, QUERY);
     assert_eq!(h.tree(handles[1]).await.text, QUERY);
@@ -245,7 +280,11 @@ async fn two_editors_share_a_recipe_query() {
     h.settle().await;
     let expected = "-R/data/sales.csv/-/ns-pl/from_csv/is_in-region-EU-US-APAC/head-10/top.csv";
     assert_eq!(h.tree(handles[1]).await.text, expected);
-    assert!(h.recipes().await.contains("EU-US-APAC"), "{}", h.recipes().await);
+    assert!(
+        h.recipes().await.contains("EU-US-APAC"),
+        "{}",
+        h.recipes().await
+    );
     assert!(h.tree(handles[0]).await.message.is_none());
 }
 
@@ -278,30 +317,44 @@ async fn action_editor_writes_through_the_action_accessor() {
     let (mut h, handles) = Harness::new(vec![recipe_editor(EditorKind::Action, &action)]).await;
     h.settle().await;
     let tree = h.tree(handles[0]).await;
-    assert!(tree.nodes.iter().any(|n| n.fields().iter().any(|f| f.name == "n")), "{:?}", tree.nodes);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|n| n.fields().iter().any(|f| f.name == "n")),
+        "{:?}",
+        tree.nodes
+    );
     h.apply(
         handles[0],
-        EditorCommand::SetField { path: NodePath::element(0), arg: "n".into(), text: "4".into() },
+        EditorCommand::SetField {
+            path: NodePath::element(0),
+            arg: "n".into(),
+            text: "4".into(),
+        },
     )
     .await;
     h.settle().await;
-    assert!(h.recipes().await.contains("head-4"), "{}", h.recipes().await);
+    assert!(
+        h.recipes().await.contains("head-4"),
+        "{}",
+        h.recipes().await
+    );
 }
 
 /// query-pipeline-editor AC-9, AC-13
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn binding_that_is_not_an_accessor_is_read_only() {
-    let (mut h, handles) =
-        Harness::new(vec![recipe_editor(EditorKind::Query, "-R-key/reports/recipes.yaml")]).await;
+    let (mut h, handles) = Harness::new(vec![recipe_editor(
+        EditorKind::Query,
+        "-R-key/reports/recipes.yaml",
+    )])
+    .await;
     h.settle().await;
     let tree = h.tree(handles[0]).await;
     assert!(tree.read_only);
     assert!(tree.message.is_some());
-    h.apply(
-        handles[0],
-        EditorCommand::SetText("-R/x".into()),
-    )
-    .await;
+    h.apply(handles[0], EditorCommand::SetText("-R/x".into()))
+        .await;
     h.settle().await;
     assert!(h.tree(handles[0]).await.nodes.is_empty());
 }
@@ -316,8 +369,11 @@ async fn browser_mode_switch_keeps_typed_field_text() {
     h.settle().await;
     let tree = h.tree(handles[0]).await;
     let head = tree.nodes[tree.last_action().expect("head")].path().clone();
-    let event = UIEvent::new(UIEventKind::Named(format!("ed:mode:{}:advanced", head.id())))
-        .with_field(field_id(&head, "n", None), Value::from("25".to_string()));
+    let event = UIEvent::new(UIEventKind::Named(format!(
+        "ed:mode:{}:advanced",
+        head.id()
+    )))
+    .with_field(field_id(&head, "n", None), Value::from("25".to_string()));
     let mode = h
         .with_element(handles[0], |e, ctx| {
             e.update(&UpdateMessage::UI(event), ctx);
@@ -326,7 +382,11 @@ async fn browser_mode_switch_keeps_typed_field_text() {
         .await;
     assert_eq!(mode, EditorMode::Advanced);
     h.settle().await;
-    assert!(h.tree(handles[0]).await.text.contains("head-25"), "{}", h.tree(handles[0]).await.text);
+    assert!(
+        h.tree(handles[0]).await.text.contains("head-25"),
+        "{}",
+        h.tree(handles[0]).await.text
+    );
 }
 
 /// query-update-modes AC-18, checked first in Part B: a preview with the recipe's folder as its
@@ -337,7 +397,10 @@ async fn preview_in_the_recipe_folder_resolves_like_the_recipe() {
     use liquers_lib::ui::{AppMessage, QueryConsoleElement};
     let console = QueryConsoleElement::new("C".into(), String::new());
     let (mut h, handles) = Harness::of(vec![Box::new(console)]).await;
-    let own = h.envref.evaluate(&liquers_core::parse::parse_query("-R/reports/loud.txt").expect("q")).await;
+    let own = h
+        .envref
+        .evaluate(&liquers_core::parse::parse_query("-R/reports/loud.txt").expect("q"))
+        .await;
     let own = own.expect("the recipe").get().await.expect("value");
     assert_eq!(own.try_into_string().expect("text"), "HELLO");
     let before = h.recipes().await;
@@ -362,8 +425,12 @@ async fn live_preview_of_a_recipe_leaves_recipes_yaml_unchanged() {
     let console = QueryConsoleElement::new("C".into(), "-R/reports/loud.txt".into());
     let (mut h, handles) = Harness::of(vec![Box::new(console)]).await;
     let (console, editor_handle) = (handles[0], {
-        let editor = EditorElement::new("E", EditorKind::Query, EditorBinding::Accessor(LOUD_RECIPE.into()))
-            .with_follow(handles[0]);
+        let editor = EditorElement::new(
+            "E",
+            EditorKind::Query,
+            EditorBinding::Accessor(LOUD_RECIPE.into()),
+        )
+        .with_follow(handles[0]);
         assert_eq!(editor.update_mode(), UpdateMode::LivePreview);
         h.add(Box::new(editor)).await
     });
@@ -371,17 +438,33 @@ async fn live_preview_of_a_recipe_leaves_recipes_yaml_unchanged() {
     assert_eq!(h.shown(console).await.as_deref(), Some("HELLO"));
     let before = h.recipes().await;
 
-    h.apply(editor_handle, EditorCommand::SetText("-R/./data.txt/-/shout/quiet/loud.txt".into())).await;
+    h.apply(
+        editor_handle,
+        EditorCommand::SetText("-R/./data.txt/-/shout/quiet/loud.txt".into()),
+    )
+    .await;
     h.settle().await;
-    assert_eq!(h.shown(console).await.as_deref(), Some("hello"), "the preview, in place");
+    assert_eq!(
+        h.shown(console).await.as_deref(),
+        Some("hello"),
+        "the preview, in place"
+    );
     assert!(h.console_previews(console).await);
     assert_eq!(h.recipes().await, before, "nothing written");
 
     h.apply(editor_handle, EditorCommand::Update).await;
     h.settle().await;
-    assert!(h.recipes().await.contains("shout/quiet"), "{}", h.recipes().await);
+    assert!(
+        h.recipes().await.contains("shout/quiet"),
+        "{}",
+        h.recipes().await
+    );
     assert!(!h.console_previews(console).await, "the preview ended");
-    assert_eq!(h.shown(console).await.as_deref(), Some("hello"), "the recipe's own value, recalculated");
+    assert_eq!(
+        h.shown(console).await.as_deref(),
+        Some("hello"),
+        "the recipe's own value, recalculated"
+    );
 }
 
 /// query-update-modes AC-9, AC-19: an editor in Apply immediately writes the recipe; a console
@@ -391,10 +474,16 @@ async fn apply_expires_a_dependent_view() {
     use liquers_lib::ui::QueryConsoleElement;
     let console = QueryConsoleElement::new("C".into(), "-R/reports/loud.txt".into());
     let (mut h, handles) = Harness::of(vec![Box::new(console)]).await;
-    let editor = h.add(Box::new(recipe_editor(EditorKind::Query, LOUD_RECIPE))).await;
+    let editor = h
+        .add(Box::new(recipe_editor(EditorKind::Query, LOUD_RECIPE)))
+        .await;
     h.settle().await;
     assert_eq!(h.shown(handles[0]).await.as_deref(), Some("HELLO"));
-    h.apply(editor, EditorCommand::SetText("-R/./data.txt/-/shout/quiet/loud.txt".into())).await;
+    h.apply(
+        editor,
+        EditorCommand::SetText("-R/./data.txt/-/shout/quiet/loud.txt".into()),
+    )
+    .await;
     h.settle().await;
     assert!(h.recipes().await.contains("shout/quiet"));
     assert_eq!(h.shown(handles[0]).await.as_deref(), Some("hello"));
@@ -407,34 +496,66 @@ async fn revert_of_a_live_preview_restores_the_applied_value() {
     use liquers_lib::ui::QueryConsoleElement;
     let console = QueryConsoleElement::new("C".into(), "-R/reports/data.txt/-/shout".into());
     let (mut h, handles) = Harness::of(vec![Box::new(console)]).await;
-    let editor = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory("-R/reports/data.txt/-/shout".into()))
-        .with_follow(handles[0]);
+    let editor = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory("-R/reports/data.txt/-/shout".into()),
+    )
+    .with_follow(handles[0]);
     let editor = h.add(Box::new(editor)).await;
     h.settle().await;
     assert_eq!(h.shown(handles[0]).await.as_deref(), Some("HELLO"));
-    h.apply(editor, EditorCommand::SetText("-R/reports/data.txt/-/quiet".into())).await;
+    h.apply(
+        editor,
+        EditorCommand::SetText("-R/reports/data.txt/-/quiet".into()),
+    )
+    .await;
     h.settle().await;
-    assert_eq!(h.shown(handles[0]).await.as_deref(), Some("hello"), "the preview");
+    assert_eq!(
+        h.shown(handles[0]).await.as_deref(),
+        Some("hello"),
+        "the preview"
+    );
     h.apply(editor, EditorCommand::Revert).await;
     h.settle().await;
-    assert_eq!(h.shown(handles[0]).await.as_deref(), Some("HELLO"), "the applied value again");
+    assert_eq!(
+        h.shown(handles[0]).await.as_deref(),
+        Some("HELLO"),
+        "the applied value again"
+    );
     assert!(!h.console_previews(handles[0]).await);
-    let text = h.with_element(editor, |e, _| e.tree().map(|t| t.text.clone())).await;
-    assert_eq!(text.as_deref(), Some("-R/reports/data.txt/-/shout"), "the working copy reloaded");
+    let text = h
+        .with_element(editor, |e, _| e.tree().map(|t| t.text.clone()))
+        .await;
+    assert_eq!(
+        text.as_deref(),
+        Some("-R/reports/data.txt/-/shout"),
+        "the working copy reloaded"
+    );
 }
 
 /// query-update-modes AC-17: a standalone editor's preview that is dropped before it settles is
 /// not shown when it does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn dropped_standalone_preview_stays_dropped() {
-    let editor = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory("-R/reports/data.txt/-/shout".into()));
+    let editor = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory("-R/reports/data.txt/-/shout".into()),
+    );
     let (mut h, handles) = Harness::new(vec![editor]).await;
     h.settle().await;
     // Edit and revert before the runner answers the preview.
-    h.apply(handles[0], EditorCommand::SetText("-R/reports/data.txt/-/quiet".into())).await;
+    h.apply(
+        handles[0],
+        EditorCommand::SetText("-R/reports/data.txt/-/quiet".into()),
+    )
+    .await;
     h.apply(handles[0], EditorCommand::Revert).await;
     h.settle().await;
-    let previewing = h.with_element(handles[0], |e, _| e.display().value().is_some()).await;
+    let previewing = h
+        .with_element(handles[0], |e, _| e.display().value().is_some())
+        .await;
     assert!(!previewing, "the dropped preview is not shown");
 }
 
@@ -445,9 +566,14 @@ async fn preview_of_a_pipeline_value() {
     use liquers_lib::ui::{AppMessage, QueryConsoleElement};
     let console = QueryConsoleElement::new("C".into(), String::new());
     let (mut h, handles) = Harness::of(vec![Box::new(console)]).await;
-    let pipeline = liquers_core::pipeline::Pipeline::from_query_text("-R/reports/data.txt/-/shout").expect("pipeline");
+    let pipeline = liquers_core::pipeline::Pipeline::from_query_text("-R/reports/data.txt/-/shout")
+        .expect("pipeline");
     h.sender
-        .send(AppMessage::Preview { handle: handles[0], query: pipeline.to_json().to_string(), cwd: None })
+        .send(AppMessage::Preview {
+            handle: handles[0],
+            query: pipeline.to_json().to_string(),
+            cwd: None,
+        })
         .expect("send");
     h.settle().await;
     assert_eq!(h.shown(handles[0]).await.as_deref(), Some("HELLO"));

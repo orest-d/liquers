@@ -247,9 +247,16 @@ mod tests {
                 image::Rgba([255, 255, 255, 255])
             }
         });
-        let state = State::new().with_data(Value::from_image(Arc::new(DynamicImage::ImageRgba8(board))));
-        let nearest = thumb(&state, 50, 50, "nearest".to_string()).unwrap().as_image().unwrap();
-        let triangle = thumb(&state, 50, 50, "triangle".to_string()).unwrap().as_image().unwrap();
+        let state =
+            State::new().with_data(Value::from_image(Arc::new(DynamicImage::ImageRgba8(board))));
+        let nearest = thumb(&state, 50, 50, "nearest".to_string())
+            .unwrap()
+            .as_image()
+            .unwrap();
+        let triangle = thumb(&state, 50, 50, "triangle".to_string())
+            .unwrap()
+            .as_image()
+            .unwrap();
         assert_eq!(Arc::as_ref(&nearest).dimensions(), (50, 25));
         assert_eq!(Arc::as_ref(&triangle).dimensions(), (50, 25));
         assert_ne!(

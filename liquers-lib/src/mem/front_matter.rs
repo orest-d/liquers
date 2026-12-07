@@ -32,7 +32,9 @@ fn flat_fields(yaml: &str) -> IndexMap<String, serde_json::Value> {
         if line.trim().is_empty() || line.trim_start().starts_with('#') {
             continue;
         }
-        let Some((key, value)) = line.split_once(':') else { continue };
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let (key, value) = (key.trim(), value.trim());
         let parsed = match value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
             Some(inner) => serde_json::Value::Array(
@@ -77,7 +79,9 @@ impl FrontMatterDoc {
                 body: text.to_string(),
             });
         }
-        let close = lines[1..].iter().position(|line| is_delimiter(line, "---") || is_delimiter(line, "..."));
+        let close = lines[1..]
+            .iter()
+            .position(|line| is_delimiter(line, "---") || is_delimiter(line, "..."));
         match close {
             Some(i) => {
                 let end = i + 1;
@@ -113,9 +117,9 @@ impl FrontMatterDoc {
             serde_json::Value::Bool(_)
             | serde_json::Value::Number(_)
             | serde_json::Value::String(_)
-            | serde_json::Value::Array(_) => {
-                Err(Error::parse_error("front-matter is not a YAML mapping".to_string()))
-            }
+            | serde_json::Value::Array(_) => Err(Error::parse_error(
+                "front-matter is not a YAML mapping".to_string(),
+            )),
         }
     }
 
@@ -145,9 +149,15 @@ impl FrontMatterDoc {
     /// front-matter when the document has none.
     pub fn set(&mut self, field: &str, value: &serde_json::Value) -> Result<(), Error> {
         if field.is_empty() || field.contains(':') || field.starts_with(['#', '-', ' ']) {
-            return Err(Error::general_error(format!("'{field}' is not a front-matter field name")));
+            return Err(Error::general_error(format!(
+                "'{field}' is not a front-matter field name"
+            )));
         }
-        let newline = if self.has_front_matter() { newline_of(&self.open) } else { newline_of(&self.body) };
+        let newline = if self.has_front_matter() {
+            newline_of(&self.open)
+        } else {
+            newline_of(&self.body)
+        };
         let line = format!("{field}: {}{newline}", render_value(value)?);
         if !self.has_front_matter() {
             self.open = format!("---{newline}");
@@ -159,7 +169,8 @@ impl FrontMatterDoc {
             return Ok(());
         }
         let start = self.lines.iter().position(|l| {
-            l.strip_prefix(field).is_some_and(|rest| rest.starts_with(':'))
+            l.strip_prefix(field)
+                .is_some_and(|rest| rest.starts_with(':'))
         });
         match start {
             Some(start) => {
@@ -206,7 +217,9 @@ impl FrontMatterDoc {
 
 /// An indented line, a block-list item or a blank line continue the field above it.
 fn is_continuation(line: &str) -> bool {
-    line.starts_with([' ', '\t']) || line.starts_with("- ") || line.trim_end_matches(['\n', '\r']) == "-"
+    line.starts_with([' ', '\t'])
+        || line.starts_with("- ")
+        || line.trim_end_matches(['\n', '\r']) == "-"
 }
 
 /// A value as text, as [`FrontMatterDoc::get_text`] gives it.
@@ -216,9 +229,11 @@ pub fn value_text(value: Option<&serde_json::Value>) -> String {
         Some(serde_json::Value::String(s)) => s.clone(),
         Some(serde_json::Value::Bool(b)) => b.to_string(),
         Some(serde_json::Value::Number(n)) => n.to_string(),
-        Some(serde_json::Value::Array(items)) => {
-            items.iter().map(|v| value_text(Some(v))).collect::<Vec<_>>().join(", ")
-        }
+        Some(serde_json::Value::Array(items)) => items
+            .iter()
+            .map(|v| value_text(Some(v)))
+            .collect::<Vec<_>>()
+            .join(", "),
         Some(serde_json::Value::Object(_)) => value.map(|v| v.to_string()).unwrap_or_default(),
     }
 }
@@ -226,12 +241,18 @@ pub fn value_text(value: Option<&serde_json::Value>) -> String {
 /// A value as list items: a list's items, or a non-empty scalar as one item.
 pub fn value_items(value: Option<&serde_json::Value>) -> Vec<String> {
     match value {
-        Some(serde_json::Value::Array(items)) => {
-            items.iter().map(|v| value_text(Some(v))).filter(|s| !s.is_empty()).collect()
-        }
+        Some(serde_json::Value::Array(items)) => items
+            .iter()
+            .map(|v| value_text(Some(v)))
+            .filter(|s| !s.is_empty())
+            .collect(),
         Some(_) | None => {
             let text = value_text(value);
-            if text.is_empty() { Vec::new() } else { vec![text] }
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![text]
+            }
         }
     }
 }
@@ -263,12 +284,12 @@ fn render_value(value: &serde_json::Value) -> Result<String, Error> {
                 .iter()
                 .map(|item| match item {
                     serde_json::Value::String(s) => Ok(render_scalar(s, true)),
-                    serde_json::Value::Bool(_) | serde_json::Value::Number(_) | serde_json::Value::Null => {
-                        render_value(item)
-                    }
-                    serde_json::Value::Array(_) | serde_json::Value::Object(_) => Err(Error::general_error(
-                        "a front-matter list holds scalars only".to_string(),
-                    )),
+                    serde_json::Value::Bool(_)
+                    | serde_json::Value::Number(_)
+                    | serde_json::Value::Null => render_value(item),
+                    serde_json::Value::Array(_) | serde_json::Value::Object(_) => Err(
+                        Error::general_error("a front-matter list holds scalars only".to_string()),
+                    ),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(format!("[{}]", items.join(", ")))
@@ -332,7 +353,10 @@ mod tests {
         let mut doc = FrontMatterDoc::parse(DOC)?;
         doc.set("area", &serde_json::json!(["mcp", "a, b"]))?;
         let out = doc.render();
-        assert!(out.contains("area: [mcp, \"a, b\"]\nreviewed: 2026-01-01\n"), "{out}");
+        assert!(
+            out.contains("area: [mcp, \"a, b\"]\nreviewed: 2026-01-01\n"),
+            "{out}"
+        );
         assert!(!out.contains("lib/commands"));
         assert_eq!(doc.get("area"), Some(serde_json::json!(["mcp", "a, b"])));
         Ok(())
@@ -342,7 +366,9 @@ mod tests {
     fn set_appends_a_new_field_and_creates_front_matter() -> Result<(), Error> {
         let mut doc = FrontMatterDoc::parse(DOC)?;
         doc.set("updated", &serde_json::json!("2026-10-19"))?;
-        assert!(doc.render().contains("reviewed: 2026-01-01\nupdated: 2026-10-19\n---\n"));
+        assert!(doc
+            .render()
+            .contains("reviewed: 2026-01-01\nupdated: 2026-10-19\n---\n"));
         let mut bare = FrontMatterDoc::parse("# Title\n\ntext\n")?;
         bare.set("title", &serde_json::json!("yes"))?;
         assert_eq!(bare.render(), "---\ntitle: yes\n---\n\n# Title\n\ntext\n");

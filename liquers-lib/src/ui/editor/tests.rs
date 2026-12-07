@@ -22,11 +22,15 @@ const PROBLEM: &str = "-R/data/sales.csv/-/ns-pl/from_csv/is_in-region-EU-US/hea
 fn registry() -> CommandMetadataRegistry {
     let mut cmr = CommandMetadataRegistry::new();
     let mut from_csv = CommandMetadata::new("from_csv");
-    from_csv.with_namespace("pl").with_doc("Read a CSV file into a data frame");
+    from_csv
+        .with_namespace("pl")
+        .with_doc("Read a CSV file into a data frame");
     cmr.add_command(&from_csv);
 
     let mut is_in = CommandMetadata::new("is_in");
-    is_in.with_namespace("pl").with_doc("Keep the rows whose column is one of the values");
+    is_in
+        .with_namespace("pl")
+        .with_doc("Keep the rows whose column is one of the values");
     is_in
         .with_argument(
             ArgumentInfo::string_argument("column")
@@ -41,14 +45,21 @@ fn registry() -> CommandMetadataRegistry {
     cmr.add_command(&is_in);
 
     let mut head = CommandMetadata::new("head");
-    head.with_namespace("pl").with_doc("Return the first N rows");
+    head.with_namespace("pl")
+        .with_doc("Return the first N rows");
     let mut n = ArgumentInfo::integer_argument("n", false)
         .with_default(10)
         .with_description("Number of rows");
-    n.gui_info = ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1 };
+    n.gui_info = ArgumentGUIInfo::IntegerSlider {
+        min: 0,
+        max: 100,
+        step: 1,
+    };
     head.with_argument(n);
-    head.presets.push(CommandPreset::new("head-20", "Twenty rows", "").expect("preset"));
-    head.next.push(CommandPreset::new("sort", "Sort", "").expect("next"));
+    head.presets
+        .push(CommandPreset::new("head-20", "Twenty rows", "").expect("preset"));
+    head.next
+        .push(CommandPreset::new("sort", "Sort", "").expect("next"));
     cmr.add_command(&head);
 
     let mut rec_head = CommandMetadata::new("head");
@@ -67,7 +78,9 @@ fn registry() -> CommandMetadataRegistry {
     to_csv.with_namespace("pl").with_filename("data.csv");
     let mut sep = ArgumentInfo::string_argument("sep").with_default(",");
     sep.argument_type = liquers_core::command_metadata::ArgumentType::Enum(
-        EnumArgument::new("sep").with_alternative("comma").with_alternative("tab"),
+        EnumArgument::new("sep")
+            .with_alternative("comma")
+            .with_alternative("tab"),
     );
     to_csv.with_argument(sep);
     cmr.add_command(&to_csv);
@@ -77,12 +90,17 @@ fn registry() -> CommandMetadataRegistry {
 fn editor(kind: EditorKind, query: &str) -> EditorState {
     let mut state = EditorState::new(kind, Arc::new(registry()));
     let q = parse_query(query).expect("query");
-    state.on_snapshot(&Value::from_query(&q), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&q), Some(fp(1)))
+        .expect("snapshot");
     state
 }
 
 fn fp(n: u128) -> Fingerprint {
-    Fingerprint { anchor: 0, content: Version::new(n) }
+    Fingerprint {
+        anchor: 0,
+        content: Version::new(n),
+    }
 }
 
 fn action<'a>(tree: &'a EditorTree, at: usize) -> &'a EditorNode {
@@ -90,11 +108,19 @@ fn action<'a>(tree: &'a EditorTree, at: usize) -> &'a EditorNode {
 }
 
 fn field<'a>(tree: &'a EditorTree, at: usize, name: &str) -> &'a EditorField {
-    action(tree, at).fields().iter().find(|f| f.name == name).expect("field")
+    action(tree, at)
+        .fields()
+        .iter()
+        .find(|f| f.name == name)
+        .expect("field")
 }
 
 fn set(path: usize, arg: &str, text: &str) -> EditorCommand {
-    EditorCommand::SetField { path: NodePath::element(path), arg: arg.into(), text: text.into() }
+    EditorCommand::SetField {
+        path: NodePath::element(path),
+        arg: arg.into(),
+        text: text.into(),
+    }
 }
 
 fn is_write(effect: &EditorEffect) -> bool {
@@ -109,13 +135,22 @@ fn tree_of_the_problem_example() {
     assert_eq!(tree.text, PROBLEM);
     assert!(tree.text_editable);
     assert_eq!(tree.nodes.len(), 5, "{:?}", tree.nodes);
-    assert!(matches!(&tree.nodes[0], EditorNode::Resource { key, header: Some(h), .. }
-        if key == "data/sales.csv" && h.is_empty()));
-    assert!(matches!(&tree.nodes[1], EditorNode::Namespaces { list, .. } if list == &vec!["pl".to_string()]));
-    assert!(matches!(&tree.nodes[2], EditorNode::Action { command, .. } if command.name == "from_csv"));
+    assert!(
+        matches!(&tree.nodes[0], EditorNode::Resource { key, header: Some(h), .. }
+        if key == "data/sales.csv" && h.is_empty())
+    );
+    assert!(
+        matches!(&tree.nodes[1], EditorNode::Namespaces { list, .. } if list == &vec!["pl".to_string()])
+    );
+    assert!(
+        matches!(&tree.nodes[2], EditorNode::Action { command, .. } if command.name == "from_csv")
+    );
     assert_eq!(
         field(tree, 2, "values").value,
-        FieldValue::Items(vec![FieldValue::Text("EU".into()), FieldValue::Text("US".into())])
+        FieldValue::Items(vec![
+            FieldValue::Text("EU".into()),
+            FieldValue::Text("US".into())
+        ])
     );
     assert_eq!(field(tree, 3, "n").value, FieldValue::Text("10".into()));
     assert_eq!(tree.filename, "top.csv");
@@ -124,14 +159,30 @@ fn tree_of_the_problem_example() {
 /// query-pipeline-editor AC-2
 #[test]
 fn effective_widgets_from_type_and_gui_info() {
-    let state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head/sort/to_csv/is_in-x");
+    let state = editor(
+        EditorKind::Query,
+        "-R/a.csv/-/ns-pl/head/sort/to_csv/is_in-x",
+    );
     let tree = state.tree();
-    assert_eq!(field(tree, 1, "n").widget, ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1 });
-    assert_eq!(field(tree, 2, "ascending").widget, ArgumentGUIInfo::Checkbox);
+    assert_eq!(
+        field(tree, 1, "n").widget,
+        ArgumentGUIInfo::IntegerSlider {
+            min: 0,
+            max: 100,
+            step: 1
+        }
+    );
+    assert_eq!(
+        field(tree, 2, "ascending").widget,
+        ArgumentGUIInfo::Checkbox
+    );
     assert_eq!(field(tree, 2, "weight").widget, ArgumentGUIInfo::FloatField);
     assert_eq!(field(tree, 3, "sep").widget, ArgumentGUIInfo::EnumSelector);
     assert_eq!(field(tree, 3, "sep").alternatives.len(), 2);
-    assert_eq!(field(tree, 4, "column").widget, ArgumentGUIInfo::TextField(40));
+    assert_eq!(
+        field(tree, 4, "column").widget,
+        ArgumentGUIInfo::TextField(40)
+    );
     assert!(field(tree, 4, "values").multiple);
 }
 
@@ -143,7 +194,9 @@ fn fields_carry_hover_documentation() {
     let hover = field(tree, 1, "n").hover();
     assert!(hover.contains("Number of rows"), "{hover}");
     assert!(hover.contains("Default: 10"), "{hover}");
-    assert!(matches!(action(tree, 1), EditorNode::Action { doc, .. } if doc == "Return the first N rows"));
+    assert!(
+        matches!(action(tree, 1), EditorNode::Action { doc, .. } if doc == "Return the first N rows")
+    );
     assert_eq!(field(tree, 1, "n").value, FieldValue::Unset);
 }
 
@@ -151,12 +204,18 @@ fn fields_carry_hover_documentation() {
 #[test]
 fn text_edit_rebuilds_tree_or_marks_it_stale() {
     let mut state = editor(EditorKind::Query, PROBLEM);
-    let effect = state.apply(EditorCommand::SetText("-R/data/b.csv/-/ns-pl/head-3".into())).expect("text");
+    let effect = state
+        .apply(EditorCommand::SetText(
+            "-R/data/b.csv/-/ns-pl/head-3".into(),
+        ))
+        .expect("text");
     assert!(is_write(&effect));
     assert_eq!(state.tree().nodes.len(), 3);
     assert!(!state.tree().stale);
 
-    let effect = state.apply(EditorCommand::SetText("-R/data/b.csv/-/head-~X~".into())).expect("typed");
+    let effect = state
+        .apply(EditorCommand::SetText("-R/data/b.csv/-/head-~X~".into()))
+        .expect("typed");
     assert!(matches!(effect, EditorEffect::None));
     assert!(state.tree().stale);
     assert!(state.tree().text_note.is_some());
@@ -189,32 +248,75 @@ fn insert_remove_append_and_move() {
         })
         .expect("insert");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/from_csv/sort/head-5");
-    state.apply(EditorCommand::Move { path: NodePath::element(2), to: 3 }).expect("move");
+    state
+        .apply(EditorCommand::Move {
+            path: NodePath::element(2),
+            to: 3,
+        })
+        .expect("move");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/from_csv/head-5/sort");
-    state.apply(EditorCommand::Remove { path: NodePath::element(3) }).expect("remove");
+    state
+        .apply(EditorCommand::Remove {
+            path: NodePath::element(3),
+        })
+        .expect("remove");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/from_csv/head-5");
-    state.apply(EditorCommand::Append(NewElement::Volatile)).expect("append");
+    state
+        .apply(EditorCommand::Append(NewElement::Volatile))
+        .expect("append");
     assert!(state.tree().text.ends_with("/v"), "{}", state.tree().text);
-    assert!(state.apply(EditorCommand::Move { path: NodePath::element(1), to: 9 }).is_err());
+    assert!(state
+        .apply(EditorCommand::Move {
+            path: NodePath::element(1),
+            to: 9
+        })
+        .is_err());
 }
 
 /// query-pipeline-editor AC-7
 #[test]
 fn resource_header_and_key() {
     let mut state = editor(EditorKind::Resource, PROBLEM);
-    assert_eq!(state.tree().nodes.len(), 1, "a resource editor shows only the resource");
+    assert_eq!(
+        state.tree().nodes.len(),
+        1,
+        "a resource editor shows only the resource"
+    );
     state
-        .apply(EditorCommand::SetHeader { path: NodePath::element(0), header: "dir".into() })
+        .apply(EditorCommand::SetHeader {
+            path: NodePath::element(0),
+            header: "dir".into(),
+        })
         .expect("header");
-    assert!(state.tree().text.starts_with("-R-directory/data/sales.csv"), "{}", state.tree().text);
+    assert!(
+        state.tree().text.starts_with("-R-directory/data/sales.csv"),
+        "{}",
+        state.tree().text
+    );
     state
-        .apply(EditorCommand::SetKey { path: NodePath::element(0), key: "/data/other.csv".into() })
+        .apply(EditorCommand::SetKey {
+            path: NodePath::element(0),
+            key: "/data/other.csv".into(),
+        })
         .expect("key");
-    assert!(state.tree().text.starts_with("-R-directory/data/other.csv/-/"), "{}", state.tree().text);
+    assert!(
+        state
+            .tree()
+            .text
+            .starts_with("-R-directory/data/other.csv/-/"),
+        "{}",
+        state.tree().text
+    );
     assert!(state
-        .apply(EditorCommand::SetHeader { path: NodePath::element(0), header: "nonsense".into() })
+        .apply(EditorCommand::SetHeader {
+            path: NodePath::element(0),
+            header: "nonsense".into()
+        })
         .is_err());
-    assert!(state.apply(EditorCommand::SetText("-R/x".into())).is_err(), "the text is read-only");
+    assert!(
+        state.apply(EditorCommand::SetText("-R/x".into())).is_err(),
+        "the text is read-only"
+    );
 }
 
 /// query-pipeline-editor AC-8
@@ -223,13 +325,23 @@ fn action_kind_edits_one_element_pipeline() {
     let query = parse_query("ns-pl/head-5").expect("query");
     let pipeline = Pipeline::try_from(&query).expect("pipeline");
     let mut state = EditorState::new(EditorKind::Action, Arc::new(registry()));
-    state.on_snapshot(&Value::from_pipeline(pipeline), None).expect("snapshot");
-    assert!(matches!(action(state.tree(), 0), EditorNode::Action { command, .. } if command.name == "head"));
+    state
+        .on_snapshot(&Value::from_pipeline(pipeline), None)
+        .expect("snapshot");
+    assert!(
+        matches!(action(state.tree(), 0), EditorNode::Action { command, .. } if command.name == "head")
+    );
     let effect = state.apply(set(0, "n", "7")).expect("edit");
-    let EditorEffect::Write { value, .. } = effect else { panic!("expected a write") };
+    let EditorEffect::Write { value, .. } = effect else {
+        panic!("expected a write")
+    };
     let written = value.try_into_pipeline().expect("pipeline");
     assert_eq!(written.elements.len(), 1);
-    assert!(state.tree().text.contains("head-7"), "{}", state.tree().text);
+    assert!(
+        state.tree().text.contains("head-7"),
+        "{}",
+        state.tree().text
+    );
 }
 
 /// query-pipeline-editor AC-9
@@ -237,7 +349,11 @@ fn action_kind_edits_one_element_pipeline() {
 fn second_editor_conflict_reloads() {
     let mut a = editor(EditorKind::Query, PROBLEM);
     let mut b = editor(EditorKind::Query, PROBLEM);
-    let EditorEffect::Write { value: a_value, expected } = a.apply(set(3, "n", "20")).expect("a") else {
+    let EditorEffect::Write {
+        value: a_value,
+        expected,
+    } = a.apply(set(3, "n", "20")).expect("a")
+    else {
         panic!("expected a write")
     };
     assert_eq!(expected, Some(fp(1)));
@@ -245,11 +361,18 @@ fn second_editor_conflict_reloads() {
     let EditorEffect::Write { expected, .. } = b.apply(set(3, "n", "30")).expect("b") else {
         panic!("expected a write")
     };
-    assert_eq!(expected, Some(fp(1)), "b writes from the old fingerprint and is refused");
+    assert_eq!(
+        expected,
+        Some(fp(1)),
+        "b writes from the old fingerprint and is refused"
+    );
     b.on_conflict(&a_value, Some(fp(2)));
     assert!(b.tree().text.contains("head-20"), "{}", b.tree().text);
     let (_, message) = b.tree().message.clone().expect("message");
-    assert!(message.starts_with("Conflict") && message.contains("head-30"), "{message}");
+    assert!(
+        message.starts_with("Conflict") && message.contains("head-30"),
+        "{message}"
+    );
     assert!(!b.is_pending());
     // A snapshot of the value just written is not a change.
     a.on_snapshot(&a_value, Some(fp(2))).expect("own write");
@@ -259,30 +382,45 @@ fn second_editor_conflict_reloads() {
 /// query-pipeline-editor AC-10
 #[test]
 fn pipeline_text_is_read_only() {
-    let mut pipeline = Pipeline::try_from(&parse_query("ns-pl/head-5").expect("query")).expect("pipeline");
-    pipeline
-        .elements
-        .insert(0, Located::new(ElementKind::Value(Operand::Literal(serde_json::json!([1, 2])))));
+    let mut pipeline =
+        Pipeline::try_from(&parse_query("ns-pl/head-5").expect("query")).expect("pipeline");
+    pipeline.elements.insert(
+        0,
+        Located::new(ElementKind::Value(Operand::Literal(serde_json::json!([
+            1, 2
+        ])))),
+    );
     let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()));
-    state.on_snapshot(&Value::from_pipeline(pipeline), None).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_pipeline(pipeline), None)
+        .expect("snapshot");
     let tree = state.tree();
     assert!(!tree.text_editable);
     assert!(tree.text_note.is_some());
     assert!(matches!(&tree.nodes[0], EditorNode::Value { .. }));
     let effect = state.apply(set(1, "n", "8")).expect("tree edit");
-    let EditorEffect::Write { value, .. } = effect else { panic!("expected a write") };
+    let EditorEffect::Write { value, .. } = effect else {
+        panic!("expected a write")
+    };
     assert!(value.try_into_pipeline().is_ok());
 }
 
 /// query-pipeline-editor AC-12
 #[test]
 fn element_round_trips_and_old_console_state_loads() {
-    let element = EditorElement::new("E", EditorKind::Action, EditorBinding::Memory("ns-pl/head".into()))
-        .with_update_mode(UpdateMode::OnDemand);
+    let element = EditorElement::new(
+        "E",
+        EditorKind::Action,
+        EditorBinding::Memory("ns-pl/head".into()),
+    )
+    .with_update_mode(UpdateMode::OnDemand);
     let boxed: Box<dyn UIElement> = Box::new(element);
     let json = serde_json::to_string(&boxed).expect("serialize");
     let back: Box<dyn UIElement> = serde_json::from_str(&json).expect("deserialize");
-    let back = back.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).expect("editor");
+    let back = back
+        .as_any()
+        .and_then(|a| a.downcast_ref::<EditorElement>())
+        .expect("editor");
     assert_eq!(back.kind(), EditorKind::Action);
     assert_eq!(back.update_mode(), UpdateMode::OnDemand);
     assert_eq!(back.binding(), &EditorBinding::Memory("ns-pl/head".into()));
@@ -291,7 +429,10 @@ fn element_round_trips_and_old_console_state_loads() {
     // AC-15); see `legacy_continuous_loads_as_a_mode` for "Update immediately".
     let old = r#"{"EditorElement":{"handle":null,"title":"E","kind":"Query","binding":{"Accessor":"-R/x"}}}"#;
     let old: Box<dyn UIElement> = serde_json::from_str(old).expect("old");
-    let old = old.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).expect("editor");
+    let old = old
+        .as_any()
+        .and_then(|a| a.downcast_ref::<EditorElement>())
+        .expect("editor");
     assert_eq!(old.update_mode(), UpdateMode::LivePreview);
 
     // A query console saved before the Parameters panel loads with it closed.
@@ -300,7 +441,8 @@ fn element_round_trips_and_old_console_state_loads() {
     if let Some(map) = value.as_object_mut() {
         map.remove("show_parameters");
     }
-    let console: crate::ui::widgets::QueryConsoleElement = serde_json::from_value(value).expect("old console");
+    let console: crate::ui::widgets::QueryConsoleElement =
+        serde_json::from_value(value).expect("old console");
     assert!(!console.show_parameters());
 }
 
@@ -309,12 +451,31 @@ fn element_round_trips_and_old_console_state_loads() {
 fn numeric_controller_scales_into_the_argument() {
     let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head-5");
     assert_eq!(field(state.tree(), 1, "n").numeric_index, Some(0));
-    state.apply(EditorCommand::SetNumeric { index: 0, value: 64.0, max: 127.0 }).expect("controller");
+    state
+        .apply(EditorCommand::SetNumeric {
+            index: 0,
+            value: 64.0,
+            max: 127.0,
+        })
+        .expect("controller");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-50");
-    assert!(state.apply(EditorCommand::SetNumeric { index: 1, value: 1.0, max: 1.0 }).is_err());
+    assert!(state
+        .apply(EditorCommand::SetNumeric {
+            index: 1,
+            value: 1.0,
+            max: 1.0
+        })
+        .is_err());
     let mut sort = ArgumentInfo::float_argument("x", false);
-    sort.gui_info = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 2.0, step: 0.1 };
-    assert_eq!(scale_numeric(&sort, 5.0, 10.0).expect("float"), serde_json::json!(1.0));
+    sort.gui_info = ArgumentGUIInfo::FloatSlider {
+        min: 0.0,
+        max: 2.0,
+        step: 0.1,
+    };
+    assert_eq!(
+        scale_numeric(&sort, 5.0, 10.0).expect("float"),
+        serde_json::json!(1.0)
+    );
 }
 
 /// query-pipeline-editor AC-14
@@ -322,7 +483,10 @@ fn numeric_controller_scales_into_the_argument() {
 fn browse_lists_directory_and_accepts_any_key() {
     let mut state = editor(EditorKind::Query, PROBLEM);
     let effect = state
-        .apply(EditorCommand::Browse { path: NodePath::element(0), folder: "/data/".into() })
+        .apply(EditorCommand::Browse {
+            path: NodePath::element(0),
+            folder: "/data/".into(),
+        })
         .expect("browse");
     assert!(matches!(effect, EditorEffect::ListDirectory(ref f) if f == "data"));
     state.on_directory(DirectoryListing {
@@ -331,9 +495,15 @@ fn browse_lists_directory_and_accepts_any_key() {
         error: Some("store unavailable".into()),
     });
     let browser = state.tree().browser.clone().expect("browser");
-    assert_eq!(browser.listing.and_then(|l| l.error), Some("store unavailable".to_string()));
+    assert_eq!(
+        browser.listing.and_then(|l| l.error),
+        Some("store unavailable".to_string())
+    );
     state
-        .apply(EditorCommand::SetKey { path: NodePath::element(0), key: "data/new.csv".into() })
+        .apply(EditorCommand::SetKey {
+            path: NodePath::element(0),
+            key: "data/new.csv".into(),
+        })
         .expect("any key");
     assert!(state.tree().browser.is_none());
     assert!(state.tree().text.starts_with("-R/data/new.csv/-/"));
@@ -343,19 +513,37 @@ fn browse_lists_directory_and_accepts_any_key() {
 #[test]
 fn key_kind_and_key_links() {
     let mut state = EditorState::new(EditorKind::Key, Arc::new(registry()));
-    state.on_snapshot(&Value::from("data/a.csv".to_string()), None).expect("snapshot");
-    assert!(matches!(&state.tree().nodes[..], [EditorNode::Resource { header: None, key, .. }] if key == "data/a.csv"));
+    state
+        .on_snapshot(&Value::from("data/a.csv".to_string()), None)
+        .expect("snapshot");
+    assert!(
+        matches!(&state.tree().nodes[..], [EditorNode::Resource { header: None, key, .. }] if key == "data/a.csv")
+    );
     let effect = state
-        .apply(EditorCommand::SetKey { path: NodePath::default(), key: "data/b.csv".into() })
+        .apply(EditorCommand::SetKey {
+            path: NodePath::default(),
+            key: "data/b.csv".into(),
+        })
         .expect("key");
-    let EditorEffect::Write { value, .. } = effect else { panic!("expected a write") };
+    let EditorEffect::Write { value, .. } = effect else {
+        panic!("expected a write")
+    };
     assert_eq!(value.try_into_string().expect("text"), "data/b.csv");
     assert!(state
-        .apply(EditorCommand::SetHeader { path: NodePath::default(), header: "dir".into() })
+        .apply(EditorCommand::SetHeader {
+            path: NodePath::default(),
+            header: "dir".into()
+        })
         .is_err());
 
-    let state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/is_in-~X~-R-key/data/x.csv~E");
-    assert!(matches!(&field(state.tree(), 1, "column").value, FieldValue::Link { is_key: true, .. }));
+    let state = editor(
+        EditorKind::Query,
+        "-R/a.csv/-/ns-pl/is_in-~X~-R-key/data/x.csv~E",
+    );
+    assert!(matches!(
+        &field(state.tree(), 1, "column").value,
+        FieldValue::Link { is_key: true, .. }
+    ));
 }
 
 /// query-pipeline-editor AC-16
@@ -378,8 +566,14 @@ fn directives_are_nodes() {
         .collect();
     assert_eq!(directives, vec!["q", "v"]);
     // The `ns` node offers the namespaces not yet listed.
-    assert!(tree.nodes.iter().any(|n| matches!(n, EditorNode::Namespaces { list, unused, .. }
-        if list == &vec!["pl".to_string()] && unused == &vec!["rec".to_string()])), "{:?}", tree.nodes);
+    assert!(
+        tree.nodes
+            .iter()
+            .any(|n| matches!(n, EditorNode::Namespaces { list, unused, .. }
+        if list == &vec!["pl".to_string()] && unused == &vec!["rec".to_string()])),
+        "{:?}",
+        tree.nodes
+    );
 }
 
 /// query-pipeline-editor AC-17
@@ -394,10 +588,20 @@ fn command_catalog_filters_and_inserts_ns() {
 
     let mut state = editor(EditorKind::Query, "-R/a.csv");
     state
-        .apply(EditorCommand::SearchCommands { insert_at: None, filter: "sor".into() })
+        .apply(EditorCommand::SearchCommands {
+            insert_at: None,
+            filter: "sor".into(),
+        })
         .expect("picker");
-    assert_eq!(state.tree().picker.as_ref().map(|p| p.catalog.len()), Some(1));
-    state.apply(EditorCommand::PickCommand(CommandKey::new("", "pl", "sort"))).expect("pick");
+    assert_eq!(
+        state.tree().picker.as_ref().map(|p| p.catalog.len()),
+        Some(1)
+    );
+    state
+        .apply(EditorCommand::PickCommand(CommandKey::new(
+            "", "pl", "sort",
+        )))
+        .expect("pick");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/sort");
     assert!(state.tree().picker.is_none());
 }
@@ -406,7 +610,12 @@ fn command_catalog_filters_and_inserts_ns() {
 #[test]
 fn reset_field_to_default() {
     let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head-3");
-    state.apply(EditorCommand::Reset { path: NodePath::element(1), arg: "n".into() }).expect("reset");
+    state
+        .apply(EditorCommand::Reset {
+            path: NodePath::element(1),
+            arg: "n".into(),
+        })
+        .expect("reset");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head");
     assert_eq!(field(state.tree(), 1, "n").value, FieldValue::Unset);
 }
@@ -414,34 +623,75 @@ fn reset_field_to_default() {
 /// query-pipeline-editor AC-19
 #[test]
 fn link_argument_is_a_subtree() {
-    let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head-~X~-R/config/limit.txt~E");
+    let mut state = editor(
+        EditorKind::Query,
+        "-R/a.csv/-/ns-pl/head-~X~-R/config/limit.txt~E",
+    );
     let FieldValue::Link { nodes, is_key, .. } = &field(state.tree(), 1, "n").value else {
         panic!("expected a link")
     };
     assert!(!is_key);
-    let inner = NodePath::element(1).then(PathStep::Argument("n".into())).then(PathStep::Element(0));
+    let inner = NodePath::element(1)
+        .then(PathStep::Argument("n".into()))
+        .then(PathStep::Element(0));
     assert_eq!(nodes[0].path(), &inner);
     state
-        .apply(EditorCommand::SetKey { path: inner, key: "config/other.txt".into() })
+        .apply(EditorCommand::SetKey {
+            path: inner,
+            key: "config/other.txt".into(),
+        })
         .expect("edit inside the link");
-    assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-~X~-R/config/other.txt~E");
-    state.apply(EditorCommand::ToValue { path: NodePath::element(1), arg: "n".into() }).expect("to value");
+    assert_eq!(
+        state.tree().text,
+        "-R/a.csv/-/ns-pl/head-~X~-R/config/other.txt~E"
+    );
+    state
+        .apply(EditorCommand::ToValue {
+            path: NodePath::element(1),
+            arg: "n".into(),
+        })
+        .expect("to value");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-10");
-    state.apply(EditorCommand::ToLink { path: NodePath::element(1), arg: "n".into() }).expect("to link");
-    assert!(matches!(field(state.tree(), 1, "n").value, FieldValue::Link { .. }));
+    state
+        .apply(EditorCommand::ToLink {
+            path: NodePath::element(1),
+            arg: "n".into(),
+        })
+        .expect("to link");
+    assert!(matches!(
+        field(state.tree(), 1, "n").value,
+        FieldValue::Link { .. }
+    ));
 }
 
 /// query-pipeline-editor AC-20, AC-21
 #[test]
 fn presets_replace_and_next_inserts() {
     let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head-3");
-    assert!(matches!(action(state.tree(), 1), EditorNode::Action { presets, next, .. }
-        if presets[0].label == "Twenty rows" && next[0].label == "Sort"));
-    state.apply(EditorCommand::ApplyPreset { path: NodePath::element(1), index: 0 }).expect("preset");
+    assert!(
+        matches!(action(state.tree(), 1), EditorNode::Action { presets, next, .. }
+        if presets[0].label == "Twenty rows" && next[0].label == "Sort")
+    );
+    state
+        .apply(EditorCommand::ApplyPreset {
+            path: NodePath::element(1),
+            index: 0,
+        })
+        .expect("preset");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-20");
-    state.apply(EditorCommand::ApplyNext { path: NodePath::element(1), index: 0 }).expect("next");
+    state
+        .apply(EditorCommand::ApplyNext {
+            path: NodePath::element(1),
+            index: 0,
+        })
+        .expect("next");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-20/sort");
-    assert!(state.apply(EditorCommand::ApplyPreset { path: NodePath::element(1), index: 5 }).is_err());
+    assert!(state
+        .apply(EditorCommand::ApplyPreset {
+            path: NodePath::element(1),
+            index: 5
+        })
+        .is_err());
 }
 
 /// query-pipeline-editor AC-22
@@ -450,15 +700,32 @@ fn filename_button_field_and_default() {
     let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/from_csv/to_csv");
     assert!(state.tree().has_filename);
     assert_eq!(state.tree().filename_default.as_deref(), Some("data.csv"));
-    state.apply(EditorCommand::DefaultFilename).expect("default");
-    assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/from_csv/to_csv/data.csv");
-    state.apply(EditorCommand::SetFilename("out.csv".into())).expect("typed");
+    state
+        .apply(EditorCommand::DefaultFilename)
+        .expect("default");
+    assert_eq!(
+        state.tree().text,
+        "-R/a.csv/-/ns-pl/from_csv/to_csv/data.csv"
+    );
+    state
+        .apply(EditorCommand::SetFilename("out.csv".into()))
+        .expect("typed");
     assert_eq!(state.tree().filename, "out.csv");
-    state.apply(EditorCommand::SetFilename(String::new())).expect("cleared");
+    state
+        .apply(EditorCommand::SetFilename(String::new()))
+        .expect("cleared");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/from_csv/to_csv");
-    state.apply(EditorCommand::FilenameFrom { path: NodePath::element(2) }).expect("from command");
+    state
+        .apply(EditorCommand::FilenameFrom {
+            path: NodePath::element(2),
+        })
+        .expect("from command");
     assert_eq!(state.tree().filename, "data.csv");
-    assert!(state.apply(EditorCommand::FilenameFrom { path: NodePath::element(1) }).is_err());
+    assert!(state
+        .apply(EditorCommand::FilenameFrom {
+            path: NodePath::element(1)
+        })
+        .is_err());
 }
 
 /// query-pipeline-editor AC-23
@@ -466,8 +733,12 @@ fn filename_button_field_and_default() {
 fn unknown_command_and_excess_are_shown_read_only() {
     let state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/unknown-1/head-5-6");
     let tree = state.tree();
-    assert!(matches!(action(tree, 1), EditorNode::Opaque { text, .. } if text.starts_with("unknown")));
-    assert!(matches!(action(tree, 2), EditorNode::Action { excess, .. } if excess == &vec!["6".to_string()]));
+    assert!(
+        matches!(action(tree, 1), EditorNode::Opaque { text, .. } if text.starts_with("unknown"))
+    );
+    assert!(
+        matches!(action(tree, 2), EditorNode::Action { excess, .. } if excess == &vec!["6".to_string()])
+    );
     assert_eq!(tree.text, "-R/a.csv/-/ns-pl/unknown-1/head-5-6");
 }
 
@@ -477,11 +748,19 @@ fn argument_preset_menu() {
     let mut state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/is_in-region-EU");
     assert_eq!(field(state.tree(), 1, "column").presets[0].label, "Country");
     state
-        .apply(EditorCommand::ApplyArgumentPreset { path: NodePath::element(1), arg: "column".into(), index: 0 })
+        .apply(EditorCommand::ApplyArgumentPreset {
+            path: NodePath::element(1),
+            arg: "column".into(),
+            index: 0,
+        })
         .expect("preset");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/is_in-country-EU");
     assert!(state
-        .apply(EditorCommand::ApplyArgumentPreset { path: NodePath::element(1), arg: "column".into(), index: 3 })
+        .apply(EditorCommand::ApplyArgumentPreset {
+            path: NodePath::element(1),
+            arg: "column".into(),
+            index: 3
+        })
         .is_err());
 }
 
@@ -500,9 +779,19 @@ fn namespace_change_awaits_confirmation() {
     let effect = state.apply(ns(&["rec", "pl"])).expect("changed meaning");
     assert!(matches!(effect, EditorEffect::None));
     let confirmation = state.tree().confirmation.clone().expect("confirmation");
-    assert!(confirmation.changes[0].contains("rec"), "{:?}", confirmation.changes);
-    assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl-rec/from_csv/head-5", "not applied yet");
-    state.apply(EditorCommand::ConfirmNamespaces).expect("confirm");
+    assert!(
+        confirmation.changes[0].contains("rec"),
+        "{:?}",
+        confirmation.changes
+    );
+    assert_eq!(
+        state.tree().text,
+        "-R/a.csv/-/ns-pl-rec/from_csv/head-5",
+        "not applied yet"
+    );
+    state
+        .apply(EditorCommand::ConfirmNamespaces)
+        .expect("confirm");
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-rec-pl/from_csv/head-5");
 
     assert!(state.apply(ns(&["rec"])).is_err(), "from_csv is not in rec");
@@ -512,20 +801,33 @@ fn namespace_change_awaits_confirmation() {
 /// query-pipeline-editor AC-26
 #[test]
 fn continuous_and_on_demand_writes() {
-    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry())).with_update_mode(UpdateMode::OnDemand);
+    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()))
+        .with_update_mode(UpdateMode::OnDemand);
     state
-        .on_snapshot(&Value::from_query(&parse_query(PROBLEM).expect("query")), Some(fp(1)))
+        .on_snapshot(
+            &Value::from_query(&parse_query(PROBLEM).expect("query")),
+            Some(fp(1)),
+        )
         .expect("snapshot");
     let effect = state.apply(set(3, "n", "4")).expect("edit");
     assert!(matches!(effect, EditorEffect::None));
     assert!(state.tree().pending);
-    assert!(is_write(&state.apply(EditorCommand::Update).expect("update")));
+    assert!(is_write(
+        &state.apply(EditorCommand::Update).expect("update")
+    ));
     state.on_written(fp(2));
     assert!(!state.tree().pending);
     state.apply(set(3, "n", "5")).expect("edit");
-    assert!(matches!(state.apply(EditorCommand::Revert).expect("revert"), EditorEffect::Reload));
+    assert!(matches!(
+        state.apply(EditorCommand::Revert).expect("revert"),
+        EditorEffect::Reload
+    ));
     state.apply(set(3, "n", "6")).expect("edit");
-    assert!(is_write(&state.apply(EditorCommand::SetUpdateMode(UpdateMode::ApplyImmediately)).expect("immediate")));
+    assert!(is_write(
+        &state
+            .apply(EditorCommand::SetUpdateMode(UpdateMode::ApplyImmediately))
+            .expect("immediate")
+    ));
     assert_eq!(state.update_mode(), UpdateMode::ApplyImmediately);
 }
 
@@ -535,7 +837,8 @@ fn continuous_and_on_demand_writes() {
 fn commit_follows_the_update_mode() {
     let query = Value::from_query(&parse_query(PROBLEM).expect("query"));
     let start = |mode| {
-        let mut state = EditorState::new(EditorKind::Query, Arc::new(registry())).with_update_mode(mode);
+        let mut state =
+            EditorState::new(EditorKind::Query, Arc::new(registry())).with_update_mode(mode);
         state.on_snapshot(&query, Some(fp(1))).expect("snapshot");
         state
     };
@@ -544,23 +847,43 @@ fn commit_follows_the_update_mode() {
     assert!(is_write(&immediate.apply(set(3, "n", "4")).expect("edit")));
 
     let mut on_demand = start(UpdateMode::OnDemand);
-    assert!(matches!(on_demand.apply(set(3, "n", "4")).expect("edit"), EditorEffect::None));
+    assert!(matches!(
+        on_demand.apply(set(3, "n", "4")).expect("edit"),
+        EditorEffect::None
+    ));
     assert!(on_demand.tree().pending);
-    let EditorEffect::Write { value, .. } = on_demand.apply(EditorCommand::Update).expect("update") else {
+    let EditorEffect::Write { value, .. } = on_demand.apply(EditorCommand::Update).expect("update")
+    else {
         panic!("Update writes the pending copy")
     };
-    assert!(value.try_into_query().expect("query").encode().contains("head-4"));
+    assert!(value
+        .try_into_query()
+        .expect("query")
+        .encode()
+        .contains("head-4"));
 
     let mut preview = start(UpdateMode::LivePreview);
     let EditorEffect::Preview(value) = preview.apply(set(3, "n", "4")).expect("edit") else {
         panic!("a Live preview edit is previewed")
     };
-    assert!(value.try_into_query().expect("query").encode().contains("head-4"));
+    assert!(value
+        .try_into_query()
+        .expect("query")
+        .encode()
+        .contains("head-4"));
     assert!(preview.tree().pending, "nothing is written yet");
-    assert!(is_write(&preview.apply(EditorCommand::Update).expect("update")));
-    assert!(matches!(preview.on_written(fp(2)), EditorEffect::ClearPreview));
+    assert!(is_write(
+        &preview.apply(EditorCommand::Update).expect("update")
+    ));
+    assert!(matches!(
+        preview.on_written(fp(2)),
+        EditorEffect::ClearPreview
+    ));
     preview.apply(set(3, "n", "5")).expect("edit");
-    assert!(matches!(preview.apply(EditorCommand::Revert).expect("revert"), EditorEffect::ClearPreview));
+    assert!(matches!(
+        preview.apply(EditorCommand::Revert).expect("revert"),
+        EditorEffect::ClearPreview
+    ));
 }
 
 /// query-update-modes AC-10
@@ -574,7 +897,10 @@ fn undo_and_redo_restore_the_working_copy() {
     }
     let text = |s: &EditorState| s.tree().text.clone();
     assert!(text(&state).contains("head-3"));
-    assert!(is_write(&state.apply(EditorCommand::Undo).expect("undo")), "Apply immediately writes the restored copy");
+    assert!(
+        is_write(&state.apply(EditorCommand::Undo).expect("undo")),
+        "Apply immediately writes the restored copy"
+    );
     state.on_written(fp(3));
     state.apply(EditorCommand::Undo).expect("undo");
     state.on_written(fp(4));
@@ -592,7 +918,10 @@ fn undo_and_redo_restore_the_working_copy() {
         state.apply(EditorCommand::Undo).expect("undo");
         state.on_written(fp(7));
     }
-    assert!(matches!(state.apply(EditorCommand::Undo).expect("empty undo"), EditorEffect::None));
+    assert!(matches!(
+        state.apply(EditorCommand::Undo).expect("empty undo"),
+        EditorEffect::None
+    ));
     assert_eq!(text(&state), parse_query(PROBLEM).expect("query").encode());
     // The history keeps the last 100 edits.
     for i in 0..120 {
@@ -615,11 +944,19 @@ fn update_mode_names_round_trip() {
         assert_eq!(UpdateMode::from_name(mode.name()).expect("name"), mode);
         let json = serde_json::to_string(&mode).expect("serialize");
         assert_eq!(json, format!("\"{}\"", mode.name()));
-        assert_eq!(serde_json::from_str::<UpdateMode>(&json).expect("deserialize"), mode);
+        assert_eq!(
+            serde_json::from_str::<UpdateMode>(&json).expect("deserialize"),
+            mode
+        );
     }
     assert_eq!(UpdateMode::default(), UpdateMode::LivePreview);
     let error = UpdateMode::from_name("sometimes").expect_err("unknown");
-    assert!(error.to_string().contains("on_demand, preview or immediate"), "{error}");
+    assert!(
+        error
+            .to_string()
+            .contains("on_demand, preview or immediate"),
+        "{error}"
+    );
 }
 
 /// query-pipeline-editor AC-26
@@ -627,13 +964,23 @@ fn update_mode_names_round_trip() {
 fn one_write_in_flight_coalesces() {
     let mut state = editor(EditorKind::Query, PROBLEM);
     assert!(is_write(&state.apply(set(3, "n", "1")).expect("first")));
-    assert!(matches!(state.apply(set(3, "n", "2")).expect("second"), EditorEffect::None));
-    assert!(matches!(state.apply(set(3, "n", "3")).expect("third"), EditorEffect::None));
+    assert!(matches!(
+        state.apply(set(3, "n", "2")).expect("second"),
+        EditorEffect::None
+    ));
+    assert!(matches!(
+        state.apply(set(3, "n", "3")).expect("third"),
+        EditorEffect::None
+    ));
     let EditorEffect::Write { value, expected } = state.on_written(fp(2)) else {
         panic!("the coalesced edits are written next")
     };
     assert_eq!(expected, Some(fp(2)));
-    assert!(value.try_into_query().expect("query").encode().contains("head-3"));
+    assert!(value
+        .try_into_query()
+        .expect("query")
+        .encode()
+        .contains("head-3"));
     assert!(matches!(state.on_written(fp(3)), EditorEffect::None));
 }
 
@@ -641,13 +988,23 @@ fn one_write_in_flight_coalesces() {
 #[test]
 fn editor_without_registry_shows_text_only() {
     let mut state = EditorState::new(EditorKind::Query, Arc::new(CommandMetadataRegistry::new()));
-    assert_eq!(state.tree().text_note.as_deref(), Some("no command registry"));
+    assert_eq!(
+        state.tree().text_note.as_deref(),
+        Some("no command registry")
+    );
     state
-        .on_snapshot(&Value::from_query(&parse_query("-R/a.csv/-/head-5").expect("query")), None)
+        .on_snapshot(
+            &Value::from_query(&parse_query("-R/a.csv/-/head-5").expect("query")),
+            None,
+        )
         .expect("snapshot");
     assert_eq!(state.tree().text, "-R/a.csv/-/head-5");
     assert!(matches!(action(state.tree(), 1), EditorNode::Opaque { .. }));
-    let element = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory("-R/a.csv".into()));
+    let element = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory("-R/a.csv".into()),
+    );
     assert!(element.tree().is_none());
 }
 
@@ -680,9 +1037,18 @@ fn ergonomics_registry() -> CommandMetadataRegistry {
 
     let mut head = CommandMetadata::new("head");
     head.with_namespace("pl").with_label("Get first rows");
-    head.with_argument(ArgumentInfo::integer_argument("n", false).with_default(5).with_description("Number of rows"));
-    for (q, label) in [("head-5", "Top 5"), ("head-20", "Top 20"), ("head-100", "Top 100")] {
-        head.presets.push(CommandPreset::new(q, label, "").expect("preset"));
+    head.with_argument(
+        ArgumentInfo::integer_argument("n", false)
+            .with_default(5)
+            .with_description("Number of rows"),
+    );
+    for (q, label) in [
+        ("head-5", "Top 5"),
+        ("head-20", "Top 20"),
+        ("head-100", "Top 100"),
+    ] {
+        head.presets
+            .push(CommandPreset::new(q, label, "").expect("preset"));
     }
     cmr.add_command(&head);
 
@@ -697,7 +1063,12 @@ fn ergonomics_registry() -> CommandMetadataRegistry {
 
 fn ergonomics_editor(query: &str) -> EditorState {
     let mut state = EditorState::new(EditorKind::Query, Arc::new(ergonomics_registry()));
-    state.on_snapshot(&Value::from_query(&parse_query(query).expect("query")), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(
+            &Value::from_query(&parse_query(query).expect("query")),
+            Some(fp(1)),
+        )
+        .expect("snapshot");
     state
 }
 
@@ -710,11 +1081,16 @@ fn chip_labels(chips: &[StepChip]) -> Vec<&str> {
 fn simple_layout_of_the_problem_example() {
     let state = ergonomics_editor(P);
     let layout = editor_layout(state.tree(), EditorMode::Simple);
-    assert_eq!(chip_labels(&layout.before), ["sales.csv", "Greater than", "Sort by column"]);
+    assert_eq!(
+        chip_labels(&layout.before),
+        ["sales.csv", "Greater than", "Sort by column"]
+    );
     assert!(layout.after.is_empty());
     assert_eq!(layout.groups.len(), 1);
     assert_eq!(layout.groups[0].kind, CardGroupKind::QueryPart);
-    assert!(matches!(layout.groups[0].cards[0].node, EditorNode::Action { label, .. } if label == "Get first rows"));
+    assert!(
+        matches!(layout.groups[0].cards[0].node, EditorNode::Action { label, .. } if label == "Get first rows")
+    );
 
     // A link argument stays its field's text: `gt` is a chip, its link no card.
     let state = ergonomics_editor(L);
@@ -738,17 +1114,29 @@ fn advanced_layout_groups_key_and_query_parts() {
         .find(|c| matches!(c.node, EditorNode::Action { command, .. } if command.name == "gt"))
         .expect("gt card");
     assert!(gt.marks.link);
-    let value = gt.node.fields().iter().find(|f| f.name == "value").expect("value");
-    assert!(matches!(&value.value, FieldValue::Link { .. }), "{:?}", value.value);
+    let value = gt
+        .node
+        .fields()
+        .iter()
+        .find(|f| f.name == "value")
+        .expect("value");
+    assert!(
+        matches!(&value.value, FieldValue::Link { .. }),
+        "{:?}",
+        value.value
+    );
 }
 
 // Test 5 (AC-1).
 #[test]
 fn simple_layout_keeps_trailing_directives_as_chips() {
-    let state = ergonomics_editor("-R/data/sales.csv/-/ns-pl/gt-amount-1000/sort-amount-f/head-20/q");
+    let state =
+        ergonomics_editor("-R/data/sales.csv/-/ns-pl/gt-amount-1000/sort-amount-f/head-20/q");
     let layout = editor_layout(state.tree(), EditorMode::Simple);
     assert_eq!(chip_labels(&layout.after), ["q"]);
-    assert!(matches!(layout.groups[0].cards[0].node, EditorNode::Action { label, .. } if label == "Get first rows"));
+    assert!(
+        matches!(layout.groups[0].cards[0].node, EditorNode::Action { label, .. } if label == "Get first rows")
+    );
 
     // `ns-pl` directly before the last action is no chip.
     let state = ergonomics_editor("-R/data/sales.csv/-/ns-pl/head-20");
@@ -765,20 +1153,34 @@ fn simple_layout_keeps_trailing_directives_as_chips() {
 #[test]
 fn mode_switch_keeps_text_edits_and_focus() {
     let mut state = ergonomics_editor(P);
-    let head = state.tree().nodes[state.tree().last_action().expect("head")].path().clone();
+    let head = state.tree().nodes[state.tree().last_action().expect("head")]
+        .path()
+        .clone();
     state
-        .apply(EditorCommand::SetField { path: head.clone(), arg: "n".into(), text: "30".into() })
+        .apply(EditorCommand::SetField {
+            path: head.clone(),
+            arg: "n".into(),
+            text: "30".into(),
+        })
         .expect("edit");
-    let mut view = EditorView { focus: Some(FocusTarget::Node(head.clone())), ..EditorView::default() };
+    let mut view = EditorView {
+        focus: Some(FocusTarget::Node(head.clone())),
+        ..EditorView::default()
+    };
     let simple = editor_layout(state.tree(), EditorMode::Simple);
     let advanced = editor_layout(state.tree(), EditorMode::Advanced);
     assert!(simple.groups[0].cards[0].node.path() == &head);
-    assert!(advanced.groups.iter().flat_map(|g| &g.cards).any(|c| c.node.path() == &head));
+    assert!(advanced
+        .groups
+        .iter()
+        .flat_map(|g| &g.cards)
+        .any(|c| c.node.path() == &head));
     assert!(state.tree().text.ends_with("head-30"));
     view.collapsed.insert(head.id());
     assert_eq!(view.focus, Some(FocusTarget::Node(head)));
 
-    let mut element = EditorElement::new("Query", EditorKind::Query, EditorBinding::Memory(P.into()));
+    let mut element =
+        EditorElement::new("Query", EditorKind::Query, EditorBinding::Memory(P.into()));
     assert_eq!(element.mode(), EditorMode::Simple);
     element.set_mode(element.mode().toggled());
     let json = serde_json::to_value(&element).expect("json");
@@ -802,7 +1204,11 @@ fn card_header_marks_and_realm() {
     let mut state = ergonomics_editor(L);
     let tree = state.tree();
     assert!(!tree.show_realm);
-    let gt = tree.nodes.iter().find(|n| matches!(n, EditorNode::Action { command, .. } if command.name == "gt")).expect("gt");
+    let gt = tree
+        .nodes
+        .iter()
+        .find(|n| matches!(n, EditorNode::Action { command, .. } if command.name == "gt"))
+        .expect("gt");
     let marks = card_marks(tree, gt);
     assert!(marks.link && marks.modified && !marks.error);
     match gt {
@@ -818,7 +1224,11 @@ fn card_header_marks_and_realm() {
     let at = state.tree().last_action().expect("head");
     let path = state.tree().nodes[at].path().clone();
     assert!(state
-        .apply(EditorCommand::SetField { path, arg: "n".into(), text: "abc".into() })
+        .apply(EditorCommand::SetField {
+            path,
+            arg: "n".into(),
+            text: "abc".into()
+        })
         .is_err());
     let tree = state.tree();
     assert!(card_marks(tree, &tree.nodes[at]).error);
@@ -830,7 +1240,16 @@ fn card_header_marks_and_realm() {
         .iter()
         .find(|n| matches!(n, EditorNode::Action { command, .. } if command.name == "sort"))
         .expect("sort");
-    assert!(matches!(sort, EditorNode::Action { hint_icon: None, .. }), "a malformed hint gives no icon");
+    assert!(
+        matches!(
+            sort,
+            EditorNode::Action {
+                hint_icon: None,
+                ..
+            }
+        ),
+        "a malformed hint gives no icon"
+    );
 
     // A second realm shows the realm on the headers.
     let mut cmr = ergonomics_registry();
@@ -838,7 +1257,9 @@ fn card_header_marks_and_realm() {
     gui.with_realm("gui");
     cmr.add_command(&gui);
     let mut state = EditorState::new(EditorKind::Query, Arc::new(cmr));
-    state.on_snapshot(&Value::from_query(&parse_query(P).expect("q")), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&parse_query(P).expect("q")), Some(fp(1)))
+        .expect("snapshot");
     assert!(state.tree().show_realm);
 }
 
@@ -849,17 +1270,28 @@ fn active_preset_matches_the_action() {
     let at = state.tree().last_action().expect("head");
     let path = state.tree().nodes[at].path().clone();
     let active = |state: &EditorState| match &state.tree().nodes[at] {
-        EditorNode::Action { presets, .. } => {
-            presets.iter().filter(|p| p.active).map(|p| p.label.clone()).collect::<Vec<_>>()
-        }
+        EditorNode::Action { presets, .. } => presets
+            .iter()
+            .filter(|p| p.active)
+            .map(|p| p.label.clone())
+            .collect::<Vec<_>>(),
         other => panic!("{other:?}"),
     };
     assert_eq!(active(&state), ["Top 20"]);
-    state.apply(EditorCommand::ApplyPreset { path: path.clone(), index: 2 }).expect("preset");
+    state
+        .apply(EditorCommand::ApplyPreset {
+            path: path.clone(),
+            index: 2,
+        })
+        .expect("preset");
     assert!(state.tree().text.ends_with("head-100"));
     assert_eq!(active(&state), ["Top 100"]);
     state
-        .apply(EditorCommand::SetField { path, arg: "n".into(), text: "7".into() })
+        .apply(EditorCommand::SetField {
+            path,
+            arg: "n".into(),
+            text: "7".into(),
+        })
         .expect("edit");
     assert!(active(&state).is_empty());
 }
@@ -923,34 +1355,59 @@ fn spans_of_the_problem_example() {
     let state = ergonomics_editor(P);
     let tree = state.tree();
     let text = |r: &std::ops::Range<usize>| &tree.text[r.clone()];
-    let resource = tree.span_of(&NodePath::element(0), &SpanTarget::Element).expect("resource");
+    let resource = tree
+        .span_of(&NodePath::element(0), &SpanTarget::Element)
+        .expect("resource");
     assert_eq!(text(&resource), "-R/data/sales.csv");
     let gt = NodePath::element(1);
-    assert_eq!(text(&tree.span_of(&gt, &SpanTarget::Namespaces).expect("ns")), "ns-pl");
-    assert_eq!(text(&tree.span_of(&gt, &SpanTarget::Element).expect("gt")), "gt-amount-1000");
-    let value = SpanTarget::Argument { arg: "value".into(), item: None };
+    assert_eq!(
+        text(&tree.span_of(&gt, &SpanTarget::Namespaces).expect("ns")),
+        "ns-pl"
+    );
+    assert_eq!(
+        text(&tree.span_of(&gt, &SpanTarget::Element).expect("gt")),
+        "gt-amount-1000"
+    );
+    let value = SpanTarget::Argument {
+        arg: "value".into(),
+        item: None,
+    };
     assert_eq!(text(&tree.span_of(&gt, &value).expect("value")), "1000");
     let head = tree.nodes[tree.last_action().expect("head")].path().clone();
-    let n = SpanTarget::Argument { arg: "n".into(), item: None };
+    let n = SpanTarget::Argument {
+        arg: "n".into(),
+        item: None,
+    };
     assert_eq!(text(&tree.span_of(&head, &n).expect("n")), "20");
 
     // Variadic items.
     let state = ergonomics_editor("-R/data/sales.csv/-/ns-pl/select_columns-region-amount/head-5");
     let tree = state.tree();
     let at = NodePath::element(1);
-    let second = SpanTarget::Argument { arg: "columns".into(), item: Some(1) };
-    assert_eq!(&tree.text[tree.span_of(&at, &second).expect("item")], "amount");
+    let second = SpanTarget::Argument {
+        arg: "columns".into(),
+        item: Some(1),
+    };
+    assert_eq!(
+        &tree.text[tree.span_of(&at, &second).expect("item")],
+        "amount"
+    );
 
     // A link: its own tree's spans hang under the argument.
     let state = ergonomics_editor(L);
     let tree = state.tree();
     let at = tree.text.find("limit.txt").expect("link");
     let span = tree.locate(at).expect("inner span");
-    assert_eq!(span.path.0[..2], [PathStep::Element(1), PathStep::Argument("value".into())]);
+    assert_eq!(
+        span.path.0[..2],
+        [PathStep::Element(1), PathStep::Argument("value".into())]
+    );
 
     // Stale text: no spans.
     let mut state = ergonomics_editor(P);
-    let _ = state.apply(EditorCommand::SetText("-R/data/sales.csv/-/ns-pl/gt-".into()));
+    let _ = state.apply(EditorCommand::SetText(
+        "-R/data/sales.csv/-/ns-pl/gt-".into(),
+    ));
     if state.tree().stale {
         assert!(state.tree().spans.is_empty());
     }
@@ -963,14 +1420,27 @@ fn jump_round_trip_and_advanced_on_other_step() {
     let tree = state.tree().clone();
     let at = tree.text.rfind("20").expect("20");
     let span = tree.locate(at).expect("span").clone();
-    assert_eq!(span.target, SpanTarget::Argument { arg: "n".into(), item: None });
-    assert_eq!(tree.span_of(&span.path, &span.target), Some(span.range.clone()));
+    assert_eq!(
+        span.target,
+        SpanTarget::Argument {
+            arg: "n".into(),
+            item: None
+        }
+    );
+    assert_eq!(
+        tree.span_of(&span.path, &span.target),
+        Some(span.range.clone())
+    );
 
     let mut view = EditorView::default();
     assert!(view.jump_from_text(&tree, EditorMode::Simple, at).is_none());
     assert_eq!(
         view.focus,
-        Some(FocusTarget::Field { path: span.path.clone(), arg: "n".into(), item: None })
+        Some(FocusTarget::Field {
+            path: span.path.clone(),
+            arg: "n".into(),
+            item: None
+        })
     );
     assert_eq!(view.jump_to_text(&tree), Some(span.range.clone()));
     assert_eq!(view.focus, Some(FocusTarget::Text));
@@ -979,13 +1449,21 @@ fn jump_round_trip_and_advanced_on_other_step() {
     let at = tree.text.find("1000").expect("1000");
     view.jump_from_text(&tree, EditorMode::Simple, at);
     assert_eq!(view.mode_request, Some(EditorMode::Advanced));
-    assert!(matches!(&view.focus, Some(FocusTarget::Field { path, arg, .. }) if arg == "value" && path == &NodePath::element(1)));
+    assert!(
+        matches!(&view.focus, Some(FocusTarget::Field { path, arg, .. }) if arg == "value" && path == &NodePath::element(1))
+    );
     view.shown_mode = Some(EditorMode::Simple);
     view.enter_mode(&tree, EditorMode::Advanced);
     assert!(view.mode_request.is_none());
-    assert!(!view.collapsed.contains(&NodePath::element(1).id()), "the jumped-to step is open");
+    assert!(
+        !view.collapsed.contains(&NodePath::element(1).id()),
+        "the jumped-to step is open"
+    );
     let head = tree.nodes[tree.last_action().expect("head")].path().id();
-    assert!(view.collapsed.contains(&head), "every other step is collapsed");
+    assert!(
+        view.collapsed.contains(&head),
+        "every other step is collapsed"
+    );
     view.jump_from_text(&tree, EditorMode::Advanced, at);
     assert!(view.mode_request.is_none());
     assert!(matches!(&view.focus, Some(FocusTarget::Field { arg, .. }) if arg == "value"));
@@ -995,7 +1473,9 @@ fn jump_round_trip_and_advanced_on_other_step() {
     let typed = tree.text.replace("head-20", "head-30");
     view.text = Some((typed.clone(), tree.text.clone()));
     let at = typed.rfind("30").expect("30");
-    let command = view.jump_from_text(&tree, EditorMode::Simple, at).expect("commit");
+    let command = view
+        .jump_from_text(&tree, EditorMode::Simple, at)
+        .expect("commit");
     assert_eq!(view.pending_jump, Some(at));
     state.apply(command).expect("set text");
     view.resume_jump(state.tree(), EditorMode::Simple);
@@ -1013,7 +1493,12 @@ fn entering_advanced_collapses_all_but_one_card() {
     view.enter_mode(&tree, EditorMode::Simple);
     assert!(view.collapsed.is_empty(), "Simple mode collapses nothing");
     view.enter_mode(&tree, EditorMode::Advanced);
-    let open: Vec<_> = tree.nodes.iter().map(|n| n.path().id()).filter(|id| !view.collapsed.contains(id)).collect();
+    let open: Vec<_> = tree
+        .nodes
+        .iter()
+        .map(|n| n.path().id())
+        .filter(|id| !view.collapsed.contains(id))
+        .collect();
     assert_eq!(open, [head.id()]);
 
     // Staying in Advanced mode keeps what the user expanded.
@@ -1034,7 +1519,10 @@ fn entering_advanced_collapses_all_but_one_card() {
 fn mode_event_names_the_chip_step() {
     use crate::ui::event::{UIEvent, UIEventKind};
     let chip = UIEvent::new(UIEventKind::Named("ed:mode:1:advanced".into()));
-    assert_eq!(EditorView::mode_event_path(&chip), Some(NodePath::element(1)));
+    assert_eq!(
+        EditorView::mode_event_path(&chip),
+        Some(NodePath::element(1))
+    );
     let switch = UIEvent::new(UIEventKind::Named("ed:mode::advanced".into()));
     assert_eq!(EditorView::mode_event_path(&switch), None);
 }
@@ -1060,14 +1548,20 @@ fn car_context() -> NodeContext {
     NodeContext::new(
         "scenes/car",
         recipes,
-        Some(vec!["body.glb".into(), "tyre.glb".into(), "recipes.yaml".into()]),
+        Some(vec![
+            "body.glb".into(),
+            "tyre.glb".into(),
+            "recipes.yaml".into(),
+        ]),
     )
 }
 
 fn node_editor(query: &str) -> EditorState {
     let mut state = EditorState::new(EditorKind::Query, tree_registry());
     let q = parse_query(query).expect("query");
-    state.on_snapshot(&Value::from_query(&q), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&q), Some(fp(1)))
+        .expect("snapshot");
     state
 }
 
@@ -1075,8 +1569,14 @@ fn node_editor(query: &str) -> EditorState {
 #[test]
 fn node_selector_lists_filename_and_title() {
     let mut state = node_editor("-R/./body.glb/-/attach-wheel/car.glb");
-    assert!(field(state.tree(), 1, "part").node_choices.is_empty(), "no folder yet");
-    assert_eq!(field(state.tree(), 1, "part").widget, ArgumentGUIInfo::NodeSelector);
+    assert!(
+        field(state.tree(), 1, "part").node_choices.is_empty(),
+        "no folder yet"
+    );
+    assert_eq!(
+        field(state.tree(), 1, "part").widget,
+        ArgumentGUIInfo::NodeSelector
+    );
     state.set_node_context(Some(car_context()));
     let f = field(state.tree(), 1, "part");
     let choices: Vec<(&str, &str, &str)> = f
@@ -1105,28 +1605,54 @@ fn node_selector_lists_filename_and_title() {
 #[test]
 fn node_selector_shows_link_as_name() {
     let state = node_editor("-R/./body.glb/-/attach-~X~-R/./wheel.glb~E/car.glb");
-    assert_eq!(field(state.tree(), 1, "part").value, FieldValue::Text("wheel".into()));
+    assert_eq!(
+        field(state.tree(), 1, "part").value,
+        FieldValue::Text("wheel".into())
+    );
     let other = node_editor("-R/./body.glb/-/attach-~X~-R/data/wheel.glb~E/car.glb");
-    assert!(matches!(field(other.tree(), 1, "part").value, FieldValue::Link { .. }));
+    assert!(matches!(
+        field(other.tree(), 1, "part").value,
+        FieldValue::Link { .. }
+    ));
 }
 
 /// AC-25: Rename rewrites the whole document and asks for the stored file's rename.
 #[test]
 fn node_selector_rename_writes_document_and_data() {
     let mut state = node_editor("-R/./body.glb/-/attach-wheel/car.glb");
-    assert!(state
-        .apply(EditorCommand::RenameNode { from: "wheel".into(), to: "w".into() })
-        .is_err(), "no folder: refused");
+    assert!(
+        state
+            .apply(EditorCommand::RenameNode {
+                from: "wheel".into(),
+                to: "w".into()
+            })
+            .is_err(),
+        "no folder: refused"
+    );
     state.set_node_context(Some(car_context()));
     match state
-        .apply(EditorCommand::RenameNode { from: "tyre".into(), to: "tire".into() })
+        .apply(EditorCommand::RenameNode {
+            from: "tyre".into(),
+            to: "tire".into(),
+        })
         .expect("rename")
     {
         EditorEffect::RenameData { folder, editor } => {
             assert_eq!(folder, "scenes/car");
-            let queries: Vec<&str> =
-                editor.recipes().recipes.iter().map(|r| r.query.as_str()).collect();
-            assert_eq!(queries, vec!["tire.glb", "-R/./tire.glb/-/wheel.glb", "-R/./body.glb/-/attach-wheel/car.glb"]);
+            let queries: Vec<&str> = editor
+                .recipes()
+                .recipes
+                .iter()
+                .map(|r| r.query.as_str())
+                .collect();
+            assert_eq!(
+                queries,
+                vec![
+                    "tire.glb",
+                    "-R/./tire.glb/-/wheel.glb",
+                    "-R/./body.glb/-/attach-wheel/car.glb"
+                ]
+            );
             assert_eq!(editor.pending_data_renames().len(), 1);
             assert_eq!(editor.pending_data_renames()[0].to, "tire.glb");
         }
@@ -1140,11 +1666,18 @@ fn node_selector_rename_writes_document_and_data() {
     assert!(names.contains(&"tire".to_string()), "{names:?}");
     // A used name is made unique (design `strict-tree-editing`, AC-14).
     match state
-        .apply(EditorCommand::RenameNode { from: "wheel".into(), to: "car".into() })
+        .apply(EditorCommand::RenameNode {
+            from: "wheel".into(),
+            to: "car".into(),
+        })
         .expect("car is taken: made unique")
     {
         EditorEffect::RenameData { editor, .. } => {
-            assert!(editor.recipes().get("car1.glb").is_some(), "{:?}", editor.recipes());
+            assert!(
+                editor.recipes().get("car1.glb").is_some(),
+                "{:?}",
+                editor.recipes()
+            );
         }
         other => panic!("expected RenameData, got {other:?}"),
     }
@@ -1157,17 +1690,41 @@ fn insert_action_after_a_step() {
     let resource = state.tree().nodes[0].path().clone();
     assert_eq!(resource.next_sibling(), NodePath::element(1));
     state
-        .apply(EditorCommand::SearchCommands { insert_at: Some(resource.next_sibling()), filter: String::new() })
+        .apply(EditorCommand::SearchCommands {
+            insert_at: Some(resource.next_sibling()),
+            filter: String::new(),
+        })
         .expect("picker");
-    state.apply(EditorCommand::PickCommand(CommandKey::new("", "pl", "is_in"))).expect("pick");
-    assert!(state.tree().text.starts_with("-R/a.csv/-/ns-pl/is_in"), "{}", state.tree().text);
-
-    let last = state.tree().nodes[state.tree().last_action().expect("last")].path().clone();
     state
-        .apply(EditorCommand::SearchCommands { insert_at: Some(last.next_sibling()), filter: String::new() })
+        .apply(EditorCommand::PickCommand(CommandKey::new(
+            "", "pl", "is_in",
+        )))
+        .expect("pick");
+    assert!(
+        state.tree().text.starts_with("-R/a.csv/-/ns-pl/is_in"),
+        "{}",
+        state.tree().text
+    );
+
+    let last = state.tree().nodes[state.tree().last_action().expect("last")]
+        .path()
+        .clone();
+    state
+        .apply(EditorCommand::SearchCommands {
+            insert_at: Some(last.next_sibling()),
+            filter: String::new(),
+        })
         .expect("picker");
-    state.apply(EditorCommand::PickCommand(CommandKey::new("", "pl", "is_in"))).expect("pick after the last");
-    assert!(state.tree().text.ends_with("/sort/is_in"), "{}", state.tree().text);
+    state
+        .apply(EditorCommand::PickCommand(CommandKey::new(
+            "", "pl", "is_in",
+        )))
+        .expect("pick after the last");
+    assert!(
+        state.tree().text.ends_with("/sort/is_in"),
+        "{}",
+        state.tree().text
+    );
 }
 
 /// query-update-modes AC-17, AC-18 (the element): a Live preview edit is sent to the followed
@@ -1180,16 +1737,31 @@ fn live_preview_clears_on_write_and_revert() {
     use crate::ui::message::{app_message_channel, AccessorUpdate, AppMessage};
     use crate::ui::ui_context::UIContext;
     let (tx, mut rx) = app_message_channel();
-    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
+    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> =
+        Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
     let ctx = UIContext::new(app_state, tx).with_command_registry(Arc::new(registry()));
     let address = "-R-key/reports/recipes.yaml/-/ns-acc/accessor/recipe-0/query";
-    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Accessor(address.into()))
-        .with_follow(UIHandle(9));
-    assert_eq!(element.update_mode(), UpdateMode::LivePreview, "the default of a recipe's editor");
+    let mut element = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Accessor(address.into()),
+    )
+    .with_follow(UIHandle(9));
+    assert_eq!(
+        element.update_mode(),
+        UpdateMode::LivePreview,
+        "the default of a recipe's editor"
+    );
     element.init(UIHandle(1), &ctx).expect("init");
     while rx.try_recv().is_ok() {}
     let value = Arc::new(Value::from_query(&parse_query(PROBLEM).expect("query")));
-    element.update(&UpdateMessage::Accessor(AccessorUpdate::Snapshot { value, fingerprint: Some(fp(1)) }), &ctx);
+    element.update(
+        &UpdateMessage::Accessor(AccessorUpdate::Snapshot {
+            value,
+            fingerprint: Some(fp(1)),
+        }),
+        &ctx,
+    );
 
     let preview_end = |rx: &mut crate::ui::message::AppMessageReceiver| loop {
         match rx.try_recv() {
@@ -1212,16 +1784,31 @@ fn live_preview_clears_on_write_and_revert() {
     }
     element.apply_commands(vec![EditorCommand::Revert], &ctx);
     assert!(
-        matches!(rx.try_recv(), Ok(AppMessage::Accessor { op: crate::ui::message::AccessorOp::Get, .. })),
+        matches!(
+            rx.try_recv(),
+            Ok(AppMessage::Accessor {
+                op: crate::ui::message::AccessorOp::Get,
+                ..
+            })
+        ),
         "Revert reloads the working copy"
     );
     assert!(!preview_end(&mut rx), "the view waits for the saved value");
     let value = Arc::new(Value::from_query(&parse_query(PROBLEM).expect("query")));
-    element.update(&UpdateMessage::Accessor(AccessorUpdate::Snapshot { value, fingerprint: Some(fp(1)) }), &ctx);
+    element.update(
+        &UpdateMessage::Accessor(AccessorUpdate::Snapshot {
+            value,
+            fingerprint: Some(fp(1)),
+        }),
+        &ctx,
+    );
     assert!(preview_end(&mut rx), "then the preview in the view ends");
 
     element.apply_commands(vec![set(3, "n", "5"), EditorCommand::Update], &ctx);
-    element.update(&UpdateMessage::Accessor(AccessorUpdate::Written { fingerprint: fp(2) }), &ctx);
+    element.update(
+        &UpdateMessage::Accessor(AccessorUpdate::Written { fingerprint: fp(2) }),
+        &ctx,
+    );
     assert!(preview_end(&mut rx), "a write ends it too");
     assert!(!element.tree().expect("tree").pending);
 }
@@ -1233,21 +1820,47 @@ fn live_preview_clears_on_write_and_revert() {
 fn legacy_continuous_loads_as_a_mode() {
     let load = |json: &str| -> UpdateMode {
         let element: Box<dyn UIElement> = serde_json::from_str(json).expect("element");
-        element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).expect("editor").update_mode()
+        element
+            .as_any()
+            .and_then(|a| a.downcast_ref::<EditorElement>())
+            .expect("editor")
+            .update_mode()
     };
     let saved = |kind: &str, extra: &str| {
-        format!(r#"{{"EditorElement":{{"handle":null,"title":"E","kind":"{kind}","binding":{{"Accessor":"-R/x"}}{extra}}}}}"#)
+        format!(
+            r#"{{"EditorElement":{{"handle":null,"title":"E","kind":"{kind}","binding":{{"Accessor":"-R/x"}}{extra}}}}}"#
+        )
     };
-    assert_eq!(load(&saved("Query", r#","continuous":true"#)), UpdateMode::ApplyImmediately);
-    assert_eq!(load(&saved("Query", r#","continuous":false"#)), UpdateMode::OnDemand);
+    assert_eq!(
+        load(&saved("Query", r#","continuous":true"#)),
+        UpdateMode::ApplyImmediately
+    );
+    assert_eq!(
+        load(&saved("Query", r#","continuous":false"#)),
+        UpdateMode::OnDemand
+    );
     assert_eq!(load(&saved("Query", "")), UpdateMode::LivePreview);
     assert_eq!(load(&saved("Action", "")), UpdateMode::ApplyImmediately);
-    assert_eq!(load(&saved("Query", r#","update_mode":"on_demand""#)), UpdateMode::OnDemand);
-    let element = EditorElement::new("E", EditorKind::Action, EditorBinding::Memory(String::new()))
-        .with_update_mode(UpdateMode::LivePreview);
-    assert_eq!(element.update_mode(), UpdateMode::OnDemand, "an action editor has no Live preview");
+    assert_eq!(
+        load(&saved("Query", r#","update_mode":"on_demand""#)),
+        UpdateMode::OnDemand
+    );
+    let element = EditorElement::new(
+        "E",
+        EditorKind::Action,
+        EditorBinding::Memory(String::new()),
+    )
+    .with_update_mode(UpdateMode::LivePreview);
+    assert_eq!(
+        element.update_mode(),
+        UpdateMode::OnDemand,
+        "an action editor has no Live preview"
+    );
     let json = serde_json::to_string(&(Box::new(element) as Box<dyn UIElement>)).expect("json");
-    assert!(json.contains(r#""update_mode":"on_demand""#) && !json.contains("continuous"), "{json}");
+    assert!(
+        json.contains(r#""update_mode":"on_demand""#) && !json.contains("continuous"),
+        "{json}"
+    );
 }
 
 // --- shaped variadic arguments (design `composite-variadic-arguments`) ---------------------------
@@ -1259,23 +1872,34 @@ fn shaped_editor(query: &str) -> EditorState {
     weights.with_argument(
         ArgumentInfo::any_argument("pairs")
             .set_multiple()
-            .with_shape(VariadicShape::Tuples(vec![ArgumentType::String, ArgumentType::Integer]))
+            .with_shape(VariadicShape::Tuples(vec![
+                ArgumentType::String,
+                ArgumentType::Integer,
+            ]))
             .with_columns(&["Name", "Weight"]),
     );
     cmr.add_command(&weights);
     let mut place = CommandMetadata::new("place");
     place
         .with_argument(ArgumentInfo::string_argument("word"))
-        .with_argument(ArgumentInfo::any_argument("layout").set_multiple().with_shape(VariadicShape::Map));
+        .with_argument(
+            ArgumentInfo::any_argument("layout")
+                .set_multiple()
+                .with_shape(VariadicShape::Map),
+        );
     cmr.add_command(&place);
     let mut set_data = CommandMetadata::new("set_data");
     set_data.with_argument(
-        ArgumentInfo::any_argument("data").set_multiple().with_shape(VariadicShape::Json),
+        ArgumentInfo::any_argument("data")
+            .set_multiple()
+            .with_shape(VariadicShape::Json),
     );
     cmr.add_command(&set_data);
     let mut state = EditorState::new(EditorKind::Query, Arc::new(cmr));
     let q = parse_query(query).expect("query");
-    state.on_snapshot(&Value::from_query(&q), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&q), Some(fp(1)))
+        .expect("snapshot");
     state
 }
 
@@ -1287,12 +1911,21 @@ fn shaped_field(state: &EditorState, name: &str) -> (NodePath, EditorField) {
         .iter()
         .find(|n| matches!(n, EditorNode::Action { .. }))
         .expect("an action");
-    let field = node.fields().iter().find(|f| f.name == name).expect("field").clone();
+    let field = node
+        .fields()
+        .iter()
+        .find(|f| f.name == name)
+        .expect("field")
+        .clone();
     (node.path().clone(), field)
 }
 
 fn texts(field: &EditorField) -> Vec<String> {
-    field.item_texts().into_iter().map(|t| t.expect("a literal")).collect()
+    field
+        .item_texts()
+        .into_iter()
+        .map(|t| t.expect("a literal"))
+        .collect()
 }
 
 /// composite-variadic-arguments AC-13, AC-14: tuples are rows with named columns; a row is
@@ -1304,7 +1937,11 @@ fn shaped_tuple_rows_edit_whole_elements() {
     let (path, field) = shaped_field(&state, "pairs");
     assert!(matches!(field.shape, VariadicShape::Tuples(_)));
     assert_eq!(
-        field.components.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(),
+        field
+            .components
+            .iter()
+            .map(|c| c.label.as_str())
+            .collect::<Vec<_>>(),
         vec!["Name", "Weight"]
     );
     assert_eq!(field.components[1].widget, ArgumentGUIInfo::IntegerField);
@@ -1318,32 +1955,62 @@ fn shaped_tuple_rows_edit_whole_elements() {
     };
     state.apply(row(1, &["c", "3"])).expect("insert a row");
     assert_eq!(state.tree().text, "weights-a-1-c-3-b-2");
-    assert!(state.apply(row(0, &["only"])).is_err(), "a partial element is refused");
+    assert!(
+        state.apply(row(0, &["only"])).is_err(),
+        "a partial element is refused"
+    );
     assert_eq!(state.tree().text, "weights-a-1-c-3-b-2");
 
     state
-        .apply(EditorCommand::MoveRow { path: path.clone(), arg: "pairs".into(), from: 0, to: 2 })
+        .apply(EditorCommand::MoveRow {
+            path: path.clone(),
+            arg: "pairs".into(),
+            from: 0,
+            to: 2,
+        })
         .expect("move forwards");
     assert_eq!(state.tree().text, "weights-c-3-b-2-a-1");
     state
-        .apply(EditorCommand::MoveRow { path: path.clone(), arg: "pairs".into(), from: 2, to: 0 })
+        .apply(EditorCommand::MoveRow {
+            path: path.clone(),
+            arg: "pairs".into(),
+            from: 2,
+            to: 0,
+        })
         .expect("move backwards");
     assert_eq!(state.tree().text, "weights-a-1-c-3-b-2");
 
     // Row 1, component 1 is item 3.
     state
-        .apply(EditorCommand::SetItem { path: path.clone(), arg: "pairs".into(), at: 3, text: "30".into() })
+        .apply(EditorCommand::SetItem {
+            path: path.clone(),
+            arg: "pairs".into(),
+            at: 3,
+            text: "30".into(),
+        })
         .expect("a cell");
     assert_eq!(state.tree().text, "weights-a-1-c-30-b-2");
     state
-        .apply(EditorCommand::RemoveRow { path: path.clone(), arg: "pairs".into(), at: 0 })
+        .apply(EditorCommand::RemoveRow {
+            path: path.clone(),
+            arg: "pairs".into(),
+            at: 0,
+        })
         .expect("remove a row");
     assert_eq!(state.tree().text, "weights-c-30-b-2");
     state
-        .apply(EditorCommand::RemoveRow { path: path.clone(), arg: "pairs".into(), at: 0 })
+        .apply(EditorCommand::RemoveRow {
+            path: path.clone(),
+            arg: "pairs".into(),
+            at: 0,
+        })
         .expect("remove a row");
     state
-        .apply(EditorCommand::RemoveRow { path, arg: "pairs".into(), at: 0 })
+        .apply(EditorCommand::RemoveRow {
+            path,
+            arg: "pairs".into(),
+            at: 0,
+        })
         .expect("remove the last row");
     assert_eq!(state.tree().text, "weights");
 
@@ -1351,7 +2018,12 @@ fn shaped_tuple_rows_edit_whole_elements() {
     let mut state = shaped_editor("weights");
     let (path, _) = shaped_field(&state, "pairs");
     state
-        .apply(EditorCommand::InsertRow { path, arg: "pairs".into(), at: 0, texts: vec!["a".into(), "1".into()] })
+        .apply(EditorCommand::InsertRow {
+            path,
+            arg: "pairs".into(),
+            at: 0,
+            texts: vec!["a".into(), "1".into()],
+        })
         .expect("the first row");
     assert_eq!(state.tree().text, "weights-a-1");
 }
@@ -1365,7 +2037,11 @@ fn shaped_map_pair_is_added_whole() {
     let (path, field) = shaped_field(&state, "layout");
     assert_eq!(field.shape, VariadicShape::Map);
     assert_eq!(
-        field.components.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(),
+        field
+            .components
+            .iter()
+            .map(|c| c.label.as_str())
+            .collect::<Vec<_>>(),
         vec!["key", "value"]
     );
     let pair = |key: &str, value: &str| EditorCommand::InsertRow {
@@ -1380,7 +2056,12 @@ fn shaped_map_pair_is_added_whole() {
     assert!(state.apply(pair("", "1")).is_err(), "an empty key");
     assert!(
         state
-            .apply(EditorCommand::InsertRow { path: path.clone(), arg: "layout".into(), at: 1, texts: vec!["x".into()] })
+            .apply(EditorCommand::InsertRow {
+                path: path.clone(),
+                arg: "layout".into(),
+                at: 1,
+                texts: vec!["x".into()]
+            })
             .is_err(),
         "a key without a value"
     );
@@ -1388,11 +2069,20 @@ fn shaped_map_pair_is_added_whole() {
 
     // The value of a pair is one item; removing a pair removes both.
     state
-        .apply(EditorCommand::SetItem { path: path.clone(), arg: "layout".into(), at: 3, text: "4".into() })
+        .apply(EditorCommand::SetItem {
+            path: path.clone(),
+            arg: "layout".into(),
+            at: 3,
+            text: "4".into(),
+        })
         .expect("a value");
     assert_eq!(state.tree().text, "place-current-row-0-col-4");
     state
-        .apply(EditorCommand::RemoveRow { path, arg: "layout".into(), at: 0 })
+        .apply(EditorCommand::RemoveRow {
+            path,
+            arg: "layout".into(),
+            at: 0,
+        })
         .expect("remove a pair");
     assert_eq!(state.tree().text, "place-current-col-4");
 }
@@ -1408,7 +2098,11 @@ fn shaped_json_form_change_rewrites_items() {
         let (_, field) = shaped_field(state, "data");
         let texts = form.convert(&texts(&field));
         state
-            .apply(EditorCommand::SetItems { path: path.clone(), arg: "data".into(), texts })
+            .apply(EditorCommand::SetItems {
+                path: path.clone(),
+                arg: "data".into(),
+                texts,
+            })
             .expect("set items");
         let (_, field) = shaped_field(state, "data");
         assert_eq!(field.json_form(), form, "{}", state.tree().text);
@@ -1422,9 +2116,18 @@ fn shaped_json_form_change_rewrites_items() {
     assert_eq!(to(&mut state, JsonForm::List), "set_data-");
     assert_eq!(to(&mut state, JsonForm::Scalar), "set_data-0");
 
-    assert_eq!(JsonForm::of(&["row", "0", "col", "8"]), JsonForm::Dictionary);
-    assert_eq!(JsonForm::List.convert(&["row", "0", "col", "8"]), vec!["", "0", "8"]);
-    assert_eq!(JsonForm::from_label("dictionary"), Some(JsonForm::Dictionary));
+    assert_eq!(
+        JsonForm::of(&["row", "0", "col", "8"]),
+        JsonForm::Dictionary
+    );
+    assert_eq!(
+        JsonForm::List.convert(&["row", "0", "col", "8"]),
+        vec!["", "0", "8"]
+    );
+    assert_eq!(
+        JsonForm::from_label("dictionary"),
+        Some(JsonForm::Dictionary)
+    );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1439,9 +2142,12 @@ fn written(effect: EditorEffect) -> Value {
 }
 
 fn formed(form: StoredForm, query: &str) -> EditorState {
-    let mut state = EditorState::new(EditorKind::Query, Arc::new(registry())).with_stored_form(form);
+    let mut state =
+        EditorState::new(EditorKind::Query, Arc::new(registry())).with_stored_form(form);
     let q = parse_query(query).expect("query");
-    state.on_snapshot(&Value::from_query(&q), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&q), Some(fp(1)))
+        .expect("snapshot");
     state
 }
 
@@ -1454,8 +2160,11 @@ fn stored_form_keep_writes_the_loaded_form() {
     assert!(value.try_into_query().is_ok(), "{value:?}");
     // A pipeline stays a pipeline.
     let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()));
-    let pipeline = Pipeline::try_from(&parse_query("-R/a.csv/-/ns-pl/head-3").expect("q")).expect("p");
-    state.on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1))).expect("snapshot");
+    let pipeline =
+        Pipeline::try_from(&parse_query("-R/a.csv/-/ns-pl/head-3").expect("q")).expect("p");
+    state
+        .on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1)))
+        .expect("snapshot");
     let value = written(state.apply(set(1, "n", "4")).expect("edit"));
     assert!(value.try_into_pipeline().is_ok() && value.try_into_query().is_err());
 }
@@ -1500,11 +2209,15 @@ fn stored_form_allows_an_edit_without_a_query_form() {
     let mut pipeline = Pipeline::try_from(&parse_query("ns-pl/head-3").expect("q")).expect("p");
     pipeline.elements.insert(
         0,
-        Located::new(ElementKind::Value(Operand::Literal(serde_json::json!({"a": 1})))),
+        Located::new(ElementKind::Value(Operand::Literal(
+            serde_json::json!({"a": 1}),
+        ))),
     );
     let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()))
         .with_stored_form(StoredForm::Auto { max_length: 1000 });
-    state.on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1))).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_pipeline(pipeline), Some(fp(1)))
+        .expect("snapshot");
     assert!(state.tree().text_note.is_some(), "no query form");
     let value = written(state.apply(set(1, "n", "4")).expect("edit"));
     assert!(value.try_into_pipeline().is_ok() && value.try_into_query().is_err());
@@ -1522,19 +2235,36 @@ fn stored_form_opening_writes_nothing() {
     assert!(!state.is_pending());
     state.set_stored_form(StoredForm::Auto { max_length: 10 });
     assert!(!state.is_pending());
-    assert!(state.apply(EditorCommand::Undo).map(|e| !is_write(&e)).unwrap_or(true));
+    assert!(state
+        .apply(EditorCommand::Undo)
+        .map(|e| !is_write(&e))
+        .unwrap_or(true));
 }
 
 /// editor-query-form AC-8
 #[test]
 fn stored_form_parses_its_arguments() {
     assert_eq!(StoredForm::parse("", 80).expect("empty"), StoredForm::Keep);
-    assert_eq!(StoredForm::parse("keep", 0).expect("keep"), StoredForm::Keep);
-    assert_eq!(StoredForm::parse("pipeline", 0).expect("pipeline"), StoredForm::Pipeline);
-    assert_eq!(StoredForm::parse("auto", 60).expect("auto"), StoredForm::Auto { max_length: 60 });
+    assert_eq!(
+        StoredForm::parse("keep", 0).expect("keep"),
+        StoredForm::Keep
+    );
+    assert_eq!(
+        StoredForm::parse("pipeline", 0).expect("pipeline"),
+        StoredForm::Pipeline
+    );
+    assert_eq!(
+        StoredForm::parse("auto", 60).expect("auto"),
+        StoredForm::Auto { max_length: 60 }
+    );
     assert!(StoredForm::parse("auto", 0).is_err());
     assert!(StoredForm::parse("yaml", 80).is_err());
-    assert_eq!(StoredForm::Keep.with_name("auto"), Some(StoredForm::Auto { max_length: DEFAULT_MAX_QUERY_LENGTH }));
+    assert_eq!(
+        StoredForm::Keep.with_name("auto"),
+        Some(StoredForm::Auto {
+            max_length: DEFAULT_MAX_QUERY_LENGTH
+        })
+    );
 }
 
 /// editor-query-form AC-9
@@ -1564,18 +2294,30 @@ fn previewing_editor() -> (EditorElement, crate::ui::ui_context::UIContext) {
     use liquers_core::metadata::{Metadata, Status};
     let (tx, rx) = app_message_channel();
     std::mem::forget(rx); // the runner is not under test; keep the channel open
-    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
+    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> =
+        Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
     let ctx = UIContext::new(app_state, tx).with_command_registry(Arc::new(registry()));
-    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    let mut element = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory(PROBLEM.into()),
+    );
     element.init(UIHandle(1), &ctx).expect("init");
     assert_eq!(element.update_mode(), UpdateMode::LivePreview);
     let value = Arc::new(Value::from_query(&parse_query(PROBLEM).expect("query")));
     element.update(
-        &UpdateMessage::Accessor(crate::ui::message::AccessorUpdate::Snapshot { value, fingerprint: Some(fp(1)) }),
+        &UpdateMessage::Accessor(crate::ui::message::AccessorUpdate::Snapshot {
+            value,
+            fingerprint: Some(fp(1)),
+        }),
         &ctx,
     );
     element.apply_commands(vec![set(3, "n", "4")], &ctx);
-    let query = element.display().requested().expect("a preview is awaited").to_string();
+    let query = element
+        .display()
+        .requested()
+        .expect("a preview is awaited")
+        .to_string();
     let snapshot = AssetSnapshot {
         value: Some(Arc::new(Value::from("previewed".to_string()))),
         metadata: Metadata::new(),
@@ -1597,17 +2339,42 @@ fn editor_split_toggles_and_round_trip() {
     use crate::ui::event::{UIEvent, UIEventKind};
     use crate::ui::split::{Panes, SplitLayout, SplitSide, SPLIT_EVENT};
     let (mut element, ctx) = previewing_editor();
-    assert_eq!(element.panes(), Panes { editor: true, preview: true });
+    assert_eq!(
+        element.panes(),
+        Panes {
+            editor: true,
+            preview: true
+        }
+    );
     let event = |name: &str| UpdateMessage::UI(UIEvent::new(UIEventKind::Named(name.into())));
     element.update(&event(SPLIT_EDITOR_EVENT), &ctx);
-    assert_eq!(element.panes(), Panes { editor: false, preview: true });
+    assert_eq!(
+        element.panes(),
+        Panes {
+            editor: false,
+            preview: true
+        }
+    );
     // Hiding the preview while the editor is hidden brings the editor back.
     element.update(&event(SPLIT_PREVIEW_EVENT), &ctx);
-    assert_eq!(element.panes(), Panes { editor: true, preview: false });
+    assert_eq!(
+        element.panes(),
+        Panes {
+            editor: true,
+            preview: false
+        }
+    );
     element.update(&event(SPLIT_PREVIEW_EVENT), &ctx);
-    assert_eq!(element.panes(), Panes { editor: true, preview: true });
+    assert_eq!(
+        element.panes(),
+        Panes {
+            editor: true,
+            preview: true
+        }
+    );
     // A browser drag's size.
-    let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from("410".to_string()));
+    let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into()))
+        .with_field("size", Value::from("410".to_string()));
     element.update(&UpdateMessage::UI(drag), &ctx);
     assert_eq!(element.split().size, 410.0);
 
@@ -1617,7 +2384,10 @@ fn editor_split_toggles_and_round_trip() {
     assert_eq!(json["split"]["side"], "top");
     assert_eq!(json["preview_hidden"], true);
     let back: EditorElement = serde_json::from_value(json.clone()).expect("back");
-    assert_eq!(back.split(), &SplitLayout::new(SplitSide::Top).with_size(300.0));
+    assert_eq!(
+        back.split(),
+        &SplitLayout::new(SplitSide::Top).with_size(300.0)
+    );
     assert!(!back.preview_shown() && back.editor_shown());
 
     let mut old = json;
@@ -1634,12 +2404,32 @@ fn editor_split_toggles_and_round_trip() {
 #[test]
 fn editor_without_preview_draws_editor_only() {
     use crate::ui::split::Panes;
-    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    let mut element = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory(PROBLEM.into()),
+    );
     element.set_editor_shown(false);
-    assert_eq!(element.panes(), Panes { editor: true, preview: false });
-    let followed = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()))
-        .with_follow(crate::ui::handle::UIHandle(9));
-    assert_eq!(followed.panes(), Panes { editor: true, preview: false });
+    assert_eq!(
+        element.panes(),
+        Panes {
+            editor: true,
+            preview: false
+        }
+    );
+    let followed = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory(PROBLEM.into()),
+    )
+    .with_follow(crate::ui::handle::UIHandle(9));
+    assert_eq!(
+        followed.panes(),
+        Panes {
+            editor: true,
+            preview: false
+        }
+    );
 }
 
 /// editor-preview-split AC-1, AC-6: the browser draws the editor and its preview as a split
@@ -1651,17 +2441,30 @@ fn editor_web_split_markup() {
     let (mut element, _ctx) = previewing_editor();
     let html = element.render_web(&DirectAppState::new());
     assert!(html.contains("lq-split lq-split-left"), "{html}");
-    assert!(html.contains("lq-split-handle") && html.contains("lq-split-toggles"), "{html}");
+    assert!(
+        html.contains("lq-split-handle") && html.contains("lq-split-toggles"),
+        "{html}"
+    );
     let editor = html.find("lq-split-editor").expect("editor pane");
     let preview = html.find("lq-ed-own-preview").expect("preview pane");
     assert!(editor < preview, "{html}");
     element.set_editor_shown(false);
     let html = element.render_web(&DirectAppState::new());
-    assert!(!html.contains("lq-split-editor") && html.contains("lq-ed-own-preview"), "{html}");
+    assert!(
+        !html.contains("lq-split-editor") && html.contains("lq-ed-own-preview"),
+        "{html}"
+    );
     // Before any preview there is no split and no toggle.
-    let plain = EditorElement::new("E", EditorKind::Query, EditorBinding::Memory(PROBLEM.into()));
+    let plain = EditorElement::new(
+        "E",
+        EditorKind::Query,
+        EditorBinding::Memory(PROBLEM.into()),
+    );
     let html = plain.render_web(&DirectAppState::new());
-    assert!(!html.contains("lq-split-handle") && !html.contains("lq-split-toggles"), "{html}");
+    assert!(
+        !html.contains("lq-split-handle") && !html.contains("lq-split-toggles"),
+        "{html}"
+    );
 }
 
 /// editor-preview-split AC-1: in egui the editor and its preview are drawn side by side.
@@ -1673,7 +2476,10 @@ fn editor_egui_draws_split() {
     let mut app_state = DirectAppState::new();
     let egui_ctx = egui::Context::default();
     let input = egui::RawInput {
-        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0))),
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1000.0, 700.0),
+        )),
         ..Default::default()
     };
     let mut output = egui_ctx.run_ui(input, |ui| {

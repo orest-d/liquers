@@ -118,7 +118,10 @@ impl RecipesElement {
     }
 
     /// A panel over an accessor value: its address, or the accessor itself when made in code.
-    pub fn from_accessor(title: impl Into<String>, accessor: Arc<dyn ValueAccessor<Value>>) -> Self {
+    pub fn from_accessor(
+        title: impl Into<String>,
+        accessor: Arc<dyn ValueAccessor<Value>>,
+    ) -> Self {
         let address = accessor.address().encode();
         if address.is_empty() {
             let mut element = RecipesElement::new(title, EditorBinding::Memory(String::new()));
@@ -138,7 +141,11 @@ impl RecipesElement {
     /// A row click runs `ns-<namespace>/<name>` on the clicked node's key instead of opening the
     /// recipe form; the row menu's Edit still opens it (builder style; design
     /// `recipes-editor-open-action`).
-    pub fn with_open_command(mut self, namespace: impl Into<String>, name: impl Into<String>) -> Self {
+    pub fn with_open_command(
+        mut self,
+        namespace: impl Into<String>,
+        name: impl Into<String>,
+    ) -> Self {
         let command = OpenCommand::new(namespace, name);
         if let Some(state) = self.state.take() {
             self.state = Some(state.with_open_command(Some(command.clone())));
@@ -209,7 +216,11 @@ impl RecipesElement {
                     Some(accessor) => AccessorOp::Adopt(accessor),
                     None => AccessorOp::Watch,
                 };
-                ctx.send_message(AppMessage::Accessor { handle, binding: self.binding.clone(), op });
+                ctx.send_message(AppMessage::Accessor {
+                    handle,
+                    binding: self.binding.clone(),
+                    op,
+                });
                 self.refresh_status(ctx);
             }
         }
@@ -260,7 +271,11 @@ impl RecipesElement {
                 op: AccessorOp::SetIf { value, expected },
             }),
             RecipesEffect::SaveTree { folder, editor } => {
-                ctx.send_message(AppMessage::RenameData { handle, folder, editor })
+                ctx.send_message(AppMessage::RenameData {
+                    handle,
+                    folder,
+                    editor,
+                })
             }
             RecipesEffect::Reload => ctx.send_message(AppMessage::Accessor {
                 handle,
@@ -272,10 +287,19 @@ impl RecipesElement {
                 ctx.send_message(AppMessage::Evaluate { query });
                 self.refresh_status(ctx);
             }
-            RecipesEffect::SaveAs { query, format, path } => {
-                ctx.send_message(AppMessage::SaveAs { handle, query, format, path })
+            RecipesEffect::SaveAs {
+                query,
+                format,
+                path,
+            } => ctx.send_message(AppMessage::SaveAs {
+                handle,
+                query,
+                format,
+                path,
+            }),
+            RecipesEffect::ListDirectory(folder) => {
+                ctx.send_message(AppMessage::ListDirectory { handle, folder })
             }
-            RecipesEffect::ListDirectory(folder) => ctx.send_message(AppMessage::ListDirectory { handle, folder }),
         }
     }
 
@@ -296,7 +320,9 @@ impl RecipesElement {
                     effect = state.on_written(*fingerprint);
                     written = true;
                 }
-                AccessorUpdate::Conflict { value, fingerprint } => state.on_conflict(value, *fingerprint),
+                AccessorUpdate::Conflict { value, fingerprint } => {
+                    state.on_conflict(value, *fingerprint)
+                }
                 AccessorUpdate::Failed(error) => {
                     if state.list().is_none() {
                         state.set_read_only(Some(error.to_string()));
@@ -315,7 +341,9 @@ impl RecipesElement {
 
 /// The text of a field of a browser event.
 fn field_text(event: &UIEvent, name: &str) -> Option<String> {
-    event.field(name).map(|v| v.try_into_string().unwrap_or_default())
+    event
+        .field(name)
+        .map(|v| v.try_into_string().unwrap_or_default())
 }
 
 /// The commands of a browser event of the panel (see `ui::web::recipes` for the names).
@@ -341,7 +369,10 @@ pub fn panel_commands(event: &UIEvent, state: &RecipesState) -> Vec<RecipesComma
             _ => return vec![],
         },
     };
-    let Some(rest) = name.strip_prefix("rc:").or_else(|| name.strip_prefix("rf:")) else {
+    let Some(rest) = name
+        .strip_prefix("rc:")
+        .or_else(|| name.strip_prefix("rf:"))
+    else {
         return vec![];
     };
     let form_event = name.starts_with("rf:");
@@ -362,10 +393,16 @@ pub fn panel_commands(event: &UIEvent, state: &RecipesState) -> Vec<RecipesComma
         "result" => vec![RecipesCommand::SetResult(Some(arg))],
         "toggle" => vec![RecipesCommand::Toggle(arg)],
         "rename" => match field_text(event, &format!("rename:{arg}")) {
-            Some(to) if !to.trim().is_empty() => vec![RecipesCommand::Rename { from: arg, to: to.trim().to_owned() }],
+            Some(to) if !to.trim().is_empty() => vec![RecipesCommand::Rename {
+                from: arg,
+                to: to.trim().to_owned(),
+            }],
             Some(_) | None => vec![],
         },
-        "label" => RecipeLabel::parse(&arg).map(RecipesCommand::SetLabel).into_iter().collect(),
+        "label" => RecipeLabel::parse(&arg)
+            .map(RecipesCommand::SetLabel)
+            .into_iter()
+            .collect(),
         "mode" => match arg.as_str() {
             "outline" => vec![RecipesCommand::SetView(RecipesView::Outline)],
             "dependencies" => vec![RecipesCommand::SetView(RecipesView::Dependencies)],
@@ -405,12 +442,22 @@ pub fn panel_commands(event: &UIEvent, state: &RecipesState) -> Vec<RecipesComma
 }
 
 /// The form commands of a browser `rf:save:<id>` event: one per changed field.
-fn form_commands(event: &UIEvent, verb: &str, id: &str, state: &RecipesState) -> Vec<RecipesCommand> {
+fn form_commands(
+    event: &UIEvent,
+    verb: &str,
+    id: &str,
+    state: &RecipesState,
+) -> Vec<RecipesCommand> {
     let Some(form) = state.form(id) else {
         return vec![];
     };
     let mut commands = Vec::new();
-    let mut push = |command: FormCommand| commands.push(RecipesCommand::Form { id: id.to_owned(), command });
+    let mut push = |command: FormCommand| {
+        commands.push(RecipesCommand::Form {
+            id: id.to_owned(),
+            command,
+        })
+    };
     match verb {
         "save" => {
             for change in form_field_changes(event, form) {
@@ -430,24 +477,42 @@ pub fn form_field_changes(event: &UIEvent, form: &RecipeForm) -> Vec<FormCommand
     if let Some(title) = field_text(event, "title").filter(|t| *t != recipe.title) {
         out.push(FormCommand::SetTitle(title));
     }
-    if let Some(description) = field_text(event, "description").filter(|t| *t != recipe.description) {
+    if let Some(description) = field_text(event, "description").filter(|t| *t != recipe.description)
+    {
         out.push(FormCommand::SetDescription(description));
     }
     if let Some(query) = field_text(event, "query") {
         let current = form.query_editor().tree().text.clone();
         if query.trim() != current {
-            out.push(FormCommand::Editor(EditorCommand::SetText(query.trim().to_owned())));
+            out.push(FormCommand::Editor(EditorCommand::SetText(
+                query.trim().to_owned(),
+            )));
         }
     }
     for (field, current) in [
         ("cwd", recipe.cwd.clone().unwrap_or_default()),
-        ("volatile", if recipe.volatile { "true".to_owned() } else { String::new() }),
+        (
+            "volatile",
+            if recipe.volatile {
+                "true".to_owned()
+            } else {
+                String::new()
+            },
+        ),
         ("expires", recipe.expires.to_string()),
-        ("stored", recipe.stored.map(|s| s.to_string()).unwrap_or_default()),
+        (
+            "stored",
+            recipe.stored.map(|s| s.to_string()).unwrap_or_default(),
+        ),
     ] {
         if let Some(text) = field_text(event, field) {
-            if text.trim() != current && !(field == "volatile" && text.trim() == "false" && current.is_empty()) {
-                out.push(FormCommand::SetOption { field: field.to_owned(), text });
+            if text.trim() != current
+                && !(field == "volatile" && text.trim() == "false" && current.is_empty())
+            {
+                out.push(FormCommand::SetOption {
+                    field: field.to_owned(),
+                    text,
+                });
             }
         }
     }
@@ -558,7 +623,9 @@ impl UIElement for RecipesElement {
                 children.push_str(&crate::ui::web::render_element_web(child, app_state));
             }
         }
-        format!("<div id=\"{dom_id}\" class=\"lq-element lq-RecipesElement\">{body}{children}</div>")
+        format!(
+            "<div id=\"{dom_id}\" class=\"lq-element lq-RecipesElement\">{body}{children}</div>"
+        )
     }
 }
 
@@ -615,7 +682,10 @@ impl RecipeElement {
     }
 
     /// A form over an accessor value.
-    pub fn from_accessor(title: impl Into<String>, accessor: Arc<dyn ValueAccessor<Value>>) -> Self {
+    pub fn from_accessor(
+        title: impl Into<String>,
+        accessor: Arc<dyn ValueAccessor<Value>>,
+    ) -> Self {
         let address = accessor.address().encode();
         if address.is_empty() {
             let mut element = RecipeElement::new(title, EditorBinding::Memory(String::new()));
@@ -652,7 +722,9 @@ impl RecipeElement {
 
     /// The last refused edit or failed write.
     pub fn message(&self) -> Option<&str> {
-        self.message.as_deref().or_else(|| self.form.as_ref().and_then(|f| f.message.as_deref()))
+        self.message
+            .as_deref()
+            .or_else(|| self.form.as_ref().and_then(|f| f.message.as_deref()))
     }
 
     fn ensure_bound(&mut self, ctx: &UIContext) {
@@ -666,7 +738,11 @@ impl RecipeElement {
                     Some(accessor) => AccessorOp::Adopt(accessor),
                     None => AccessorOp::Watch,
                 };
-                ctx.send_message(AppMessage::Accessor { handle, binding: self.binding.clone(), op });
+                ctx.send_message(AppMessage::Accessor {
+                    handle,
+                    binding: self.binding.clone(),
+                    op,
+                });
             }
         }
     }
@@ -684,7 +760,10 @@ impl RecipeElement {
         ctx.send_message(AppMessage::Accessor {
             handle,
             binding: self.binding.clone(),
-            op: AccessorOp::SetIf { value: Value::from_recipe(form.recipe().clone()), expected: self.fingerprint },
+            op: AccessorOp::SetIf {
+                value: Value::from_recipe(form.recipe().clone()),
+                expected: self.fingerprint,
+            },
         });
     }
 
@@ -725,15 +804,22 @@ impl RecipeElement {
             return;
         }
         self.fingerprint = fingerprint;
-        let recipe: Result<Recipe, Error> = value
-            .try_into_json_value()
-            .and_then(|json| serde_json::from_value(json).map_err(|e| Error::conversion_error_with_message("value", "Recipe", &e.to_string())));
+        let recipe: Result<Recipe, Error> = value.try_into_json_value().and_then(|json| {
+            serde_json::from_value(json).map_err(|e| {
+                Error::conversion_error_with_message("value", "Recipe", &e.to_string())
+            })
+        });
         match recipe {
             Ok(recipe) => match &mut self.form {
                 Some(form) => form.reload(recipe),
                 None => {
                     if let Some(registry) = &self.registry {
-                        let id = recipe.filename().ok().flatten().map(|f| f.name).unwrap_or_default();
+                        let id = recipe
+                            .filename()
+                            .ok()
+                            .flatten()
+                            .map(|f| f.name)
+                            .unwrap_or_default();
                         let mut form = RecipeForm::new(id, recipe, registry.clone());
                         form.set_stored_form(self.stored_form);
                         self.form = Some(form);
@@ -786,7 +872,9 @@ impl UIElement for RecipeElement {
                             self.message = Some("The recipe cannot be written.".to_owned());
                         }
                     }
-                    AccessorUpdate::Snapshot { value, fingerprint } => self.on_snapshot(value, *fingerprint),
+                    AccessorUpdate::Snapshot { value, fingerprint } => {
+                        self.on_snapshot(value, *fingerprint)
+                    }
                     AccessorUpdate::Written { fingerprint } => {
                         self.write_in_flight = false;
                         self.fingerprint = Some(*fingerprint);
@@ -799,7 +887,8 @@ impl UIElement for RecipeElement {
                         self.pending = false;
                         self.on_snapshot(value, *fingerprint);
                         self.message = Some(
-                            "Conflict: the recipe was changed elsewhere and has been reloaded.".to_owned(),
+                            "Conflict: the recipe was changed elsewhere and has been reloaded."
+                                .to_owned(),
                         );
                     }
                     AccessorUpdate::Failed(error) => {
@@ -817,7 +906,9 @@ impl UIElement for RecipeElement {
                     (UIEventKind::Named(name), Some(_)) if name.starts_with("rf:options") => {
                         vec![FormCommand::ToggleOptions]
                     }
-                    (UIEventKind::Named(_) | UIEventKind::Submit | UIEventKind::Change(_), _) => vec![],
+                    (UIEventKind::Named(_) | UIEventKind::Submit | UIEventKind::Change(_), _) => {
+                        vec![]
+                    }
                 };
                 if self.apply_commands(commands, ctx) {
                     UpdateResponse::NeedsRepaint
@@ -840,7 +931,9 @@ impl UIElement for RecipeElement {
     }
 
     fn get_value(&self) -> Option<Arc<Value>> {
-        self.form.as_ref().map(|f| Arc::new(Value::from_recipe(f.recipe().clone())))
+        self.form
+            .as_ref()
+            .map(|f| Arc::new(Value::from_recipe(f.recipe().clone())))
     }
 
     #[cfg(feature = "egui")]
@@ -856,7 +949,8 @@ impl UIElement for RecipeElement {
             return ui.label(message.unwrap_or_else(|| "Reading the recipe…".to_owned()));
         };
         let theme = ctx.theme();
-        let output = crate::egui::recipes::show_form(ui, form, &theme, Some(ctx), message.as_deref(), false);
+        let output =
+            crate::egui::recipes::show_form(ui, form, &theme, Some(ctx), message.as_deref(), false);
         let commands = output.commands;
         let response = output.response;
         self.apply_commands(commands, ctx);
@@ -868,7 +962,9 @@ impl UIElement for RecipeElement {
         let dom_id = crate::ui::web::element_dom_id(self.handle);
         let body = match &self.form {
             Some(form) => crate::ui::web::recipes::form_html(form, self.message(), false),
-            None => crate::ui::web::html::escape_html(self.message().unwrap_or("Reading the recipe…")),
+            None => {
+                crate::ui::web::html::escape_html(self.message().unwrap_or("Reading the recipe…"))
+            }
         };
         format!("<div id=\"{dom_id}\" class=\"lq-element lq-RecipeElement\">{body}</div>")
     }

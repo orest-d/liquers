@@ -8,7 +8,10 @@ use liquers_core::state::State;
 use liquers_markdown::{Address, BlockKind, Document, LinkKind, Section, TargetKind};
 use liquers_records::formats::{read_table_with_report, ReadOptions, ReadSchema, TableFormat};
 
-use crate::records::{FieldRole, FieldSchema, FieldType, FieldValue, RecordBatchMut, RecordSchema, RecordView, RecordViewMut};
+use crate::records::{
+    FieldRole, FieldSchema, FieldType, FieldValue, RecordBatchMut, RecordSchema, RecordView,
+    RecordViewMut,
+};
 use crate::value::{ExtValueInterface, Value};
 
 fn int(value: usize) -> FieldValue {
@@ -95,10 +98,17 @@ pub fn outline(state: &State<Value>) -> Result<Value, Error> {
 }
 
 /// `ns-md/section`.
-pub fn section(state: &State<Value>, address: String, children: bool, heading: bool) -> Result<Value, Error> {
+pub fn section(
+    state: &State<Value>,
+    address: String,
+    children: bool,
+    heading: bool,
+) -> Result<Value, Error> {
     let doc = document(state)?;
     let id = doc.resolve(&Address::parse(&address)?)?;
-    Ok(Value::from(doc.section_text(id, children, heading).to_string()))
+    Ok(Value::from(
+        doc.section_text(id, children, heading).to_string(),
+    ))
 }
 
 /// `ns-md/sections`.
@@ -162,7 +172,10 @@ pub fn links(state: &State<Value>, address: String) -> Result<Value, Error> {
         if !in_scope {
             continue;
         }
-        let key = input_key.as_ref().and_then(|k| link.key(k)).map(|k| k.to_string());
+        let key = input_key
+            .as_ref()
+            .and_then(|k| link.key(k))
+            .map(|k| k.to_string());
         let section = link.section.map(|s| doc.sections()[s].address.as_str());
         batch.append_row(&[
             text(link_kind(link.kind)),
@@ -186,11 +199,14 @@ pub fn table(state: &State<Value>, address: String, n: i64) -> Result<Value, Err
     let tables: Vec<_> = doc
         .blocks()
         .iter()
-        .filter(|b| b.kind == BlockKind::Table && b.span.start >= s.span.start && b.span.end <= s.span.end)
+        .filter(|b| {
+            b.kind == BlockKind::Table && b.span.start >= s.span.start && b.span.end <= s.span.end
+        })
         .collect();
-    let index = usize::try_from(n).ok().filter(|&i| i >= 1).ok_or_else(|| {
-        Error::general_error(format!("md/table: n must be 1 or more, not {n}"))
-    })?;
+    let index = usize::try_from(n)
+        .ok()
+        .filter(|&i| i >= 1)
+        .ok_or_else(|| Error::general_error(format!("md/table: n must be 1 or more, not {n}")))?;
     let block = tables.get(index - 1).ok_or_else(|| {
         Error::general_error(format!(
             "md/table: section {} ({}) has {} table(s), no table {index}",
@@ -200,7 +216,12 @@ pub fn table(state: &State<Value>, address: String, n: i64) -> Result<Value, Err
         ))
     })?;
     let bytes = doc.text()[block.span.start..block.span.end].as_bytes();
-    let (batch, _report) = read_table_with_report(bytes, TableFormat::Markdown, ReadSchema::Infer, &ReadOptions::default())?;
+    let (batch, _report) = read_table_with_report(
+        bytes,
+        TableFormat::Markdown,
+        ReadSchema::Infer,
+        &ReadOptions::default(),
+    )?;
     let view: Arc<dyn RecordView> = Arc::new(batch);
     Ok(Value::from_record_view(view))
 }

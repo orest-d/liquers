@@ -20,10 +20,21 @@ const DESIGN_STATUS: [&str; 8] = [
     "superseded",
     "abandoned",
 ];
-const STATUS_NEEDING_PHASE: [&str; 5] =
-    ["draft", "in_review", "approved", "in_implementation", "implemented"];
+const STATUS_NEEDING_PHASE: [&str; 5] = [
+    "draft",
+    "in_review",
+    "approved",
+    "in_implementation",
+    "implemented",
+];
 const TERMINAL_STATUS_WITH_PR: [&str; 4] = ["", "complete", "superseded", "abandoned"];
-const PHASES: [&str; 5] = ["high-level", "architecture", "examples", "implementation", "documentation"];
+const PHASES: [&str; 5] = [
+    "high-level",
+    "architecture",
+    "examples",
+    "implementation",
+    "documentation",
+];
 const DESIGN_AUTOFIX: [&str; 2] = ["eligible", "not-eligible"];
 const DESIGN_FORMS: [&str; 2] = ["full", "compact"];
 
@@ -31,7 +42,11 @@ const DESIGN_FORMS: [&str; 2] = ["full", "compact"];
 pub const DESIGN_RULES: [&str; 4] = ["lifecycle", "readiness", "compact_form", "scenarios"];
 
 fn phase_rank(phase: &str) -> usize {
-    PHASES.iter().position(|p| *p == phase).map(|i| i + 1).unwrap_or(0)
+    PHASES
+        .iter()
+        .position(|p| *p == phase)
+        .map(|i| i + 1)
+        .unwrap_or(0)
 }
 
 /// `status` and `phase` agree, and a design with a PR keeps a derived or terminal status (§5.1,
@@ -55,15 +70,24 @@ pub(crate) fn lifecycle(entry: &Entry) -> Vec<Violation> {
             ));
         }
     } else if !DESIGN_STATUS.contains(&status.as_str()) {
-        out.push(Violation::error("status", format!("status '{status}' not in §5.1")));
+        out.push(Violation::error(
+            "status",
+            format!("status '{status}' not in §5.1"),
+        ));
     }
     if !status.is_empty() {
         let needs = STATUS_NEEDING_PHASE.contains(&status.as_str());
         if needs && phase.is_empty() {
-            out.push(Violation::error("phase", format!("status '{status}' requires a phase (§5.1)")));
+            out.push(Violation::error(
+                "phase",
+                format!("status '{status}' requires a phase (§5.1)"),
+            ));
         }
         if !needs && !phase.is_empty() {
-            out.push(Violation::error("phase", format!("status '{status}' must not carry a phase (§5.1)")));
+            out.push(Violation::error(
+                "phase",
+                format!("status '{status}' must not carry a phase (§5.1)"),
+            ));
         }
     }
     out
@@ -76,7 +100,10 @@ pub(crate) fn compact_form(entry: &Entry) -> Vec<Violation> {
         return Vec::new();
     }
     if !DESIGN_FORMS.contains(&form.as_str()) {
-        return vec![Violation::error("compact_form", format!("form '{form}' not in §5"))];
+        return vec![Violation::error(
+            "compact_form",
+            format!("form '{form}' not in §5"),
+        )];
     }
     let text = entry.text.as_deref().unwrap_or("");
     if form == "compact" && !text.lines().any(|l| heading_is(l, "## Phase 1")) {
@@ -111,9 +138,12 @@ pub(crate) fn readiness(
 ) -> Vec<(String, Violation)> {
     let mut out = Vec::new();
     let mut owner: BTreeMap<String, String> = BTreeMap::new();
-    let error = |rel: &str, message: String| (rel.to_string(), Violation::error("readiness", message));
+    let error =
+        |rel: &str, message: String| (rel.to_string(), Violation::error("readiness", message));
     for design in designs {
-        let Some(doc) = design.entry.doc() else { continue };
+        let Some(doc) = design.entry.doc() else {
+            continue;
+        };
         if !doc.has_front_matter() {
             continue;
         }
@@ -129,7 +159,10 @@ pub(crate) fn readiness(
                         .to_string(),
                 ));
             } else if unique.len() != sources.len() {
-                out.push(error(rel, "a source is listed twice in issues (§5.1.1)".to_string()));
+                out.push(error(
+                    rel,
+                    "a source is listed twice in issues (§5.1.1)".to_string(),
+                ));
             } else if sources.len() > 1 && !is_date(&design.entry.field("merged")) {
                 out.push(error(
                     rel,
@@ -175,10 +208,13 @@ pub(crate) fn readiness(
             }
         }
     }
-    let by_slug: BTreeMap<&str, &DesignRow<'_>> = designs.iter().map(|d| (d.slug.as_str(), d)).collect();
+    let by_slug: BTreeMap<&str, &DesignRow<'_>> =
+        designs.iter().map(|d| (d.slug.as_str(), d)).collect();
     for design in designs {
         let successor = design.entry.field("superseded_by");
-        let Some(next) = by_slug.get(successor.as_str()) else { continue };
+        let Some(next) = by_slug.get(successor.as_str()) else {
+            continue;
+        };
         if design.entry.field("status") != "superseded" {
             out.push(error(
                 &design.rel,
@@ -204,7 +240,10 @@ pub(crate) fn readiness(
         }
         let readiness = design.entry.field("readiness");
         if readiness.is_empty() {
-            out.push(error(rel, "autofix requires a readiness value (§5.1.1)".to_string()));
+            out.push(error(
+                rel,
+                "autofix requires a readiness value (§5.1.1)".to_string(),
+            ));
             continue;
         }
         if autofix != "eligible" {
@@ -213,7 +252,9 @@ pub(crate) fn readiness(
         if readiness != "ready" {
             out.push(error(
                 rel,
-                format!("autofix 'eligible' requires readiness 'ready', not '{readiness}' (§5.1.1)"),
+                format!(
+                    "autofix 'eligible' requires readiness 'ready', not '{readiness}' (§5.1.1)"
+                ),
             ));
         }
         let sources = design
@@ -297,7 +338,10 @@ fn cited_ids(text: &str) -> BTreeSet<String> {
         if i > 0 && is_word(bytes[i - 1]) {
             continue;
         }
-        let digits: String = text[i + 3..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        let digits: String = text[i + 3..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
         if digits.is_empty() {
             continue;
         }
@@ -313,7 +357,9 @@ fn cited_ids(text: &str) -> BTreeSet<String> {
 /// One phase of a compact design: its `## Phase N` section of DESIGN.md.
 pub(crate) fn compact_phase(text: &str, phase: usize) -> Option<String> {
     let lines: Vec<&str> = text.lines().collect();
-    let start = lines.iter().position(|l| heading_is(l, &format!("## Phase {phase}")))?;
+    let start = lines
+        .iter()
+        .position(|l| heading_is(l, &format!("## Phase {phase}")))?;
     let end = lines[start + 1..]
         .iter()
         .position(|l| {
@@ -328,7 +374,11 @@ pub(crate) fn compact_phase(text: &str, phase: usize) -> Option<String> {
 
 /// §5.2.1: each Phase 1 scenario has WHEN and THEN, and a written Phase 3 cites every one and no
 /// other. `phase1` and `phase3` are the phases' texts, when they exist.
-pub(crate) fn scenarios(entry: &Entry, phase1: Option<&str>, phase3: Option<&str>) -> Vec<Violation> {
+pub(crate) fn scenarios(
+    entry: &Entry,
+    phase1: Option<&str>,
+    phase3: Option<&str>,
+) -> Vec<Violation> {
     let mut out = Vec::new();
     let Some(phase1) = phase1 else { return out };
     let items = scenario_items(phase1);
@@ -340,7 +390,9 @@ pub(crate) fn scenarios(entry: &Entry, phase1: Option<&str>, phase3: Option<&str
     let mut reported = BTreeSet::new();
     for (id, _) in &items {
         if !seen.insert(id.clone()) && reported.insert(id.clone()) {
-            out.push(error(format!("scenario {id} is defined more than once (§5.2.1)")));
+            out.push(error(format!(
+                "scenario {id} is defined more than once (§5.2.1)"
+            )));
         }
     }
     // As the script's dict, the last definition of an id is the one checked.
@@ -349,9 +401,15 @@ pub(crate) fn scenarios(entry: &Entry, phase1: Option<&str>, phase3: Option<&str
         defined.insert(id, block);
     }
     for (id, block) in &defined {
-        let missing: Vec<&str> = ["WHEN", "THEN"].into_iter().filter(|w| !has_word(block, w)).collect();
+        let missing: Vec<&str> = ["WHEN", "THEN"]
+            .into_iter()
+            .filter(|w| !has_word(block, w))
+            .collect();
         if !missing.is_empty() {
-            out.push(error(format!("scenario {id} has no {} (§5.2.1)", missing.join(" or "))));
+            out.push(error(format!(
+                "scenario {id} has no {} (§5.2.1)",
+                missing.join(" or ")
+            )));
         }
     }
     let Some(phase3) = phase3 else { return out };
@@ -369,10 +427,14 @@ pub(crate) fn scenarios(entry: &Entry, phase1: Option<&str>, phase3: Option<&str
     }
     let cited = cited_ids(phase3);
     for id in defined.keys().filter(|id| !cited.contains(*id)) {
-        out.push(error(format!("scenario {id} has no Phase 3 test citing it (§5.2.1)")));
+        out.push(error(format!(
+            "scenario {id} has no Phase 3 test citing it (§5.2.1)"
+        )));
     }
     for id in cited.iter().filter(|id| !defined.contains_key(*id)) {
-        out.push(error(format!("Phase 3 cites {id}, which Phase 1 does not define (§5.2.1)")));
+        out.push(error(format!(
+            "Phase 3 cites {id}, which Phase 1 does not define (§5.2.1)"
+        )));
     }
     out
 }
@@ -396,7 +458,10 @@ mod tests {
     #[test]
     fn compact_phase_ends_at_the_next_phase() {
         let text = "# D\n## Phase 1\na\n### sub\n## Phase 2\nb\n";
-        assert_eq!(compact_phase(text, 1).as_deref(), Some("## Phase 1\na\n### sub"));
+        assert_eq!(
+            compact_phase(text, 1).as_deref(),
+            Some("## Phase 1\na\n### sub")
+        );
         assert_eq!(compact_phase(text, 2).as_deref(), Some("## Phase 2\nb"));
         assert_eq!(compact_phase(text, 3), None);
     }

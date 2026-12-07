@@ -118,7 +118,8 @@ pub fn ensure_icon_font(ctx: &egui::Context) {
 
 /// The theme last applied to `ctx` (the built-in one before any).
 pub fn theme_of(ctx: &egui::Context) -> ThemeState {
-    ctx.data(|d| d.get_temp(Id::new(STATE_ID))).unwrap_or_default()
+    ctx.data(|d| d.get_temp(Id::new(STATE_ID)))
+        .unwrap_or_default()
 }
 
 fn visuals(p: &Palette, mode: ThemeMode) -> egui::Visuals {
@@ -190,14 +191,31 @@ fn texture(ctx: &egui::Context, bytes: &[u8], svg: bool, px: u32) -> Option<Text
     svg.hash(&mut h);
     px.hash(&mut h);
     let key = h.finish();
-    let cached = ctx.data_mut(|d| d.get_temp_mut_or_default::<IconTextures>(Id::new(TEXTURES_ID)).0.get(&key).cloned());
+    let cached = ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<IconTextures>(Id::new(TEXTURES_ID))
+            .0
+            .get(&key)
+            .cloned()
+    });
     if let Some(t) = cached {
         return t;
     }
-    let image = if svg { rasterize_svg(bytes, px) } else { decode_raster(bytes) };
-    let handle = image.map(|img| ctx.load_texture(format!("liquers-icon-{key:x}"), img, egui::TextureOptions::LINEAR));
+    let image = if svg {
+        rasterize_svg(bytes, px)
+    } else {
+        decode_raster(bytes)
+    };
+    let handle = image.map(|img| {
+        ctx.load_texture(
+            format!("liquers-icon-{key:x}"),
+            img,
+            egui::TextureOptions::LINEAR,
+        )
+    });
     ctx.data_mut(|d| {
-        d.get_temp_mut_or_default::<IconTextures>(Id::new(TEXTURES_ID)).0.insert(key, handle.clone());
+        d.get_temp_mut_or_default::<IconTextures>(Id::new(TEXTURES_ID))
+            .0
+            .insert(key, handle.clone());
     });
     handle
 }
@@ -208,9 +226,16 @@ fn rasterize_svg(bytes: &[u8], px: u32) -> Option<egui::ColorImage> {
     let px = px.max(1);
     let mut pixmap = tiny_skia::Pixmap::new(px, px)?;
     let scale = (px as f32 / size.width()).min(px as f32 / size.height());
-    resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
     // tiny-skia stores premultiplied RGBA.
-    Some(egui::ColorImage::from_rgba_premultiplied([px as usize, px as usize], pixmap.data()))
+    Some(egui::ColorImage::from_rgba_premultiplied(
+        [px as usize, px as usize],
+        pixmap.data(),
+    ))
 }
 
 fn decode_raster(bytes: &[u8]) -> Option<egui::ColorImage> {
@@ -270,7 +295,9 @@ pub fn draw_icon(
         (DrawnIcon::Image, Some(t)) => ui.add(egui::Image::new((t.id(), egui::vec2(size, size)))),
         (DrawnIcon::Glyph(g), _) => ui.label(RichText::new(*g).size(size).color(tint)),
         (DrawnIcon::Text(t), _) => ui.label(RichText::new(t).size(size * 0.8).color(tint)),
-        (DrawnIcon::Image, None) => ui.label(RichText::new(&icon.unicode).size(size * 0.8).color(tint)),
+        (DrawnIcon::Image, None) => {
+            ui.label(RichText::new(&icon.unicode).size(size * 0.8).color(tint))
+        }
     };
     (response, drawn)
 }
@@ -314,8 +341,14 @@ mod tests {
     fn egui_draws_first_drawable_variant() {
         let ctx = egui::Context::default();
         apply_theme(&ctx, &ThemeState::default());
-        let set = IconVariant::Set { set: Some(PHOSPHOR.into()), name: "funnel".into() };
-        let unknown = IconVariant::Set { set: Some(PHOSPHOR.into()), name: "no-such-icon".into() };
+        let set = IconVariant::Set {
+            set: Some(PHOSPHOR.into()),
+            name: "funnel".into(),
+        };
+        let unknown = IconVariant::Set {
+            set: Some(PHOSPHOR.into()),
+            name: "no-such-icon".into(),
+        };
         const SVG: &[u8] = b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 14L14 2' stroke='black'/></svg>";
         let svg = IconVariant::Svg(IconSource::Inline(IconBytes::embedded(SVG)));
         let key = IconVariant::Svg(IconSource::Key("-R/icons/brush.svg".into()));
@@ -326,16 +359,34 @@ mod tests {
 
         let mut drawn = Vec::new();
         run(&ctx, |ui| {
-            let cases: [Vec<&IconVariant>; 4] =
-                [vec![&unknown, &set], vec![&svg], vec![&key, &unknown], vec![&key, &svg]];
+            let cases: [Vec<&IconVariant>; 4] = [
+                vec![&unknown, &set],
+                vec![&svg],
+                vec![&key, &unknown],
+                vec![&key, &svg],
+            ];
             for variants in cases {
-                let icon = ResolvedIcon { variants: variants.into_iter().map(std::borrow::Cow::Borrowed).collect(), unicode: "⚙".into(), hue: None };
+                let icon = ResolvedIcon {
+                    variants: variants
+                        .into_iter()
+                        .map(std::borrow::Cow::Borrowed)
+                        .collect(),
+                    unicode: "⚙".into(),
+                    hue: None,
+                };
                 drawn.push(draw_icon(ui, &icon, 18.0, Color32::WHITE, Some(&ui_ctx)).1);
             }
         });
-        assert_eq!(drawn[0], DrawnIcon::Glyph(phosphor_glyph("funnel").expect("funnel")));
+        assert_eq!(
+            drawn[0],
+            DrawnIcon::Glyph(phosphor_glyph("funnel").expect("funnel"))
+        );
         assert_eq!(drawn[1], DrawnIcon::Image);
-        assert_eq!(drawn[2], DrawnIcon::Text("⚙".into()), "a key not loaded yet is skipped");
+        assert_eq!(
+            drawn[2],
+            DrawnIcon::Text("⚙".into()),
+            "a key not loaded yet is skipped"
+        );
         assert_eq!(drawn[3], DrawnIcon::Image);
     }
 }

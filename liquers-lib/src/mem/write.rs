@@ -31,7 +31,10 @@ pub enum WriteOp {
     /// A new document; refused when the key exists.
     Create { text: String },
     /// Set front-matter fields and, when given, replace the body.
-    Write { fields: IndexMap<String, serde_json::Value>, body: Option<String> },
+    Write {
+        fields: IndexMap<String, serde_json::Value>,
+        body: Option<String>,
+    },
     /// Apply edit operations.
     Edit(Vec<EditOp>),
 }
@@ -84,22 +87,33 @@ pub fn edit_ops(
     row: &str,
 ) -> Result<Vec<EditOp>, Error> {
     let missing = |given: &str, absent: &str| {
-        Error::general_error(format!("'{given}' is given without '{absent}'; give both or neither"))
+        Error::general_error(format!(
+            "'{given}' is given without '{absent}'; give both or neither"
+        ))
     };
     let mut ops = Vec::new();
     match (old.is_empty(), new.is_empty()) {
-        (false, _) => ops.push(EditOp::Replace { old: old.to_string(), new: new.to_string() }),
+        (false, _) => ops.push(EditOp::Replace {
+            old: old.to_string(),
+            new: new.to_string(),
+        }),
         (true, false) => return Err(missing("new", "old")),
         (true, true) => {}
     }
     match (field.is_empty(), value.is_empty()) {
-        (false, false) => ops.push(EditOp::SetField { field: field.to_string(), value: value.to_string() }),
+        (false, false) => ops.push(EditOp::SetField {
+            field: field.to_string(),
+            value: value.to_string(),
+        }),
         (false, true) => return Err(missing("field", "value")),
         (true, false) => return Err(missing("value", "field")),
         (true, true) => {}
     }
     match (section.is_empty(), row.is_empty()) {
-        (false, false) => ops.push(EditOp::AppendRow { section: section.to_string(), row: row.to_string() }),
+        (false, false) => ops.push(EditOp::AppendRow {
+            section: section.to_string(),
+            row: row.to_string(),
+        }),
         (false, true) => return Err(missing("section", "row")),
         (true, false) => return Err(missing("row", "section")),
         (true, true) => {}
@@ -164,7 +178,10 @@ pub fn apply_edits(
                 if let Some(history) = collection.and_then(|c| c.history.as_ref()) {
                     if history.section.eq_ignore_ascii_case(section.trim()) {
                         let mut doc = FrontMatterDoc::parse(&text)?;
-                        doc.set(&history.stamp, &serde_json::Value::String(today.to_string()))?;
+                        doc.set(
+                            &history.stamp,
+                            &serde_json::Value::String(today.to_string()),
+                        )?;
                         text = doc.render();
                     }
                 }
@@ -177,7 +194,9 @@ pub fn apply_edits(
 /// `text` with `row` added after the last non-blank line of the section `section`.
 fn append_row(text: &str, section: &str, row: &str) -> Result<String, Error> {
     if row.contains('\n') {
-        return Err(Error::general_error("row must be a single line".to_string()));
+        return Err(Error::general_error(
+            "row must be a single line".to_string(),
+        ));
     }
     let (_, start, end) = find_section(text, section)
         .ok_or_else(|| Error::general_error(format!("no section '{section}' in the document")))?;
@@ -242,16 +261,21 @@ pub async fn commit<E: Environment>(
     }
     // 1. Read.
     let current = match read_bytes(envref, &key).await? {
-        Some(bytes) => Some(String::from_utf8(bytes).map_err(|_| {
-            Error::general_error(format!("'{rel}' is not UTF-8 text"))
-        })?),
+        Some(bytes) => Some(
+            String::from_utf8(bytes)
+                .map_err(|_| Error::general_error(format!("'{rel}' is not UTF-8 text")))?,
+        ),
         None => None,
     };
-    let version_before = current.as_ref().map(|t| Version::from_content(t.as_bytes()));
+    let version_before = current
+        .as_ref()
+        .map(|t| Version::from_content(t.as_bytes()));
     // 2. Precondition.
     if let Some(expected) = request.expected {
         if version_before != Some(expected) {
-            let found = version_before.map(|v| v.to_string()).unwrap_or_else(|| "no document".to_string());
+            let found = version_before
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "no document".to_string());
             return Err(Error::dependency_version_mismatch(
                 &DependencyKey::from(&key),
                 format!("expected version {expected}, found {found}; read it again"),
@@ -271,7 +295,11 @@ pub async fn commit<E: Environment>(
                 doc.set(name, value)?;
             }
             if let Some(body) = body {
-                doc.set_body(&if body.starts_with('\n') { body.clone() } else { format!("\n{body}") });
+                doc.set_body(&if body.starts_with('\n') {
+                    body.clone()
+                } else {
+                    format!("\n{body}")
+                });
             }
             doc.render()
         }
@@ -331,9 +359,19 @@ pub async fn commit<E: Environment>(
         .set_binary(&key, text.as_bytes(), record_for(&key, &text))
         .await?;
     let version_after = Version::from_content(text.as_bytes());
-    let outcome = WriteOutcome { key: key.clone(), version_before, version_after };
+    let outcome = WriteOutcome {
+        key: key.clone(),
+        version_before,
+        version_after,
+    };
     // 6. Log.
-    let line = log_line(request.op.name(), &rel, version_before, version_after, &request.reason);
+    let line = log_line(
+        request.op.name(),
+        &rel,
+        version_before,
+        version_after,
+        &request.reason,
+    );
     append_log(envref, root, layout, &line).await.map_err(|e| {
         Error::general_error(format!(
             "'{rel}' was written (version {version_after}), but its log line is missing: {}",
@@ -344,7 +382,13 @@ pub async fn commit<E: Environment>(
 }
 
 /// `- 2026-10-17T15:20:58Z write specs/issues/X.md 1a2b3c4d→5e6f7a8b — reason`.
-pub fn log_line(op: &str, rel: &str, before: Option<Version>, after: Version, reason: &str) -> String {
+pub fn log_line(
+    op: &str,
+    rel: &str,
+    before: Option<Version>,
+    after: Version,
+    reason: &str,
+) -> String {
     let short = |v: Version| v.to_string()[..8].to_string();
     let before = before.map(short).unwrap_or_else(|| "∅".to_string());
     let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ");
@@ -380,8 +424,16 @@ pub async fn append_log<E: Environment>(
     text.push_str(line);
     text.push('\n');
     let mut record = record_for(&key, "");
-    record.title = format!("Memory log {}", key.filename().map(|n| n.name.trim_end_matches(".md").to_string()).unwrap_or_default());
-    envref.get_asset_manager().set_binary(&key, text.as_bytes(), record).await
+    record.title = format!(
+        "Memory log {}",
+        key.filename()
+            .map(|n| n.name.trim_end_matches(".md").to_string())
+            .unwrap_or_default()
+    );
+    envref
+        .get_asset_manager()
+        .set_binary(&key, text.as_bytes(), record)
+        .await
 }
 
 #[cfg(test)]
@@ -401,7 +453,9 @@ mod tests {
     async fn put(store: &dyn AsyncStore, key: &str, text: &str) -> Result<(), Error> {
         let mut metadata = Metadata::new();
         metadata.set_status(Status::Source)?;
-        store.set(&parse_key(key)?, text.as_bytes(), &metadata).await
+        store
+            .set(&parse_key(key)?, text.as_bytes(), &metadata)
+            .await
     }
 
     async fn env(read_only_log: bool) -> Result<EnvRef<DefaultEnvironment<Value>>, Error> {
@@ -421,11 +475,20 @@ mod tests {
         Ok(env.to_ref())
     }
 
-    async fn text_of(envref: &EnvRef<DefaultEnvironment<Value>>, key: &str) -> Result<String, Error> {
-        Ok(String::from_utf8_lossy(&envref.get_async_store().get_bytes(&parse_key(key)?).await?).into_owned())
+    async fn text_of(
+        envref: &EnvRef<DefaultEnvironment<Value>>,
+        key: &str,
+    ) -> Result<String, Error> {
+        Ok(
+            String::from_utf8_lossy(&envref.get_async_store().get_bytes(&parse_key(key)?).await?)
+                .into_owned(),
+        )
     }
 
-    async fn log_lines(envref: &EnvRef<DefaultEnvironment<Value>>, layout: &MemoryLayout) -> Result<usize, Error> {
+    async fn log_lines(
+        envref: &EnvRef<DefaultEnvironment<Value>>,
+        layout: &MemoryLayout,
+    ) -> Result<usize, Error> {
         let key = log_key(&Key::new(), layout)?;
         Ok(match read_bytes(envref, &key).await? {
             Some(bytes) => String::from_utf8_lossy(&bytes).lines().count(),
@@ -439,20 +502,38 @@ mod tests {
         let layout = MemoryLayout::parse(SCHEMA)?;
         let key = parse_key("issues/X.md")?;
         let before = Version::from_content(DOC.as_bytes());
-        let ops = edit_ops("Old text.", "New text.", "status", "in_progress", "History", "| 2026-10-19 | Edited |")?;
-        let outcome = commit(&envref, &Key::new(), &layout, WriteRequest {
-            key: key.clone(),
-            op: WriteOp::Edit(ops),
-            expected: Some(before),
-            reason: "test".to_string(),
-        })
+        let ops = edit_ops(
+            "Old text.",
+            "New text.",
+            "status",
+            "in_progress",
+            "History",
+            "| 2026-10-19 | Edited |",
+        )?;
+        let outcome = commit(
+            &envref,
+            &Key::new(),
+            &layout,
+            WriteRequest {
+                key: key.clone(),
+                op: WriteOp::Edit(ops),
+                expected: Some(before),
+                reason: "test".to_string(),
+            },
+        )
         .await?;
         let text = text_of(&envref, "issues/X.md").await?;
         assert_eq!(outcome.version_before, Some(before));
-        assert_eq!(outcome.version_after, Version::from_content(text.as_bytes()));
+        assert_eq!(
+            outcome.version_after,
+            Version::from_content(text.as_bytes())
+        );
         assert_eq!(text.matches("New text.").count(), 1);
         assert!(text.contains("status: in_progress\n"));
-        assert!(text.contains("| 2026-01-01 | Filed |\n| 2026-10-19 | Edited |\n\n## After"), "{text}");
+        assert!(
+            text.contains("| 2026-01-01 | Filed |\n| 2026-10-19 | Edited |\n\n## After"),
+            "{text}"
+        );
         assert!(text.contains(&format!("reviewed: {}\n", today())));
         assert!(text.contains(&format!("updated: {}\n", today())));
         assert_eq!(log_lines(&envref, &layout).await?, 1);
@@ -469,9 +550,17 @@ mod tests {
         ] {
             let (o, n, f, v, s, r) = args;
             let error = edit_ops(o, n, f, v, s, r).err();
-            assert!(error.is_some_and(|e| e.message.contains(missing)), "{missing}");
+            assert!(
+                error.is_some_and(|e| e.message.contains(missing)),
+                "{missing}"
+            );
         }
-        assert_eq!(edit_ops("gone", "", "", "", "", "").ok().map(|ops| ops.len()), Some(1));
+        assert_eq!(
+            edit_ops("gone", "", "", "", "", "")
+                .ok()
+                .map(|ops| ops.len()),
+            Some(1)
+        );
     }
 
     #[tokio::test]
@@ -479,14 +568,21 @@ mod tests {
         let envref = env(false).await?;
         let layout = MemoryLayout::parse(SCHEMA)?;
         let ops = edit_ops("X", "Y", "status", "closed", "", "")?;
-        let result = commit(&envref, &Key::new(), &layout, WriteRequest {
-            key: parse_key("issues/X.md")?,
-            op: WriteOp::Edit(ops),
-            expected: None,
-            reason: String::new(),
-        })
+        let result = commit(
+            &envref,
+            &Key::new(),
+            &layout,
+            WriteRequest {
+                key: parse_key("issues/X.md")?,
+                op: WriteOp::Edit(ops),
+                expected: None,
+                reason: String::new(),
+            },
+        )
         .await;
-        assert!(result.err().is_some_and(|e| e.message.contains("found") && e.message.contains("times")));
+        assert!(result
+            .err()
+            .is_some_and(|e| e.message.contains("found") && e.message.contains("times")));
         assert_eq!(text_of(&envref, "issues/X.md").await?, DOC);
         assert_eq!(log_lines(&envref, &layout).await?, 0);
         Ok(())
@@ -497,17 +593,30 @@ mod tests {
         let envref = env(true).await?;
         let layout = MemoryLayout::parse(SCHEMA)?;
         let ops = edit_ops("", "", "status", "closed", "", "")?;
-        let error = commit(&envref, &Key::new(), &layout, WriteRequest {
-            key: parse_key("issues/X.md")?,
-            op: WriteOp::Edit(ops),
-            expected: None,
-            reason: String::new(),
-        })
+        let error = commit(
+            &envref,
+            &Key::new(),
+            &layout,
+            WriteRequest {
+                key: parse_key("issues/X.md")?,
+                op: WriteOp::Edit(ops),
+                expected: None,
+                reason: String::new(),
+            },
+        )
         .await
         .err()
-        .ok_or_else(|| Error::general_error("the log write into a read-only mount succeeded".to_string()))?;
-        assert!(error.message.contains("log line is missing"), "{}", error.message);
-        assert!(text_of(&envref, "issues/X.md").await?.contains("status: closed"));
+        .ok_or_else(|| {
+            Error::general_error("the log write into a read-only mount succeeded".to_string())
+        })?;
+        assert!(
+            error.message.contains("log line is missing"),
+            "{}",
+            error.message
+        );
+        assert!(text_of(&envref, "issues/X.md")
+            .await?
+            .contains("status: closed"));
         Ok(())
     }
 
@@ -523,22 +632,36 @@ mod tests {
         let envref = env(false).await?;
         let layout = MemoryLayout::parse(SCHEMA)?;
         let key = parse_key("issues/X.md")?;
-        let stale = commit(&envref, &Key::new(), &layout, WriteRequest {
-            key: key.clone(),
-            op: WriteOp::Edit(edit_ops("", "", "status", "closed", "", "")?),
-            expected: Some(Version::from_content(b"other")),
-            reason: String::new(),
-        })
+        let stale = commit(
+            &envref,
+            &Key::new(),
+            &layout,
+            WriteRequest {
+                key: key.clone(),
+                op: WriteOp::Edit(edit_ops("", "", "status", "closed", "", "")?),
+                expected: Some(Version::from_content(b"other")),
+                reason: String::new(),
+            },
+        )
         .await;
-        assert!(stale.err().is_some_and(|e| e.error_type == ErrorType::DependencyVersionMismatch));
-        let bad = commit(&envref, &Key::new(), &layout, WriteRequest {
-            key,
-            op: WriteOp::Edit(edit_ops("", "", "status", "open", "", "")?),
-            expected: None,
-            reason: String::new(),
-        })
+        assert!(stale
+            .err()
+            .is_some_and(|e| e.error_type == ErrorType::DependencyVersionMismatch));
+        let bad = commit(
+            &envref,
+            &Key::new(),
+            &layout,
+            WriteRequest {
+                key,
+                op: WriteOp::Edit(edit_ops("", "", "status", "open", "", "")?),
+                expected: None,
+                reason: String::new(),
+            },
+        )
         .await;
-        assert!(bad.err().is_some_and(|e| e.message.contains("'open' is not one of")));
+        assert!(bad
+            .err()
+            .is_some_and(|e| e.message.contains("'open' is not one of")));
         assert_eq!(text_of(&envref, "issues/X.md").await?, DOC);
         Ok(())
     }

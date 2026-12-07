@@ -73,7 +73,10 @@ async fn eval_state_over_csv(csv: &str, action: &str) -> Result<State<Value>, Er
 /// The value is read with `as_polars_dataframe`, not converted: a command that wrongly returned
 /// its CSV input as text would still parse as a DataFrame under `try_to_polars_dataframe`.
 async fn eval_over_csv(csv: &str, action: &str) -> Result<Arc<DataFrame>, Error> {
-    eval_state_over_csv(csv, action).await?.value()?.as_polars_dataframe()
+    eval_state_over_csv(csv, action)
+        .await?
+        .value()?
+        .as_polars_dataframe()
 }
 
 /// Column `name` of `df`, each cell rendered with `AnyValue`'s `Display` (strings unquoted).
@@ -233,7 +236,10 @@ async fn test_info_commands() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(nrows.value()?.try_into_i64()?, 3);
     let ncols = eval_state_over_csv(NUMS, "ncols").await?;
     assert_eq!(ncols.value()?.try_into_i64()?, 2);
-    let schema = eval_state_over_csv(NUMS, "schema").await?.value()?.try_into_json_value()?;
+    let schema = eval_state_over_csv(NUMS, "schema")
+        .await?
+        .value()?
+        .try_into_json_value()?;
     let keys: Vec<&String> = schema
         .as_object()
         .expect("schema is an object")
@@ -336,9 +342,15 @@ async fn test_text_filters() -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn test_sort() -> Result<(), Box<dyn std::error::Error>> {
     let ascending = eval_over_csv(PEOPLE, "sort-age").await?;
-    assert_eq!(column_strings(&ascending, "age"), vec!["25", "28", "30", "35"]);
+    assert_eq!(
+        column_strings(&ascending, "age"),
+        vec!["25", "28", "30", "35"]
+    );
     let descending = eval_over_csv(PEOPLE, "sort-age-f").await?;
-    assert_eq!(column_strings(&descending, "age"), vec!["35", "30", "28", "25"]);
+    assert_eq!(
+        column_strings(&descending, "age"),
+        vec!["35", "30", "28", "25"]
+    );
     Ok(())
 }
 
@@ -464,7 +476,8 @@ async fn slice_after_info_step_keeps_csv_format() -> Result<(), Box<dyn std::err
         envref.get_command_metadata_registry(),
     )
     .build()?;
-    plan.steps.insert(0, Step::Info("before the action".to_string()));
+    plan.steps
+        .insert(0, Step::Info("before the action".to_string()));
     let context = Context::new(AssetRef::new_temporary(envref.clone()), false).await;
     let value = apply_plan(plan, create_csv_state("a\n1\n2\n3"), context, envref).await?;
     assert_eq!(value.as_polars_dataframe()?.height(), 2);

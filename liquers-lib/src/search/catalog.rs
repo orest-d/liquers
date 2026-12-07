@@ -43,8 +43,15 @@ pub async fn catalog<E: Environment<Value = Value>>(
              whole store",
         )
     })?;
-    let (view, stopped) =
-        catalog_view(&folder, recursive, content, max_bytes, max_entries, &context).await?;
+    let (view, stopped) = catalog_view(
+        &folder,
+        recursive,
+        content,
+        max_bytes,
+        max_entries,
+        &context,
+    )
+    .await?;
     if stopped {
         let message = format!(
             "catalog of '{folder}' stopped at max_entries = {max_entries}; more entries exist"
@@ -138,7 +145,11 @@ fn text(value: &str) -> FieldValue {
 }
 
 fn optional_text(value: &str) -> FieldValue {
-    if value.is_empty() { FieldValue::Null } else { text(value) }
+    if value.is_empty() {
+        FieldValue::Null
+    } else {
+        text(value)
+    }
 }
 
 /// The first `# ` heading of a Markdown body, after any front-matter.
@@ -190,8 +201,14 @@ pub(crate) async fn catalog_view<E: Environment<Value = Value>>(
             .clone()
             .or_else(|| key.filename().map(|name| name.name.clone()))
             .unwrap_or_default();
-        let extension = extension_of(&filename).map(str::to_string).unwrap_or_default();
-        let body = if content { read_text(&key, &info, max_bytes, context).await } else { None };
+        let extension = extension_of(&filename)
+            .map(str::to_string)
+            .unwrap_or_default();
+        let body = if content {
+            read_text(&key, &info, max_bytes, context).await
+        } else {
+            None
+        };
         let mut title = info.title.clone();
         if title.is_empty() && extension == "md" {
             if let Some(heading) = body.as_deref().and_then(markdown_title) {

@@ -58,11 +58,11 @@ pub mod element;
 pub mod event;
 pub mod handle;
 pub mod message;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod native;
 pub mod payload;
 pub mod recipes;
 pub mod resolve;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod native;
 pub mod runner;
 pub mod shortcuts;
 pub mod split;
@@ -83,21 +83,21 @@ pub use handle::UIHandle;
 pub use message::{
     app_message_channel, AppMessage, AppMessageReceiver, AppMessageSender, AssetSnapshot,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use native::{spawn_headless, CurrentEnv, HeadlessHandle, NativeDriver, Tick};
 pub use payload::{AppStateRef, SimpleUIPayload, UIPayload};
 pub use resolve::{
     insertion_point_to_add_args, resolve_navigation, resolve_position, InsertionPoint,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use native::{spawn_headless, CurrentEnv, HeadlessHandle, NativeDriver, Tick};
 pub use runner::{AppRunner, ElementStatusInfo, RunnerEvent};
 pub use shortcuts::{find_conflicts, validate_shortcut_strings, Key, KeyboardShortcut, Modifiers};
 pub use ui_context::UIContext;
 pub use widgets::QueryConsoleElement;
 pub use widgets::UISpecElement;
-pub use widgets::{DisplayPhase, DisplayTimer, SnapshotOutcome, StatusLine, ValueDisplay};
 pub use widgets::{
     delegate_for, register_delegate, unregister_delegate, DelegatedElement, ElementDelegate,
 };
+pub use widgets::{DisplayPhase, DisplayTimer, SnapshotOutcome, StatusLine, ValueDisplay};
 
 #[cfg(feature = "egui")]
 pub use element::render_element;
@@ -136,7 +136,12 @@ pub const TIMER_EVENT: &str = "lq:timer";
 ///
 /// Natively it sleeps on the tokio timer (and is dropped outside a tokio runtime); on wasm32 with `webui` on a browser timer; otherwise
 /// (wasm32 without a timer) the event is sent at once.
-pub fn schedule_event(ctx: &UIContext, handle: UIHandle, after: std::time::Duration, event: UIEvent) {
+pub fn schedule_event(
+    ctx: &UIContext,
+    handle: UIHandle,
+    after: std::time::Duration,
+    event: UIEvent,
+) {
     let ctx = ctx.clone();
     // Outside a tokio runtime (a plain `#[test]`) there is no timer: the event is dropped, and
     // a test delivers it itself.

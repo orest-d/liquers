@@ -142,7 +142,9 @@ impl UIElement for MarkdownElement {
             UpdateMessage::AssetNotification(_) => UpdateResponse::Unchanged,
             UpdateMessage::Timer { .. } => UpdateResponse::Unchanged,
             UpdateMessage::Custom(_) => UpdateResponse::Unchanged,
-            UpdateMessage::Accessor(_) | UpdateMessage::Directory(_) | UpdateMessage::NodeContext(_) => UpdateResponse::Unchanged,
+            UpdateMessage::Accessor(_)
+            | UpdateMessage::Directory(_)
+            | UpdateMessage::NodeContext(_) => UpdateResponse::Unchanged,
             UpdateMessage::UI(_) => UpdateResponse::Unchanged,
         }
     }
@@ -167,7 +169,11 @@ impl UIElement for MarkdownElement {
         });
         // The scroll area already took its space; allocating the content size again below it
         // made the parent overflow and grow a second scroll bar.
-        ui.interact(output.inner_rect, output.id.with("lq-markdown"), egui::Sense::hover())
+        ui.interact(
+            output.inner_rect,
+            output.id.with("lq-markdown"),
+            egui::Sense::hover(),
+        )
     }
 
     fn scrolls_itself(&self) -> bool {
@@ -259,14 +265,20 @@ mod tests {
     #[cfg(feature = "egui")]
     #[test]
     fn long_markdown_stays_within_its_space() {
-        let text = (0..200).map(|i| format!("Line {i}\n")).collect::<Vec<_>>().join("\n");
+        let text = (0..200)
+            .map(|i| format!("Line {i}\n"))
+            .collect::<Vec<_>>()
+            .join("\n");
         let mut elem = MarkdownElement::new("T".to_string(), text);
         assert!(elem.scrolls_itself());
         let (ctx, _rx) = create_test_context();
         let mut state = crate::ui::app_state::DirectAppState::new();
         let egui_ctx = egui::Context::default();
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))),
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(400.0, 300.0),
+            )),
             ..Default::default()
         };
         let mut used = 0.0;
@@ -276,7 +288,10 @@ mod tests {
             used = ui.cursor().top() - top;
         });
         output.textures_delta.clear();
-        assert!(used <= 310.0, "the element took {used} px of a 300 px window");
+        assert!(
+            used <= 310.0,
+            "the element took {used} px of a 300 px window"
+        );
     }
 
     #[test]

@@ -148,12 +148,18 @@ pub(crate) async fn read_text<E: Environment<Value = Value>>(
         return None;
     }
     let bytes = read_recorded(key, context).await?;
-    let cut = if max_bytes > 0 && bytes.len() > max_bytes { &bytes[..max_bytes] } else { &bytes[..] };
+    let cut = if max_bytes > 0 && bytes.len() > max_bytes {
+        &bytes[..max_bytes]
+    } else {
+        &bytes[..]
+    };
     match std::str::from_utf8(cut) {
         Ok(text) => Some(text.to_string()),
         // Cut mid-character: keep the valid prefix. Any other invalid byte means it is not text.
         Err(error) if error.error_len().is_none() => {
-            std::str::from_utf8(&cut[..error.valid_up_to()]).ok().map(str::to_string)
+            std::str::from_utf8(&cut[..error.valid_up_to()])
+                .ok()
+                .map(str::to_string)
         }
         Err(_) => None,
     }
@@ -176,7 +182,11 @@ pub(crate) async fn read_recorded<E: Environment<Value = Value>>(
     key: &Key,
     context: &Context<E>,
 ) -> Option<Vec<u8>> {
-    if let Some(asset) = context.get_envref().get_asset_manager().lookup_key_asset(key) {
+    if let Some(asset) = context
+        .get_envref()
+        .get_asset_manager()
+        .lookup_key_asset(key)
+    {
         if holds_stored_value(asset.status().await) {
             if let Ok(Some((bytes, metadata))) = asset.get_binary_any_status().await {
                 let version = metadata.version().unwrap_or_else(Version::unknown);
@@ -198,7 +208,12 @@ pub(crate) async fn read_recorded<E: Environment<Value = Value>>(
         }
         version = after;
     }
-    record_read(key, if settled { version } else { Version::unknown() }, context).await;
+    record_read(
+        key,
+        if settled { version } else { Version::unknown() },
+        context,
+    )
+    .await;
     bytes
 }
 
@@ -243,7 +258,9 @@ pub(crate) async fn record_read<E: Environment<Value = Value>>(
     version: Version,
     context: &Context<E>,
 ) {
-    context.add_dependency(DependencyRecord::new(DependencyKey::from(key), version)).await;
+    context
+        .add_dependency(DependencyRecord::new(DependencyKey::from(key), version))
+        .await;
 }
 
 /// The asset info of `key`, through the asset manager — which never starts the asset.
@@ -251,7 +268,11 @@ pub(crate) async fn info_of<E: Environment<Value = Value>>(
     key: &Key,
     context: &Context<E>,
 ) -> Result<AssetInfo, Error> {
-    context.get_envref().get_asset_manager().get_asset_info(key).await
+    context
+        .get_envref()
+        .get_asset_manager()
+        .get_asset_info(key)
+        .await
 }
 
 /// The records a state denotes:
@@ -265,7 +286,9 @@ pub async fn search_input<E: Environment<Value = Value>>(
     context: &Context<E>,
 ) -> Result<SearchInput, Error> {
     if let Some(folder) = folder_of(&state, context).await? {
-        let view = catalog::catalog_view(&folder, true, false, 0, 0, context).await?.0;
+        let view = catalog::catalog_view(&folder, true, false, 0, 0, context)
+            .await?
+            .0;
         return Ok(SearchInput::View(view));
     }
     let value = state.data_unchecked();
@@ -282,8 +305,9 @@ pub async fn search_input<E: Environment<Value = Value>>(
             Box::pin(search_input(evaluated, context)).await
         }
         _ => {
-            let source = to_record_source(value, &state.metadata, &ToRecordOptions::default(), context)
-                .await?;
+            let source =
+                to_record_source(value, &state.metadata, &ToRecordOptions::default(), context)
+                    .await?;
             if source.manifest().is_some() {
                 return Ok(SearchInput::Source(source));
             }

@@ -64,8 +64,8 @@ pub fn error_html(error: &Error) -> String {
 /// token (AC-15), coloured by the theme CSS ([`crate::ui::theme::Theme::to_css`]). A text that
 /// does not parse is escaped as it is.
 pub fn query_to_html(query: &str) -> String {
-    use liquers_core::query::{StyledQuery, StyledQueryToken};
     use crate::ui::theme::SyntaxRole;
+    use liquers_core::query::{StyledQuery, StyledQueryToken};
     let Ok(parsed) = liquers_core::parse::parse_query(query) else {
         return format!("<code class=\"lq-query\">{}</code>", escape_html(query));
     };
@@ -99,7 +99,10 @@ mod tests {
     #[test]
     fn query_to_html_emits_token_classes() {
         let html = query_to_html("-R/data/sales.csv/-/head-20");
-        assert!(html.contains("<span class=\"lq-tok-action\">head</span>"), "{html}");
+        assert!(
+            html.contains("<span class=\"lq-tok-action\">head</span>"),
+            "{html}"
+        );
         assert!(html.contains("lq-tok-resource"), "{html}");
         assert!(html.contains("lq-tok-parameter"), "{html}");
         let broken = query_to_html("a/<b>/-/~");

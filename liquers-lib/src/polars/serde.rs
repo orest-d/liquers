@@ -93,12 +93,12 @@ pub fn deserialize_dataframe_from_reader<T: AsRef<[u8]> + Send + Sync>(
         PolarsDataFormat::Xlsx => Err(serialization_error(
             "XLSX deserialization is not supported by current Polars integration",
         )),
-        PolarsDataFormat::Json
-        | PolarsDataFormat::NdJson
-        | PolarsDataFormat::Avro => Err(serialization_error(format!(
-            "Polars deserialization for data_format '{}' is not implemented yet",
-            data_format
-        ))),
+        PolarsDataFormat::Json | PolarsDataFormat::NdJson | PolarsDataFormat::Avro => {
+            Err(serialization_error(format!(
+                "Polars deserialization for data_format '{}' is not implemented yet",
+                data_format
+            )))
+        }
     }
 }
 
@@ -145,12 +145,12 @@ pub fn serialize_dataframe_to_writer<W: Write>(
         PolarsDataFormat::Xlsx => Err(serialization_error(
             "XLSX serialization is not supported by current Polars integration",
         )),
-        PolarsDataFormat::Json
-        | PolarsDataFormat::NdJson
-        | PolarsDataFormat::Avro => Err(serialization_error(format!(
-            "Polars serialization for data_format '{}' is not implemented yet",
-            data_format
-        ))),
+        PolarsDataFormat::Json | PolarsDataFormat::NdJson | PolarsDataFormat::Avro => {
+            Err(serialization_error(format!(
+                "Polars serialization for data_format '{}' is not implemented yet",
+                data_format
+            )))
+        }
     }
 }
 
@@ -238,7 +238,13 @@ mod tests {
                 "{name}"
             );
         }
-        let amount: Vec<Option<f64>> = restored.column("amount").unwrap().f64().unwrap().iter().collect();
+        let amount: Vec<Option<f64>> = restored
+            .column("amount")
+            .unwrap()
+            .f64()
+            .unwrap()
+            .iter()
+            .collect();
         assert_eq!(amount[0], Some(1.5));
         assert!(amount[1].is_some_and(f64::is_nan));
         assert_eq!(amount[2], None);

@@ -73,11 +73,11 @@ use std::time::Duration;
 use liquers_core::context::Environment;
 use liquers_core::error::Error;
 
+use crate::ui::theme::{ThemeMode, UiConfig};
 use crate::ui::{
     render_element, try_sync_lock, Invalidation, NativeDriver, SimpleUIPayload, Tick, UIContext,
     UIPayload,
 };
-use crate::ui::theme::{ThemeMode, UiConfig};
 use crate::value::Value;
 
 /// How a window opened by [`run_window`] looks and how often it ticks while idle.
@@ -387,7 +387,8 @@ where
             }
         }
         crate::egui::theme::apply_theme(ui.ctx(), &self.ui_context.theme());
-        ui.painter().rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
+        ui.painter()
+            .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
         let roots = match try_sync_lock(self.driver.app_state()) {
             Ok(state) => state.roots(),
             Err(_) => {
@@ -447,7 +448,10 @@ mod tests {
         closer.close();
         assert!(!closer.requested());
         closer.begin();
-        assert!(!closer.requested(), "a close before the window opened must not carry over");
+        assert!(
+            !closer.requested(),
+            "a close before the window opened must not carry over"
+        );
         closer.close();
         assert!(closer.requested());
         closer.end();

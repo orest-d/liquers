@@ -9,16 +9,16 @@ use liquers_core::error::Error;
 use liquers_core::value::ValueInterface;
 
 use super::command::{EditorCommand, EditorEffect};
-use super::state::{EditorKind, EditorState, UpdateMode};
+use super::form::StoredForm;
 use super::layout::EditorMode;
+use super::state::{EditorKind, EditorState, UpdateMode};
 use super::tree::{EditorTree, NodePath};
 use super::view::EditorView;
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::handle::UIHandle;
+use crate::ui::message::{AccessorOp, AccessorUpdate, AppMessage};
 use crate::ui::split::SplitLayout;
 use crate::ui::theme::{Density, ThemeState};
-use super::form::StoredForm;
-use crate::ui::message::{AccessorOp, AccessorUpdate, AppMessage};
 use crate::ui::ui_context::UIContext;
 use crate::ui::widgets::value_display::ValueDisplay;
 use crate::value::Value;
@@ -205,7 +205,9 @@ impl EditorElement {
             Some(false) => UpdateMode::OnDemand,
             None => match self.kind {
                 EditorKind::Query => UpdateMode::LivePreview,
-                EditorKind::Action | EditorKind::Resource | EditorKind::Key => UpdateMode::ApplyImmediately,
+                EditorKind::Action | EditorKind::Resource | EditorKind::Key => {
+                    UpdateMode::ApplyImmediately
+                }
             },
         }
     }
@@ -293,7 +295,11 @@ impl EditorElement {
     /// The panes to draw now: the preview only while this editor has one of its own (it
     /// follows no view and a preview is shown).
     pub fn panes(&self) -> crate::ui::split::Panes {
-        SplitLayout::panes(self.editor_shown(), self.preview_shown(), self.has_own_preview())
+        SplitLayout::panes(
+            self.editor_shown(),
+            self.preview_shown(),
+            self.has_own_preview(),
+        )
     }
 
     fn has_own_preview(&self) -> bool {
@@ -374,7 +380,11 @@ impl EditorElement {
                     Some(accessor) => AccessorOp::Adopt(accessor),
                     None => AccessorOp::Watch,
                 };
-                ctx.send_message(AppMessage::Accessor { handle, binding: self.binding.clone(), op });
+                ctx.send_message(AppMessage::Accessor {
+                    handle,
+                    binding: self.binding.clone(),
+                    op,
+                });
                 // A recipe of a `recipes.yaml`: its folder's nodes, for Node arguments.
                 if let EditorBinding::Accessor(address) = &self.binding {
                     if let Some(folder) = recipe_folder(address) {
@@ -440,7 +450,11 @@ impl EditorElement {
                 ctx.send_message(AppMessage::ListDirectory { handle, folder })
             }
             EditorEffect::RenameData { folder, editor } => {
-                ctx.send_message(AppMessage::RenameData { handle, folder, editor })
+                ctx.send_message(AppMessage::RenameData {
+                    handle,
+                    folder,
+                    editor,
+                })
             }
             EditorEffect::Preview(value) => {
                 // In place, in the followed view, else in the editor's own area (AC-17); a
@@ -455,7 +469,11 @@ impl EditorElement {
                     }
                 };
                 let cwd = self.preview_cwd();
-                ctx.send_message(AppMessage::Preview { handle: target, query, cwd });
+                ctx.send_message(AppMessage::Preview {
+                    handle: target,
+                    query,
+                    cwd,
+                });
             }
             EditorEffect::ClearPreview => self.end_preview(ctx),
         }
@@ -483,10 +501,17 @@ impl EditorElement {
                     // write or a reload, the applied value).
                     let query = match &self.binding {
                         EditorBinding::Memory(text) => Some(text.clone()),
-                        EditorBinding::Accessor(_) => self.state.as_ref().and_then(EditorState::value).map(|v| value_text(&v)),
+                        EditorBinding::Accessor(_) => self
+                            .state
+                            .as_ref()
+                            .and_then(EditorState::value)
+                            .map(|v| value_text(&v)),
                     };
                     if let Some(query) = query {
-                        ctx.send_message(AppMessage::RequestAssetUpdates { handle: follow, query });
+                        ctx.send_message(AppMessage::RequestAssetUpdates {
+                            handle: follow,
+                            query,
+                        });
                     }
                 }
             }
@@ -545,7 +570,9 @@ impl EditorElement {
                     effect = state.on_written(*fingerprint);
                     written = true;
                 }
-                AccessorUpdate::Conflict { value, fingerprint } => state.on_conflict(value, *fingerprint),
+                AccessorUpdate::Conflict { value, fingerprint } => {
+                    state.on_conflict(value, *fingerprint)
+                }
                 AccessorUpdate::Failed(error) => {
                     if state.value().is_none() {
                         state.set_read_only(Some(error.to_string()));
@@ -555,7 +582,10 @@ impl EditorElement {
                 }
             }
         }
-        let reloaded = matches!(update, AccessorUpdate::Snapshot { .. } | AccessorUpdate::Failed(_));
+        let reloaded = matches!(
+            update,
+            AccessorUpdate::Snapshot { .. } | AccessorUpdate::Failed(_)
+        );
         if reloaded && self.revert_pending {
             self.revert_pending = false;
             self.end_preview(ctx);
@@ -689,14 +719,17 @@ impl UIElement for EditorElement {
                     | crate::ui::widgets::SnapshotOutcome::Settled => UpdateResponse::NeedsRepaint,
                 }
             }
-            UpdateMessage::AssetNotification(_) | UpdateMessage::Timer { .. } | UpdateMessage::Custom(_) => {
-                UpdateResponse::Unchanged
-            }
+            UpdateMessage::AssetNotification(_)
+            | UpdateMessage::Timer { .. }
+            | UpdateMessage::Custom(_) => UpdateResponse::Unchanged,
         }
     }
 
     fn get_value(&self) -> Option<Arc<Value>> {
-        self.state.as_ref().and_then(EditorState::value).map(Arc::new)
+        self.state
+            .as_ref()
+            .and_then(EditorState::value)
+            .map(Arc::new)
     }
 
     #[cfg(feature = "egui")]
@@ -722,13 +755,22 @@ impl UIElement for EditorElement {
         let outer = ui.push_id(id, |ui| {
             if present {
                 ui.horizontal(|ui| {
-                    if crate::egui::split::split_toggles(ui, &mut editor_on, &mut preview_on, present) {
+                    if crate::egui::split::split_toggles(
+                        ui,
+                        &mut editor_on,
+                        &mut preview_on,
+                        present,
+                    ) {
                         ui.ctx().request_repaint();
                     }
                 });
             }
             let panes = SplitLayout::panes(editor_on, preview_on, present);
-            let preview = if panes.preview { self.display.value().cloned() } else { None };
+            let preview = if panes.preview {
+                self.display.value().cloned()
+            } else {
+                None
+            };
             let dimmed = self.display.is_dimmed();
             let colour = crate::egui::theme::color(theme.theme.palette(theme.mode).state.preview);
             let view = &mut self.view;
@@ -739,7 +781,17 @@ impl UIElement for EditorElement {
                 id.with("split"),
                 split,
                 panes,
-                |ui| crate::egui::editor::show_editor(ui, &tree, view, mode, density, theme_ref, Some(ctx)),
+                |ui| {
+                    crate::egui::editor::show_editor(
+                        ui,
+                        &tree,
+                        view,
+                        mode,
+                        density,
+                        theme_ref,
+                        Some(ctx),
+                    )
+                },
                 |ui| {
                     // The preview, framed in the preview colour (AC-22).
                     if let Some(value) = preview {
@@ -782,7 +834,11 @@ impl UIElement for EditorElement {
         let preview = match self.display.value().filter(|_| panes.preview) {
             Some(value) => format!(
                 "<div class=\"lq-ed-own-preview lq-value-preview{}\">{}</div>",
-                if self.display.is_dimmed() { " lq-value-stale" } else { "" },
+                if self.display.is_dimmed() {
+                    " lq-value-stale"
+                } else {
+                    ""
+                },
                 crate::ui::web::html::value_to_html(value.as_ref(), app_state)
             ),
             None => String::new(),
@@ -801,18 +857,23 @@ impl UIElement for EditorElement {
         match self.tree() {
             Some(tree) => format!(
                 "<div id=\"{dom_id}\" class=\"lq-element lq-EditorElement\">{toggles}{}</div>",
-                crate::ui::web::split::split_html(&self.split, panes, &{
-                    let theme = self.theme_state();
-                    let density = self.effective_density(&theme);
-                    crate::ui::web::editor::editor_html_open(
-                        tree,
-                        &self.title,
-                        self.mode,
-                        density,
-                        &theme.theme,
-                        self.open_card.as_ref(),
-                    )
-                }, &preview)
+                crate::ui::web::split::split_html(
+                    &self.split,
+                    panes,
+                    &{
+                        let theme = self.theme_state();
+                        let density = self.effective_density(&theme);
+                        crate::ui::web::editor::editor_html_open(
+                            tree,
+                            &self.title,
+                            self.mode,
+                            density,
+                            &theme.theme,
+                            self.open_card.as_ref(),
+                        )
+                    },
+                    &preview
+                )
             ),
             None => format!(
                 "<div id=\"{dom_id}\" class=\"lq-element lq-EditorElement\">{}</div>",

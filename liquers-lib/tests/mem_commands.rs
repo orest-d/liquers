@@ -69,9 +69,11 @@ collections:
 "#;
 
 const STATUS: &str = "[draft, in_progress, closed]\n";
-const TRANSITIONS: &str = "draft: [in_progress, closed]\nin_progress: [closed, draft]\nclosed: []\n";
+const TRANSITIONS: &str =
+    "draft: [in_progress, closed]\nin_progress: [closed, draft]\nclosed: []\n";
 
-const README: &str = "---\ntitle: Test memory\ndescription: Issues and notes for the tests\n---\n# Test memory\n";
+const README: &str =
+    "---\ntitle: Test memory\ndescription: Issues and notes for the tests\n---\n# Test memory\n";
 
 const A_EXPIRY: &str = "---\nid: A-EXPIRY\ntitle: Expired assets are served stale\ndescription: An expired asset is returned without recomputation\nstatus: draft\narea: [core]\nreviewed: 2026-01-01\n---\n# Expired assets are served stale\n\n## Problem\n\nAn expired asset is served stale; expiration is ignored, expiration never checked.\n\n## History\n\n| Date | Change |\n|---|---|\n| 2026-01-01 | Filed |\n";
 const B_CLOSED: &str = "---\nid: B-CLOSED\ntitle: Expiration of closed things\ndescription: Expiration handled for closed assets\nstatus: closed\narea: [core]\nreviewed: 2026-01-01\n---\n# Expiration of closed things\n\n## Problem\n\nExpiration expiration expiration.\n\n## History\n\n| 2026-01-01 | Filed |\n";
@@ -130,11 +132,23 @@ fn files(dir: &Path, extra: &[(&str, &str)]) {
     write_file(&mem.join("issues/B-CLOSED.md"), B_CLOSED);
     write_file(&mem.join("issues/C-STORE.md"), C_STORE);
     write_file(&mem.join("notes/plain.md"), PLAIN);
-    write_file(&mem.join("notes/README.md"), "# Notes\n\nShort notes kept by agents.\n");
-    write_file(&mem.join("notes/recipes.yaml"), "recipes:\n  - query: \"ns-fixture/count_derived/derived.md\"\n");
+    write_file(
+        &mem.join("notes/README.md"),
+        "# Notes\n\nShort notes kept by agents.\n",
+    );
+    write_file(
+        &mem.join("notes/recipes.yaml"),
+        "recipes:\n  - query: \"ns-fixture/count_derived/derived.md\"\n",
+    );
     write_file(&mem.join("_templates/issue.md"), "---\ntitle: template\n---\n# Title\n\n## Problem\n\n## History\n\n| Date | Change |\n|---|---|\n");
-    write_file(&dir.join("computed/recipes.yaml"), "recipes:\n  - query: \"ns-fixture/count_derived/derived.md\"\n");
-    write_file(&dir.join("archive/archive/OLD.md"), "---\ntitle: Old\ndescription: An archived note\n---\n# Old\n");
+    write_file(
+        &dir.join("computed/recipes.yaml"),
+        "recipes:\n  - query: \"ns-fixture/count_derived/derived.md\"\n",
+    );
+    write_file(
+        &dir.join("archive/archive/OLD.md"),
+        "---\ntitle: Old\ndescription: An archived note\n---\n# Old\n",
+    );
     for (path, text) in extra {
         write_file(&mem.join(path), text);
     }
@@ -195,7 +209,10 @@ async fn call(env: &Env, query: &str, args: serde_json::Value) -> Result<State<V
             recipe = recipe.with_argument(name, value);
         }
     }
-    let asset = env.get_asset_manager().apply(recipe, State::new(), None).await?;
+    let asset = env
+        .get_asset_manager()
+        .apply(recipe, State::new(), None)
+        .await?;
     asset.get().await
 }
 
@@ -278,20 +295,45 @@ fn tree(dir: &Path) -> Vec<String> {
 #[tokio::test]
 async fn list_entries_carry_l0_l1() -> Res {
     let f = fixture("list").await?;
-    let state = call(&f.env, "-R-key/issues/-/ns-mem/list/list.md", serde_json::json!({})).await?;
+    let state = call(
+        &f.env,
+        "-R-key/issues/-/ns-mem/list/list.md",
+        serde_json::json!({}),
+    )
+    .await?;
     let view = view(&state)?;
-    assert_eq!(column(&view, "key")?, vec!["issues/A-EXPIRY.md", "issues/B-CLOSED.md", "issues/C-STORE.md"]);
+    assert_eq!(
+        column(&view, "key")?,
+        vec![
+            "issues/A-EXPIRY.md",
+            "issues/B-CLOSED.md",
+            "issues/C-STORE.md"
+        ]
+    );
     assert_eq!(column(&view, "l0")?[0], "Expired assets are served stale");
-    assert_eq!(column(&view, "l1")?[2], "Two writers can overwrite each other");
+    assert_eq!(
+        column(&view, "l1")?[2],
+        "Two writers can overwrite each other"
+    );
     assert_eq!(column(&view, "kind")?, vec!["issues"; 3]);
     assert_eq!(column(&view, "status")?, vec!["draft", "closed", "draft"]);
-    assert!(notes(&state).contains(&"shown 3 of 3".to_string()), "{:?}", notes(&state));
+    assert!(
+        notes(&state).contains(&"shown 3 of 3".to_string()),
+        "{:?}",
+        notes(&state)
+    );
     // The root lists folders with their README tiers; `_schema` and `_log` are hidden.
     let root = view_of(&f.env, "-R-key/./-/ns-mem/list").await?;
     let keys = column(&root, "key")?;
-    assert!(keys.contains(&"notes".to_string()) && !keys.iter().any(|k| k.starts_with('_')), "{keys:?}");
+    assert!(
+        keys.contains(&"notes".to_string()) && !keys.iter().any(|k| k.starts_with('_')),
+        "{keys:?}"
+    );
     let notes_row = keys.iter().position(|k| k == "notes").unwrap_or(usize::MAX);
-    assert_eq!(column(&root, "l1")?[notes_row], "Short notes kept by agents.");
+    assert_eq!(
+        column(&root, "l1")?[notes_row],
+        "Short notes kept by agents."
+    );
     // Markdown is the default format: a pipe table.
     let md = f.env.get_asset_manager();
     let _ = md;
@@ -314,13 +356,35 @@ async fn search_ranks_and_filters_before_limit() -> Res {
     .await?;
     let view = view(&state)?;
     assert_eq!(column(&view, "key")?, vec!["issues/A-EXPIRY.md"]);
-    let names: Vec<String> = view.schema().fields.iter().map(|f| f.name.clone()).collect();
-    assert_eq!(names, ["key", "l0", "l1", "excerpt", "score", "matched", "heading", "line"]);
-    assert!(notes(&state).iter().any(|n| n == "shown 1 of 2; raise limit to see more"), "{:?}", notes(&state));
+    let names: Vec<String> = view
+        .schema()
+        .fields
+        .iter()
+        .map(|f| f.name.clone())
+        .collect();
+    assert_eq!(
+        names,
+        ["key", "l0", "l1", "excerpt", "score", "matched", "heading", "line"]
+    );
+    assert!(
+        notes(&state)
+            .iter()
+            .any(|n| n == "shown 1 of 2; raise limit to see more"),
+        "{:?}",
+        notes(&state)
+    );
     // Without the filter the closed issue ranks first: it says expiration most often.
-    let all = view_of_args(&f.env, "-R-key/issues/-/ns-mem/search", serde_json::json!({"text": "expiration"})).await?;
+    let all = view_of_args(
+        &f.env,
+        "-R-key/issues/-/ns-mem/search",
+        serde_json::json!({"text": "expiration"}),
+    )
+    .await?;
     assert_eq!(column(&all, "key")?[0], "issues/B-CLOSED.md");
-    let scores: Vec<f64> = column(&all, "score")?.iter().map(|s| s.parse().unwrap_or(0.0)).collect();
+    let scores: Vec<f64> = column(&all, "score")?
+        .iter()
+        .map(|s| s.parse().unwrap_or(0.0))
+        .collect();
     assert!(scores.windows(2).all(|w| w[0] >= w[1]), "{scores:?}");
     // By section: the heading and line of the match.
     let sections = view_of_args(
@@ -329,11 +393,18 @@ async fn search_ranks_and_filters_before_limit() -> Res {
         serde_json::json!({"text": "compare-and-swap", "unit": "section"}),
     )
     .await?;
-    assert_eq!(column(&sections, "heading")?, vec!["Store writes have no precondition > Problem"]);
+    assert_eq!(
+        column(&sections, "heading")?,
+        vec!["Store writes have no precondition > Problem"]
+    );
     Ok(())
 }
 
-async fn view_of_args(env: &Env, query: &str, args: serde_json::Value) -> Result<Arc<dyn RecordView>, Error> {
+async fn view_of_args(
+    env: &Env,
+    query: &str,
+    args: serde_json::Value,
+) -> Result<Arc<dyn RecordView>, Error> {
     view(&call(env, query, args).await?)
 }
 
@@ -349,9 +420,18 @@ async fn read_section_returns_section_and_version_note() -> Res {
     .await?;
     assert_eq!(text_of(&state)?, "## Problem\n\nAn expired asset is served stale; expiration is ignored, expiration never checked.\n\n");
     let version = Version::from_content(A_EXPIRY.as_bytes()).to_string();
-    assert!(notes(&state).contains(&format!("version {version}")), "{:?}", notes(&state));
+    assert!(
+        notes(&state).contains(&format!("version {version}")),
+        "{:?}",
+        notes(&state)
+    );
     assert!(notes(&state).contains(&"key issues/A-EXPIRY.md".to_string()));
-    let l1 = call(&f.env, "-R/issues/A-EXPIRY.md/-/ns-mem/read-l1", serde_json::json!({})).await?;
+    let l1 = call(
+        &f.env,
+        "-R/issues/A-EXPIRY.md/-/ns-mem/read-l1",
+        serde_json::json!({}),
+    )
+    .await?;
     assert_eq!(
         text_of(&l1)?,
         "Expired assets are served stale\n\nAn expired asset is returned without recomputation"
@@ -363,15 +443,30 @@ async fn read_section_returns_section_and_version_note() -> Res {
 #[tokio::test]
 async fn read_of_a_key_sees_a_hand_edit() -> Res {
     let f = fixture("read-fresh").await?;
-    let loaded = call(&f.env, "-R/issues/A-EXPIRY.md/-/ns-mem/read-l0", serde_json::json!({})).await?;
+    let loaded = call(
+        &f.env,
+        "-R/issues/A-EXPIRY.md/-/ns-mem/read-l0",
+        serde_json::json!({}),
+    )
+    .await?;
     assert_eq!(text_of(&loaded)?, "Expired assets are served stale");
     let path = f.dir.join("mem/issues/A-EXPIRY.md");
-    let edited = std::fs::read_to_string(&path)?.replacen("title: Expired", "title: Edited, expired", 1);
+    let edited =
+        std::fs::read_to_string(&path)?.replacen("title: Expired", "title: Edited, expired", 1);
     std::fs::write(&path, &edited)?;
-    let fresh = call(&f.env, "-R-key/issues/A-EXPIRY.md/-/ns-mem/read-l0", serde_json::json!({})).await?;
+    let fresh = call(
+        &f.env,
+        "-R-key/issues/A-EXPIRY.md/-/ns-mem/read-l0",
+        serde_json::json!({}),
+    )
+    .await?;
     assert_eq!(text_of(&fresh)?, "Edited, expired assets are served stale");
     let version = Version::from_content(edited.as_bytes()).to_string();
-    assert!(notes(&fresh).contains(&format!("version {version}")), "{:?}", notes(&fresh));
+    assert!(
+        notes(&fresh).contains(&format!("version {version}")),
+        "{:?}",
+        notes(&fresh)
+    );
     Ok(())
 }
 
@@ -379,15 +474,51 @@ async fn read_of_a_key_sees_a_hand_edit() -> Res {
 #[tokio::test]
 async fn overview_and_describe_orient() -> Res {
     let f = fixture("overview").await?;
-    let overview = text_of(&call(&f.env, "-R-key/./-/ns-mem/overview/overview.md", serde_json::json!({})).await?)?;
-    assert!(overview.starts_with("# Test memory\n\nIssues and notes for the tests\n"), "{overview}");
-    assert!(overview.contains("Issues and notes for the tests\n\nSearch before you write.\n\n## Collections"), "{overview}");
-    assert!(overview.contains("| issues | issues | 3 | yes | What is wrong or missing |"), "{overview}");
-    assert!(overview.contains("| archive | archive | 1 | no |"), "{overview}");
+    let overview = text_of(
+        &call(
+            &f.env,
+            "-R-key/./-/ns-mem/overview/overview.md",
+            serde_json::json!({}),
+        )
+        .await?,
+    )?;
+    assert!(
+        overview.starts_with("# Test memory\n\nIssues and notes for the tests\n"),
+        "{overview}"
+    );
+    assert!(
+        overview.contains(
+            "Issues and notes for the tests\n\nSearch before you write.\n\n## Collections"
+        ),
+        "{overview}"
+    );
+    assert!(
+        overview.contains("| issues | issues | 3 | yes | What is wrong or missing |"),
+        "{overview}"
+    );
+    assert!(
+        overview.contains("| archive | archive | 1 | no |"),
+        "{overview}"
+    );
     assert!(overview.contains("No writes logged yet."));
-    let describe = text_of(&call(&f.env, "-R-key/./-/ns-mem/describe-issues", serde_json::json!({})).await?)?;
-    assert!(describe.contains("## issues") && !describe.contains("## notes"), "{describe}");
-    assert!(describe.contains("| status | yes | draft, in_progress, closed (transitions limited) | draft |"), "{describe}");
+    let describe = text_of(
+        &call(
+            &f.env,
+            "-R-key/./-/ns-mem/describe-issues",
+            serde_json::json!({}),
+        )
+        .await?,
+    )?;
+    assert!(
+        describe.contains("## issues") && !describe.contains("## notes"),
+        "{describe}"
+    );
+    assert!(
+        describe.contains(
+            "| status | yes | draft, in_progress, closed (transitions limited) | draft |"
+        ),
+        "{describe}"
+    );
     assert!(describe.contains("- History: rows appended to `History` stamp `reviewed`"));
     Ok(())
 }
@@ -398,9 +529,15 @@ async fn fallback_tiers_without_front_matter() -> Res {
     let f = fixture("fallback").await?;
     let view = view_of(&f.env, "-R-key/notes/-/ns-mem/list").await?;
     let keys = column(&view, "key")?;
-    let row = keys.iter().position(|k| k == "notes/plain.md").ok_or("plain.md listed")?;
+    let row = keys
+        .iter()
+        .position(|k| k == "notes/plain.md")
+        .ok_or("plain.md listed")?;
     assert_eq!(column(&view, "l0")?[row], "A plain note");
-    assert_eq!(column(&view, "l1")?[row], "The first paragraph of a note without front-matter.");
+    assert_eq!(
+        column(&view, "l1")?[row],
+        "The first paragraph of a note without front-matter."
+    );
     Ok(())
 }
 
@@ -411,9 +548,17 @@ async fn list_and_search_do_not_evaluate_recipes() -> Res {
     let before = *counts().lock().unwrap_or_else(|p| p.into_inner());
     let view = view_of(&f.env, "-R-key/notes/-/ns-mem/list").await?;
     let keys = column(&view, "key")?;
-    let row = keys.iter().position(|k| k == "notes/derived.md").ok_or("derived.md listed")?;
+    let row = keys
+        .iter()
+        .position(|k| k == "notes/derived.md")
+        .ok_or("derived.md listed")?;
     assert_eq!(column(&view, "asset_status")?[row], "Recipe");
-    view_of_args(&f.env, "-R-key/notes/-/ns-mem/search", serde_json::json!({"text": "derived"})).await?;
+    view_of_args(
+        &f.env,
+        "-R-key/notes/-/ns-mem/search",
+        serde_json::json!({"text": "derived"}),
+    )
+    .await?;
     assert_eq!(*counts().lock().unwrap_or_else(|p| p.into_inner()), before);
     Ok(())
 }
@@ -433,7 +578,12 @@ async fn mem_results_are_never_stored() -> Res {
     ] {
         call(&f.env, query, serde_json::json!({})).await?;
     }
-    call(&f.env, "-R-key/./-/ns-mem/similar-issues-expiration", serde_json::json!({})).await?;
+    call(
+        &f.env,
+        "-R-key/./-/ns-mem/similar-issues-expiration",
+        serde_json::json!({}),
+    )
+    .await?;
     assert_eq!(tree(&f.dir), before);
     Ok(())
 }
@@ -441,12 +591,20 @@ async fn mem_results_are_never_stored() -> Res {
 /// AC-15: a schema from a newer service is refused, naming both versions.
 #[tokio::test]
 async fn newer_schema_version_is_refused() -> Res {
-    let f = fixture_with("version", &[("_schema/memory.yaml", "version: 2\ncollections: []\n")]).await?;
+    let f = fixture_with(
+        "version",
+        &[("_schema/memory.yaml", "version: 2\ncollections: []\n")],
+    )
+    .await?;
     let error = call(&f.env, "-R-key/./-/ns-mem/overview", serde_json::json!({}))
         .await
         .err()
         .ok_or("a newer schema was accepted")?;
-    assert!(error.message.contains("version 2") && error.message.contains("version 1"), "{}", error.message);
+    assert!(
+        error.message.contains("version 2") && error.message.contains("version 1"),
+        "{}",
+        error.message
+    );
     Ok(())
 }
 
@@ -475,7 +633,10 @@ async fn new_returns_candidates_then_writes_with_force() -> Res {
     assert_eq!(second["key"], "issues/EXPIRED-ASSETS-SERVED-STALE-AGAIN.md");
     let text = disk(&f, "issues/EXPIRED-ASSETS-SERVED-STALE-AGAIN.md");
     assert!(text.starts_with("---\nid: EXPIRED-ASSETS-SERVED-STALE-AGAIN\ntitle: Expired assets served stale again\ndescription: Stale values after expiration\nstatus: draft\narea: [core]\n"), "{text}");
-    assert_eq!(second["version"], Version::from_content(text.as_bytes()).to_string());
+    assert_eq!(
+        second["version"],
+        Version::from_content(text.as_bytes()).to_string()
+    );
     // A note: kebab id, no candidates.
     let note = json_of(
         &call(
@@ -501,7 +662,13 @@ async fn write_refuses_value_outside_vocabulary() -> Res {
     .await
     .err()
     .ok_or("an unknown area was accepted")?;
-    assert!(error.message.contains("'nope' is not one of: core, lib, mcp"), "{}", error.message);
+    assert!(
+        error
+            .message
+            .contains("'nope' is not one of: core, lib, mcp"),
+        "{}",
+        error.message
+    );
     assert_eq!(disk(&f, "issues/A-EXPIRY.md"), A_EXPIRY);
     Ok(())
 }
@@ -567,10 +734,16 @@ async fn write_stamps_and_logs() -> Res {
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     assert!(text.contains(&format!("updated: {today}\n")), "{text}");
     assert!(text.contains("Rewritten."));
-    assert_eq!(result["version_after"], Version::from_content(text.as_bytes()).to_string());
+    assert_eq!(
+        result["version_after"],
+        Version::from_content(text.as_bytes()).to_string()
+    );
     let log = log_text(&f);
     assert_eq!(log.lines().count(), 1, "{log}");
-    assert!(log.contains(&format!(" write issues/A-EXPIRY.md {}→", &version[..8])), "{log}");
+    assert!(
+        log.contains(&format!(" write issues/A-EXPIRY.md {}→", &version[..8])),
+        "{log}"
+    );
     assert!(log.trim_end().ends_with("— rewrite"), "{log}");
     Ok(())
 }
@@ -597,7 +770,10 @@ async fn edit_combined_pairs_and_forbidden_transition() -> Res {
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     assert!(text.contains("expiration is not checked"));
     assert!(text.contains("status: in_progress\n"));
-    assert!(text.ends_with("| 2026-01-01 | Filed |\n| 2026-10-19 | Started |\n"), "{text}");
+    assert!(
+        text.ends_with("| 2026-01-01 | Filed |\n| 2026-10-19 | Started |\n"),
+        "{text}"
+    );
     assert!(text.contains(&format!("reviewed: {today}\n")));
     assert_eq!(log_text(&f).lines().count(), 1);
     // closed -> in_progress is not in the transition table: nothing written.
@@ -609,7 +785,11 @@ async fn edit_combined_pairs_and_forbidden_transition() -> Res {
     .await
     .err()
     .ok_or("a forbidden transition was accepted")?;
-    assert!(error.message.contains("closed → in_progress"), "{}", error.message);
+    assert!(
+        error.message.contains("closed → in_progress"),
+        "{}",
+        error.message
+    );
     assert_eq!(disk(&f, "issues/B-CLOSED.md"), B_CLOSED);
     assert_eq!(log_text(&f).lines().count(), 1);
     Ok(())
@@ -631,11 +811,25 @@ async fn supersedes_marks_old_and_hides_it() -> Res {
     assert!(disk(&f, "issues/C-STORE.md").contains("supersedes: issues/B-CLOSED.md\n"));
     assert!(disk(&f, "issues/B-CLOSED.md").contains("superseded_by: issues/C-STORE.md\n"));
     assert_eq!(log_text(&f).lines().count(), 2);
-    let listed = column(&view_of(&f.env, "-R-key/issues/-/ns-mem/list").await?, "key")?;
-    assert!(!listed.contains(&"issues/B-CLOSED.md".to_string()), "{listed:?}");
-    let all = column(&view_of(&f.env, "-R-key/issues/-/ns-mem/list-1-true").await?, "key")?;
+    let listed = column(
+        &view_of(&f.env, "-R-key/issues/-/ns-mem/list").await?,
+        "key",
+    )?;
+    assert!(
+        !listed.contains(&"issues/B-CLOSED.md".to_string()),
+        "{listed:?}"
+    );
+    let all = column(
+        &view_of(&f.env, "-R-key/issues/-/ns-mem/list-1-true").await?,
+        "key",
+    )?;
     assert!(all.contains(&"issues/B-CLOSED.md".to_string()));
-    let found = view_of_args(&f.env, "-R-key/issues/-/ns-mem/search", serde_json::json!({"text": "expiration"})).await?;
+    let found = view_of_args(
+        &f.env,
+        "-R-key/issues/-/ns-mem/search",
+        serde_json::json!({"text": "expiration"}),
+    )
+    .await?;
     assert!(!column(&found, "key")?.contains(&"issues/B-CLOSED.md".to_string()));
     Ok(())
 }
@@ -645,10 +839,27 @@ async fn supersedes_marks_old_and_hides_it() -> Res {
 async fn front_matter_projection_follows_external_edit() -> Res {
     let f = fixture("projection").await?;
     // Not loaded: the record is derived on every read (storage: none).
-    std::fs::write(f.dir.join("mem/issues/C-STORE.md"), C_STORE.replace("Store writes have no precondition\ndescription", "Edited by hand\ndescription"))?;
-    let l0 = text_of(&call(&f.env, "-R/issues/C-STORE.md/-/ns-mem/read-l0", serde_json::json!({})).await?)?;
+    std::fs::write(
+        f.dir.join("mem/issues/C-STORE.md"),
+        C_STORE.replace(
+            "Store writes have no precondition\ndescription",
+            "Edited by hand\ndescription",
+        ),
+    )?;
+    let l0 = text_of(
+        &call(
+            &f.env,
+            "-R/issues/C-STORE.md/-/ns-mem/read-l0",
+            serde_json::json!({}),
+        )
+        .await?,
+    )?;
     assert_eq!(l0, "Edited by hand");
-    let info = f.env.get_asset_manager().get_asset_info(&parse_key("issues/C-STORE.md")?).await?;
+    let info = f
+        .env
+        .get_asset_manager()
+        .get_asset_info(&parse_key("issues/C-STORE.md")?)
+        .await?;
     assert_eq!(info.title, "Edited by hand");
     Ok(())
 }
@@ -657,9 +868,19 @@ async fn front_matter_projection_follows_external_edit() -> Res {
 #[tokio::test]
 async fn read_only_mount_refuses_write_and_leaves_no_sidecar() -> Res {
     let f = fixture("readonly").await?;
-    let listed = column(&view_of(&f.env, "-R-key/archive/-/ns-mem/list").await?, "key")?;
+    let listed = column(
+        &view_of(&f.env, "-R-key/archive/-/ns-mem/list").await?,
+        "key",
+    )?;
     assert_eq!(listed, vec!["archive/OLD.md"]);
-    let read = text_of(&call(&f.env, "-R/archive/OLD.md/-/ns-mem/read-l0", serde_json::json!({})).await?)?;
+    let read = text_of(
+        &call(
+            &f.env,
+            "-R/archive/OLD.md/-/ns-mem/read-l0",
+            serde_json::json!({}),
+        )
+        .await?,
+    )?;
     assert_eq!(read, "Old");
     let error = call(
         &f.env,
@@ -672,7 +893,9 @@ async fn read_only_mount_refuses_write_and_leaves_no_sidecar() -> Res {
     assert!(error.message.contains("not writable"), "{}", error.message);
     assert_eq!(tree(&f.dir.join("archive")), vec!["archive/OLD.md"]);
     // The writable mount gains no sidecar on reads either.
-    assert!(!tree(&f.dir.join("mem")).iter().any(|p| p.contains("__metadata__")));
+    assert!(!tree(&f.dir.join("mem"))
+        .iter()
+        .any(|p| p.contains("__metadata__")));
     Ok(())
 }
 
@@ -685,7 +908,13 @@ async fn recipe_results_drop_back_to_recipe() -> Res {
     f.env.get_asset_manager().get(&key).await?.get().await?;
     // The value is written to the store in the background; remove once it has landed.
     for _ in 0..100 {
-        if f.env.get_async_store().get_asset_info(&key).await.map(|i| i.status) == Ok(Status::Ready) {
+        if f.env
+            .get_async_store()
+            .get_asset_info(&key)
+            .await
+            .map(|i| i.status)
+            == Ok(Status::Ready)
+        {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -715,7 +944,12 @@ async fn recipe_results_drop_back_to_recipe_in_a_storage_none_mount() -> Res {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert!(path.exists(), "the result is written into the checkout");
-    assert!(f.env.get_async_store().get_metadata(&key).await?.is_inferred());
+    assert!(f
+        .env
+        .get_async_store()
+        .get_metadata(&key)
+        .await?
+        .is_inferred());
     f.env.get_asset_manager().remove(&key).await?;
     assert!(!path.exists(), "the result file is deleted");
     let info = f.env.get_asset_manager().get_asset_info(&key).await?;
@@ -737,7 +971,9 @@ async fn many_writes_do_not_grow_retained_assets() -> Res {
         .await?;
     }
     let am = f.env.get_asset_manager();
-    assert!(am.lookup_key_asset(&parse_key("issues/A-EXPIRY.md")?).is_none());
+    assert!(am
+        .lookup_key_asset(&parse_key("issues/A-EXPIRY.md")?)
+        .is_none());
     assert_eq!(log_text(&f).lines().count(), 100);
     Ok(())
 }
@@ -765,9 +1001,16 @@ collections:
         ],
     )
     .await?;
-    let overview = text_of(&call(&f.env, "-R-key/./-/ns-mem/overview", serde_json::json!({})).await?)?;
-    assert!(overview.starts_with("# Agent memory\n\nWhat the agent remembers about its user"), "{overview}");
-    assert!(overview.contains("| profile | user/memories | 1 |"), "{overview}");
+    let overview =
+        text_of(&call(&f.env, "-R-key/./-/ns-mem/overview", serde_json::json!({})).await?)?;
+    assert!(
+        overview.starts_with("# Agent memory\n\nWhat the agent remembers about its user"),
+        "{overview}"
+    );
+    assert!(
+        overview.contains("| profile | user/memories | 1 |"),
+        "{overview}"
+    );
     let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
     let created = json_of(
         &call(
@@ -777,8 +1020,16 @@ collections:
         )
         .await?,
     )?;
-    assert_eq!(created["key"], format!("user/memories/events/{today}-tea-tasting.md"));
-    let found = view_of_args(&f.env, "-R-key/user/-/ns-mem/search", serde_json::json!({"text": "tea"})).await?;
+    assert_eq!(
+        created["key"],
+        format!("user/memories/events/{today}-tea-tasting.md")
+    );
+    let found = view_of_args(
+        &f.env,
+        "-R-key/user/-/ns-mem/search",
+        serde_json::json!({"text": "tea"}),
+    )
+    .await?;
     assert_eq!(column(&found, "key")?.len(), 3);
     let missing_date = call(
         &f.env,
@@ -786,7 +1037,9 @@ collections:
         serde_json::json!({"collection": "events", "title": "No date", "description": "Lacks a date"}),
     )
     .await;
-    assert!(missing_date.err().is_some_and(|e| e.message.contains("date")));
+    assert!(missing_date
+        .err()
+        .is_some_and(|e| e.message.contains("date")));
     Ok(())
 }
 
@@ -804,15 +1057,40 @@ async fn check_reports_rules_by_name() -> Res {
         ],
     )
     .await?;
-    let state = call(&f.env, "-R-key/./-/ns-mem/check/check.md", serde_json::json!({})).await?;
+    let state = call(
+        &f.env,
+        "-R-key/./-/ns-mem/check/check.md",
+        serde_json::json!({}),
+    )
+    .await?;
     let view = view(&state)?;
     let rules = column(&view, "rule")?;
     let keys = column(&view, "key")?;
-    for rule in ["id", "enum", "sections", "reviewed", "history", "dead_links", "supersede_reciprocal"] {
-        assert!(rules.iter().zip(&keys).any(|(r, k)| r == rule && k == "issues/D-BAD.md"), "{rule}: {rules:?}");
+    for rule in [
+        "id",
+        "enum",
+        "sections",
+        "reviewed",
+        "history",
+        "dead_links",
+        "supersede_reciprocal",
+    ] {
+        assert!(
+            rules
+                .iter()
+                .zip(&keys)
+                .any(|(r, k)| r == rule && k == "issues/D-BAD.md"),
+            "{rule}: {rules:?}"
+        );
     }
     assert!(keys.iter().all(|k| k == "issues/D-BAD.md"), "{keys:?}");
-    assert!(notes(&state).iter().any(|n| n.starts_with("unsupported: index.csv is stale")), "{:?}", notes(&state));
+    assert!(
+        notes(&state)
+            .iter()
+            .any(|n| n.starts_with("unsupported: index.csv is stale")),
+        "{:?}",
+        notes(&state)
+    );
     Ok(())
 }
 
@@ -828,7 +1106,12 @@ async fn dead_links_checks_reference_links() -> Res {
         )],
     )
     .await?;
-    let state = call(&f.env, "-R-key/./-/ns-mem/check/check.md", serde_json::json!({})).await?;
+    let state = call(
+        &f.env,
+        "-R-key/./-/ns-mem/check/check.md",
+        serde_json::json!({}),
+    )
+    .await?;
     let view = view(&state)?;
     let rules = column(&view, "rule")?;
     let keys = column(&view, "key")?;
@@ -841,6 +1124,9 @@ async fn dead_links_checks_reference_links() -> Res {
         .map(|(_, m)| m)
         .collect();
     assert_eq!(dead.len(), 1, "{dead:?}");
-    assert!(dead[0].contains("GONE.md") && !dead[0].contains("CODE.md"), "{dead:?}");
+    assert!(
+        dead[0].contains("GONE.md") && !dead[0].contains("CODE.md"),
+        "{dead:?}"
+    );
     Ok(())
 }

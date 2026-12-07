@@ -44,7 +44,12 @@ fn counts() -> &'static Mutex<HashMap<String, usize>> {
 }
 
 fn count_of(tag: &str) -> usize {
-    counts().lock().unwrap_or_else(|p| p.into_inner()).get(tag).copied().unwrap_or(0)
+    counts()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(tag)
+        .copied()
+        .unwrap_or(0)
 }
 
 /// Counts its runs per tag.
@@ -101,7 +106,10 @@ fn frame() -> Result<Value, Error> {
 #[cfg(feature = "polars")]
 fn frame_height(state: &State<Value>) -> Result<Value, Error> {
     use liquers_lib::value::ExtValueInterface;
-    Ok(Value::from(format!("rows={}", state.data_unchecked().as_polars_dataframe()?.height())))
+    Ok(Value::from(format!(
+        "rows={}",
+        state.data_unchecked().as_polars_dataframe()?.height()
+    )))
 }
 
 const A_EXPIRY: &str = "---
@@ -203,7 +211,9 @@ async fn fixture() -> Result<EnvRef<CommandEnvironment>, Error> {
         cr.register_alias(
             CommandKey::new("", "pack", "open_issues"),
             CommandKey::new("", "template", "render"),
-            vec![CommandParameterValue::Query(parse_query("-R/templates/open_issues.md")?)],
+            vec![CommandParameterValue::Query(parse_query(
+                "-R/templates/open_issues.md",
+            )?)],
             vec![
                 ArgumentInfo::any_argument("data").with_default(""),
                 ArgumentInfo::string_argument("errors").with_default("strict"),
@@ -238,7 +248,10 @@ async fn text(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<String
     eval(envref, query).await?.try_into_string()
 }
 
-async fn failure(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<Error, Box<dyn std::error::Error>> {
+async fn failure(
+    envref: &EnvRef<CommandEnvironment>,
+    query: &str,
+) -> Result<Error, Box<dyn std::error::Error>> {
     match eval(envref, query).await {
         Ok(state) => Err(format!("{query} should fail, gave {:?}", state.try_into_string()).into()),
         Err(error) => Ok(error),
@@ -257,10 +270,22 @@ fn log_messages(state: &State<Value>, kind: LogEntryKind) -> Vec<String> {
     }
 }
 
-async fn dependencies(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<Vec<DependencyKey>, Error> {
-    let asset = envref.get_asset_manager().get_asset(&parse_query(query)?).await?;
+async fn dependencies(
+    envref: &EnvRef<CommandEnvironment>,
+    query: &str,
+) -> Result<Vec<DependencyKey>, Error> {
+    let asset = envref
+        .get_asset_manager()
+        .get_asset(&parse_query(query)?)
+        .await?;
     asset.get().await?.error_result()?;
-    Ok(asset.get_metadata().await?.get_dependencies().iter().map(|d| d.key.clone()).collect())
+    Ok(asset
+        .get_metadata()
+        .await?
+        .get_dependencies()
+        .iter()
+        .map(|d| d.key.clone())
+        .collect())
 }
 
 fn has_key(deps: &[DependencyKey], key: &str) -> Result<bool, Error> {
@@ -334,7 +359,11 @@ async fn data_must_be_a_map() -> Res {
 async fn expand_renders_state_as_template() -> Res {
     let env = fixture().await?;
     set(&env, "templates/hello.md", "Hello {{area}}").await?;
-    let out = text(&env, "-R/templates/hello.md/-/ns-template/expand-~X~ns-fixture/ctx-core~/store~E").await?;
+    let out = text(
+        &env,
+        "-R/templates/hello.md/-/ns-template/expand-~X~ns-fixture/ctx-core~/store~E",
+    )
+    .await?;
     assert_eq!(out, "Hello core/store");
     Ok(())
 }
@@ -348,10 +377,20 @@ async fn dot_is_state_in_render_and_data_in_expand() -> Res {
         "ns-fixture/pair/ns-template/render-~X~-R/templates/dot.md~E-~X~ns-fixture/ctx-core~/store~E",
     )
     .await?;
-    assert_eq!(render, "[core/assets]", "{{{{#.}}}} pushes the state above data, so its names win inside");
+    assert_eq!(
+        render, "[core/assets]",
+        "{{{{#.}}}} pushes the state above data, so its names win inside"
+    );
     set(&env, "templates/self.md", "{{$. ns-fixture/upper}}").await?;
-    let applied = text(&env, "-R/data/word.txt/-/ns-template/render-~X~-R/templates/self.md~E").await?;
-    assert_eq!(applied, "ABC", "{{{{$. q}}}} applies q to the state in render");
+    let applied = text(
+        &env,
+        "-R/data/word.txt/-/ns-template/render-~X~-R/templates/self.md~E",
+    )
+    .await?;
+    assert_eq!(
+        applied, "ABC",
+        "{{{{$. q}}}} applies q to the state in render"
+    );
     Ok(())
 }
 
@@ -363,7 +402,10 @@ async fn dot_is_state_in_render_and_data_in_expand() -> Res {
 #[tokio::test]
 async fn template_command_alias_renders() -> Res {
     let env = fixture().await?;
-    assert_eq!(text(&env, "ns-fixture/ctx-core~/store/ns-pack/open_issues").await?, PACK);
+    assert_eq!(
+        text(&env, "ns-fixture/ctx-core~/store/ns-pack/open_issues").await?,
+        PACK
+    );
     let deps = dependencies(&env, "ns-fixture/ctx-core~/store/ns-pack/open_issues").await?;
     assert!(has_key(&deps, "templates/open_issues.md")?, "{deps:?}");
     Ok(())
@@ -375,7 +417,12 @@ async fn template_command_invalidates_on_template_edit() -> Res {
     let env = fixture().await?;
     let query = "ns-fixture/ctx-core~/store/ns-pack/open_issues";
     assert_eq!(text(&env, query).await?, PACK);
-    set(&env, "templates/open_issues.md", &OPEN_ISSUES.replace("# Open issues in {{area}}", "## Open")).await?;
+    set(
+        &env,
+        "templates/open_issues.md",
+        &OPEN_ISSUES.replace("# Open issues in {{area}}", "## Open"),
+    )
+    .await?;
     let out = text(&env, query).await?;
     assert!(out.starts_with("## Open\n"), "{out:?}");
     Ok(())
@@ -392,7 +439,10 @@ async fn query_dependency_recomputes() -> Res {
     set(&env, "templates/count.md", "n={{$ -R/data/count.txt}}").await?;
     let query = "ns-template/render-~X~-R/templates/count.md~E";
     assert_eq!(text(&env, query).await?, "n=one");
-    assert!(has_key(&dependencies(&env, query).await?, "data/count.txt")?);
+    assert!(has_key(
+        &dependencies(&env, query).await?,
+        "data/count.txt"
+    )?);
     set(&env, "data/count.txt", "two").await?;
     assert_eq!(text(&env, query).await?, "n=two");
     Ok(())
@@ -402,7 +452,11 @@ async fn query_dependency_recomputes() -> Res {
 async fn linked_template_arrives_as_text() -> Res {
     let env = fixture().await?;
     set(&env, "templates/hello.md", "Hello {{area}}").await?;
-    let out = text(&env, "ns-fixture/ctx-world/ns-template/render-~X~-R/templates/hello.md~E").await?;
+    let out = text(
+        &env,
+        "ns-fixture/ctx-world/ns-template/render-~X~-R/templates/hello.md~E",
+    )
+    .await?;
     assert_eq!(out, "Hello world");
     Ok(())
 }
@@ -411,10 +465,18 @@ async fn linked_template_arrives_as_text() -> Res {
 async fn media_type_follows_filename() -> Res {
     let env = fixture().await?;
     set(&env, "templates/x.md", "{{x}}").await?;
-    let html = eval(&env, "ns-fixture/pair/ns-template/render-~X~-R/templates/x.md~E/page.html").await?;
+    let html = eval(
+        &env,
+        "ns-fixture/pair/ns-template/render-~X~-R/templates/x.md~E/page.html",
+    )
+    .await?;
     assert_eq!(html.try_into_string()?, "&lt;b&gt;");
     assert_eq!(html.metadata.get_media_type(), "text/html");
-    let plain = text(&env, "ns-fixture/pair/ns-template/render-~X~-R/templates/x.md~E").await?;
+    let plain = text(
+        &env,
+        "ns-fixture/pair/ns-template/render-~X~-R/templates/x.md~E",
+    )
+    .await?;
     assert_eq!(plain, "<b>");
     Ok(())
 }
@@ -426,12 +488,24 @@ async fn volatile_query_makes_render_volatile() -> Res {
     let env = fixture().await?;
     set(&env, "templates/rnd.md", "{{$ ns-fixture/rnd}}").await?;
     let manager = env.get_asset_manager();
-    let asset = manager.get_asset(&parse_query("ns-template/render-~X~-R/templates/rnd.md~E")?).await?;
+    let asset = manager
+        .get_asset(&parse_query("ns-template/render-~X~-R/templates/rnd.md~E")?)
+        .await?;
     assert_eq!(asset.get().await?.try_into_string()?, "random");
-    assert!(asset.is_volatile().await, "a volatile query makes the render volatile");
-    let asset = manager.get_asset(&parse_query("v/ns-template/render-~X~-R/templates/rnd.md~E")?).await?;
+    assert!(
+        asset.is_volatile().await,
+        "a volatile query makes the render volatile"
+    );
+    let asset = manager
+        .get_asset(&parse_query(
+            "v/ns-template/render-~X~-R/templates/rnd.md~E",
+        )?)
+        .await?;
     assert_eq!(asset.get().await?.try_into_string()?, "random");
-    assert!(asset.is_volatile().await, "a render query starting with v is volatile");
+    assert!(
+        asset.is_volatile().await,
+        "a render query starting with v is volatile"
+    );
     Ok(())
 }
 
@@ -446,7 +520,10 @@ async fn partial_from_store_is_dependency() -> Res {
     set(&env, "templates/page.md", "A{{> templates/header.md}}B").await?;
     let query = "ns-fixture/ctx-x/ns-template/render-~X~-R/templates/page.md~E";
     assert_eq!(text(&env, query).await?, "A<x>B");
-    assert!(has_key(&dependencies(&env, query).await?, "templates/header.md")?);
+    assert!(has_key(
+        &dependencies(&env, query).await?,
+        "templates/header.md"
+    )?);
     Ok(())
 }
 
@@ -457,7 +534,10 @@ async fn dynamic_partial_is_dependency() -> Res {
     set(&env, "templates/dyn.md", "A{{>$ -R/templates/header.md}}B").await?;
     let query = "ns-fixture/ctx-x/ns-template/render-~X~-R/templates/dyn.md~E";
     assert_eq!(text(&env, query).await?, "A<x>B");
-    assert!(has_key(&dependencies(&env, query).await?, "templates/header.md")?);
+    assert!(has_key(
+        &dependencies(&env, query).await?,
+        "templates/header.md"
+    )?);
     Ok(())
 }
 
@@ -466,9 +546,17 @@ async fn relative_partial_uses_cwd_link() -> Res {
     let env = fixture().await?;
     set(&env, "templates/header.md", "<h>").await?;
     set(&env, "templates/rel.md", "A{{> ./header.md}}B").await?;
-    let out = text(&env, "-R-cwd/templates/-/ns-template/render-~X~-R/./rel.md~E").await?;
+    let out = text(
+        &env,
+        "-R-cwd/templates/-/ns-template/render-~X~-R/./rel.md~E",
+    )
+    .await?;
     assert_eq!(out, "A<h>B");
-    let passed = text(&env, "-R/templates/rel.md/-/ns-template/expand--strict-templates").await?;
+    let passed = text(
+        &env,
+        "-R/templates/rel.md/-/ns-template/expand--strict-templates",
+    )
+    .await?;
     assert_eq!(passed, "A<h>B");
     Ok(())
 }
@@ -480,8 +568,17 @@ async fn relative_partial_uses_cwd_link() -> Res {
 #[tokio::test]
 async fn apply_tag_routes_through_apply_ad_hoc() -> Res {
     let env = fixture().await?;
-    set(&env, "templates/apply.md", "{{$. ns-fixture/upper}}|{{$$. ns-fixture/upper}}|{{>$$ -R/data/word.txt}}").await?;
-    let out = text(&env, "-R/data/word.txt/-/ns-template/render-~X~-R/templates/apply.md~E").await?;
+    set(
+        &env,
+        "templates/apply.md",
+        "{{$. ns-fixture/upper}}|{{$$. ns-fixture/upper}}|{{>$$ -R/data/word.txt}}",
+    )
+    .await?;
+    let out = text(
+        &env,
+        "-R/data/word.txt/-/ns-template/render-~X~-R/templates/apply.md~E",
+    )
+    .await?;
     assert_eq!(out, "ABC|ABC|abc");
     Ok(())
 }
@@ -489,8 +586,17 @@ async fn apply_tag_routes_through_apply_ad_hoc() -> Res {
 #[tokio::test]
 async fn override_list_routes_through_apply() -> Res {
     let env = fixture().await?;
-    set(&env, "templates/tags.md", "{{$ ns-fixture/join_all-{{tags}}}}").await?;
-    let out = text(&env, "ns-fixture/tags/ns-template/render-~X~-R/templates/tags.md~E").await?;
+    set(
+        &env,
+        "templates/tags.md",
+        "{{$ ns-fixture/join_all-{{tags}}}}",
+    )
+    .await?;
+    let out = text(
+        &env,
+        "ns-fixture/tags/ns-template/render-~X~-R/templates/tags.md~E",
+    )
+    .await?;
     assert_eq!(out, "p,q");
     Ok(())
 }
@@ -507,7 +613,10 @@ async fn error_modes_log_warnings() -> Res {
     assert!(error.to_string().contains("fixture failure"), "{error}");
     let expanded = eval(&env, "ns-template/render-~X~-R/templates/fail.md~E--expand").await?;
     let out = expanded.try_into_string()?;
-    assert!(out.starts_with("a[template error at 1:2: ") && out.ends_with("]b"), "{out:?}");
+    assert!(
+        out.starts_with("a[template error at 1:2: ") && out.ends_with("]b"),
+        "{out:?}"
+    );
     // The other warning, if any, is the `cwd` link's own: `-R-key/.` with no working directory.
     let failures = |state: &State<Value>| {
         log_messages(state, LogEntryKind::Warning)
@@ -535,14 +644,23 @@ async fn unknown_error_mode_fails() -> Res {
 async fn cwd_not_a_key_fails() -> Res {
     let env = fixture().await?;
     set(&env, "templates/hello.md", "Hello").await?;
-    failure(&env, "ns-template/render-~X~-R/templates/hello.md~E--strict-~X~ns-fixture/pair~E").await?;
+    failure(
+        &env,
+        "ns-template/render-~X~-R/templates/hello.md~E--strict-~X~ns-fixture/pair~E",
+    )
+    .await?;
     Ok(())
 }
 
 #[tokio::test]
 async fn validate_command_runs_nothing() -> Res {
     let env = fixture().await?;
-    set(&env, "templates/bad.md", "{{$ ns-fixture/count-validate}}{{a..b}}{{$ ns-nope/missing}}").await?;
+    set(
+        &env,
+        "templates/bad.md",
+        "{{$ ns-fixture/count-validate}}{{a..b}}{{$ ns-nope/missing}}",
+    )
+    .await?;
     let state = eval(&env, "-R/templates/bad.md/-/ns-template/validate").await?;
     let json = state.data_unchecked().try_into_json_value()?;
     let messages: Vec<String> = json
@@ -552,7 +670,10 @@ async fn validate_command_runs_nothing() -> Res {
         .map(|d| d["message"].as_str().unwrap_or("").to_string())
         .collect();
     assert_eq!(messages.len(), 2, "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("missing")), "{messages:?}");
+    assert!(
+        messages.iter().any(|m| m.contains("missing")),
+        "{messages:?}"
+    );
     assert_eq!(count_of("validate"), 0, "validate runs no query");
     Ok(())
 }
@@ -566,7 +687,11 @@ async fn validate_command_runs_nothing() -> Res {
 async fn frame_rows_as_data() -> Res {
     let env = fixture().await?;
     set(&env, "templates/rows.md", "{{#.}}{{name}}={{n}};{{/.}}").await?;
-    let out = text(&env, "ns-fixture/frame/ns-template/render-~X~-R/templates/rows.md~E").await?;
+    let out = text(
+        &env,
+        "ns-fixture/frame/ns-template/render-~X~-R/templates/rows.md~E",
+    )
+    .await?;
     assert_eq!(out, "a=1;b=2;");
     Ok(())
 }
@@ -577,7 +702,10 @@ async fn folder_as_data() -> Res {
     set(&env, "templates/folder.md", "[{{issues[\"notes.txt\"]}}]").await?;
     let query = "-R-dir/specs/-/ns-template/render-~X~-R/templates/folder.md~E";
     assert_eq!(text(&env, query).await?, "[plain notes]");
-    assert!(has_key(&dependencies(&env, query).await?, "specs/issues/notes.txt")?);
+    assert!(has_key(
+        &dependencies(&env, query).await?,
+        "specs/issues/notes.txt"
+    )?);
     Ok(())
 }
 
@@ -586,8 +714,17 @@ async fn folder_as_data() -> Res {
 #[tokio::test]
 async fn apply_tag_keeps_extended_value() -> Res {
     let env = fixture().await?;
-    set(&env, "templates/height.md", "{{$. ns-fixture/frame_height}}").await?;
-    let out = text(&env, "ns-fixture/frame/ns-template/render-~X~-R/templates/height.md~E").await?;
+    set(
+        &env,
+        "templates/height.md",
+        "{{$. ns-fixture/frame_height}}",
+    )
+    .await?;
+    let out = text(
+        &env,
+        "ns-fixture/frame/ns-template/render-~X~-R/templates/height.md~E",
+    )
+    .await?;
     assert_eq!(out, "rows=2");
     Ok(())
 }
@@ -596,8 +733,17 @@ async fn apply_tag_keeps_extended_value() -> Res {
 #[tokio::test]
 async fn meta_reads_state_metadata() -> Res {
     let env = fixture().await?;
-    set(&env, "templates/meta.md", "{{_meta.key}}|{{#$ -R/specs/issues/notes.txt}}{{.}} {{_meta.filename}}{{/}}").await?;
-    let out = text(&env, "-R/data/word.txt/-/ns-template/render-~X~-R/templates/meta.md~E").await?;
+    set(
+        &env,
+        "templates/meta.md",
+        "{{_meta.key}}|{{#$ -R/specs/issues/notes.txt}}{{.}} {{_meta.filename}}{{/}}",
+    )
+    .await?;
+    let out = text(
+        &env,
+        "-R/data/word.txt/-/ns-template/render-~X~-R/templates/meta.md~E",
+    )
+    .await?;
     assert_eq!(out, "data/word.txt|plain notes notes.txt");
     Ok(())
 }

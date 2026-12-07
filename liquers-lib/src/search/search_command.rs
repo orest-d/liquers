@@ -6,8 +6,10 @@ use liquers_core::context::{Context, Environment};
 use liquers_core::error::Error;
 use liquers_core::state::State;
 
+use crate::records::search::{
+    search_view, FilteredSource, Predicate, SearchExpr, SearchOptions, SearchReport,
+};
 use crate::records::{ChunkResolver, ContextResolver, RecordView, DEFAULT_MATERIALIZE_MAX_ROWS};
-use crate::records::search::{search_view, FilteredSource, Predicate, SearchExpr, SearchOptions, SearchReport};
 use crate::value::{ExtValueInterface, Value};
 
 use super::{non_negative, search_input, SearchInput};
@@ -43,7 +45,9 @@ pub async fn search<E: Environment<Value = Value>>(
     };
     let (expr, parse_error) = SearchExpr::parse_lenient(&query);
     if let Some(error) = parse_error {
-        context.warning(&format!("{error}; searching the words of the expression instead"))?;
+        context.warning(&format!(
+            "{error}; searching the words of the expression instead"
+        ))?;
     }
     let predicate: Arc<dyn Predicate> = Arc::new(expr);
     let view = match search_input(state, &context).await? {

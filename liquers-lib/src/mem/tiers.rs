@@ -12,12 +12,17 @@ use super::layout::{TierSource, TierSources};
 
 /// Whether resolving `sources` needs the document's text, not only its metadata.
 pub fn needs_text(sources: &TierSources) -> bool {
-    sources.l0.iter().chain(sources.l1.iter()).any(|source| match source {
-        TierSource::Meta(_) => false,
-        TierSource::Field(_) | TierSource::Section(_) | TierSource::Heading | TierSource::Paragraph => {
-            true
-        }
-    })
+    sources
+        .l0
+        .iter()
+        .chain(sources.l1.iter())
+        .any(|source| match source {
+            TierSource::Meta(_) => false,
+            TierSource::Field(_)
+            | TierSource::Section(_)
+            | TierSource::Heading
+            | TierSource::Paragraph => true,
+        })
 }
 
 /// A document's `(l0, l1)`: for each tier, the first source that gives a non-empty text. `meta`
@@ -34,11 +39,15 @@ pub fn resolve(
                 let value = match source {
                     TierSource::Meta(name) => meta(name),
                     TierSource::Field(name) => doc.as_ref().map(|doc| doc.get_text(name)),
-                    TierSource::Section(name) => text.and_then(|text| section_paragraph(text, name)),
+                    TierSource::Section(name) => {
+                        text.and_then(|text| section_paragraph(text, name))
+                    }
                     TierSource::Heading => text.and_then(first_heading),
                     TierSource::Paragraph => text.and_then(first_paragraph),
                 };
-                value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+                value
+                    .map(|v| v.trim().to_string())
+                    .filter(|v| !v.is_empty())
             })
             .unwrap_or_default()
     };
@@ -70,7 +79,11 @@ mod tests {
     #[test]
     fn first_nonempty_source_wins() {
         let sources = TierSources {
-            l0: vec![TierSource::Field("missing".into()), TierSource::Meta("title".into()), TierSource::Heading],
+            l0: vec![
+                TierSource::Field("missing".into()),
+                TierSource::Meta("title".into()),
+                TierSource::Heading,
+            ],
             l1: vec![TierSource::Field("l0".into()), TierSource::Paragraph],
         };
         assert!(needs_text(&sources));

@@ -26,13 +26,13 @@ use liquers_core::query::Key;
 use liquers_core::store::{AsyncMemoryStore, AsyncStore};
 use liquers_macro::register_command;
 
+use liquers_core::value::ValueInterface;
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
 use liquers_lib::records::{
     FieldSchema, FieldType, FieldValue, KeyRole, RecordBatchMut, RecordSchema, RecordView,
     RecordViewMut,
 };
 use liquers_lib::register_records_commands;
-use liquers_core::value::ValueInterface;
 use liquers_lib::value::{ExtValueInterface, Value};
 
 // -------------------------------------------------------------------------------------------
@@ -65,7 +65,10 @@ fn fixture_rows(tag: String, offset: i64, batch: i64) -> Result<Value, Error> {
     }
     let rows = usize::try_from(batch)
         .map_err(|_| Error::general_error(format!("batch must not be negative, got {batch}")))?;
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("offset", FieldType::Int)])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "offset",
+        FieldType::Int,
+    )])?);
     let mut builder = RecordBatchMut::with_capacity(schema, rows);
     for _ in 0..rows {
         builder.append_row(&[FieldValue::Int(offset)])?;
@@ -328,7 +331,11 @@ async fn rowid_evaluates_only_its_chunk() -> Result<(), Box<dyn std::error::Erro
     .await?;
     let view = state.value()?.as_record_view()?;
     assert_eq!(view.len(), 1);
-    assert_eq!(view.value(0, 0)?, FieldValue::Int(300), "chunk 2's own offset");
+    assert_eq!(
+        view.value(0, 0)?,
+        FieldValue::Int(300),
+        "chunk 2's own offset"
+    );
     assert_eq!(
         view.row_id(0)?,
         liquers_records::RowId { chunk: 2, row: 0 },
@@ -371,12 +378,16 @@ async fn file_records_lists_a_store_directory_through_a_query(
         let state = eval(envref.clone(), query).await?;
         let view = state.value()?.as_record_view()?;
         assert_eq!(view.len(), 2, "{query}");
-        let mut names: Vec<FieldValue> =
-            (0..view.len()).map(|row| view.value(row, 1)).collect::<Result<_, _>>()?;
+        let mut names: Vec<FieldValue> = (0..view.len())
+            .map(|row| view.value(row, 1))
+            .collect::<Result<_, _>>()?;
         names.sort_by_key(|value| format!("{value:?}"));
         assert_eq!(
             names,
-            vec![FieldValue::Text(Arc::from("a.csv")), FieldValue::Text(Arc::from("b.csv"))],
+            vec![
+                FieldValue::Text(Arc::from("a.csv")),
+                FieldValue::Text(Arc::from("b.csv"))
+            ],
             "{query}"
         );
     }

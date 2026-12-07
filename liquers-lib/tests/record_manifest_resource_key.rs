@@ -28,7 +28,10 @@ use liquers_lib::value::{ExtValueInterface, Value};
 
 /// `rows` rows, each with the single field `offset` set to `offset`.
 fn rows_of(offset: i64, rows: usize) -> Result<Value, Error> {
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("offset", FieldType::Int)])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "offset",
+        FieldType::Int,
+    )])?);
     let mut builder = RecordBatchMut::with_capacity(schema, rows);
     for _ in 0..rows {
         builder.append_row(&[FieldValue::Int(offset)])?;
@@ -128,7 +131,11 @@ async fn materialize_keys_the_chunks_of_a_manifest_fetched_as_a_resource(
     set_manifest(&store, &parse_key("data/x.manifest.yaml")?, MANIFEST).await?;
     let envref = build_env(store)?;
 
-    let state = eval(envref.clone(), "-R/data/x.manifest.yaml/-/ns-rec/materialize").await?;
+    let state = eval(
+        envref.clone(),
+        "-R/data/x.manifest.yaml/-/ns-rec/materialize",
+    )
+    .await?;
     let view = state.value()?.as_record_view()?;
     assert_eq!(
         offsets(&view)?,
@@ -183,8 +190,7 @@ async fn to_record_source_keeps_the_manifest_key_into_the_next_command(
 /// are unkeyed (a key such as `data/plain.yaml_0001.csv` could never be served, since
 /// `ManifestRecipeProvider` reads only `*.manifest.yaml`), so it still materializes.
 #[tokio::test]
-async fn a_manifest_not_named_manifest_yaml_is_keyless() -> Result<(), Box<dyn std::error::Error>>
-{
+async fn a_manifest_not_named_manifest_yaml_is_keyless() -> Result<(), Box<dyn std::error::Error>> {
     let store = AsyncMemoryStore::new(&Key::new());
     set_manifest(&store, &parse_key("data/plain.yaml")?, TEMPLATE_ONLY).await?;
     let envref = build_env(store)?;
@@ -268,11 +274,23 @@ async fn materialize_plan_is_get_asset_then_action() -> Result<(), Box<dyn std::
     set_manifest(&store, &parse_key("data/x.manifest.yaml")?, MANIFEST).await?;
     let envref = build_env(store)?;
 
-    let mut plan = make_plan(envref.clone(), "-R/data/x.manifest.yaml/-/ns-rec/materialize").await?;
+    let mut plan = make_plan(
+        envref.clone(),
+        "-R/data/x.manifest.yaml/-/ns-rec/materialize",
+    )
+    .await?;
     let context = Context::new(AssetRef::new_temporary(envref.clone()), false).await;
     finalize_plan(envref.clone(), &mut plan, &context, &State::new()).await?;
     assert_eq!(plan.steps.len(), 2, "{:?}", plan.steps);
-    assert!(matches!(plan.steps[0], Step::GetAsset(_)), "{:?}", plan.steps);
-    assert!(matches!(plan.steps[1], Step::Action { .. }), "{:?}", plan.steps);
+    assert!(
+        matches!(plan.steps[0], Step::GetAsset(_)),
+        "{:?}",
+        plan.steps
+    );
+    assert!(
+        matches!(plan.steps[1], Step::Action { .. }),
+        "{:?}",
+        plan.steps
+    );
     Ok(())
 }

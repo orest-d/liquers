@@ -43,7 +43,10 @@ type CommandEnvironment = DefaultEnvironment<Value>;
 /// `design/plan-step-state-metadata/`: such an asset now declares no format). These tests are about
 /// dependency recording, so the fixture stays.
 fn target_value() -> Result<Value, Error> {
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("value", FieldType::Int)])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "value",
+        FieldType::Int,
+    )])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 1);
     batch.append_row(&[FieldValue::Int(42)])?;
     let view: Arc<dyn RecordView> = Arc::new(batch.freeze()?);

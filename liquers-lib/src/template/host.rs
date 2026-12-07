@@ -304,7 +304,11 @@ impl<E: Environment<Value = Value>> TemplateHost for ContextHost<E> {
                 Some(node) => self.input_state(node).await?,
                 None => State::new(),
             };
-            self.context.apply_ad_hoc(recipe, input).await?.get().await?
+            self.context
+                .apply_ad_hoc(recipe, input)
+                .await?
+                .get()
+                .await?
         };
         state.error_result()?;
         Ok(self.node_of(&state))

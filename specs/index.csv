@@ -567,6 +567,7 @@ UI-QUERY-EDITOR-LACKS-LIVE-VALIDATION,issue,Query editor cannot validate the cur
 UI-SPEC-LAYOUT-LOGS-EVERY-FRAME,issue,A horizontal UI-spec layout writes two lines to stderr on every egui frame,draft,local,,,,P3,S,lib/ui,,,,,,2026-12-06,specs/issues/UI-SPEC-LAYOUT-LOGS-EVERY-FRAME.md
 UI-VARIADIC-ARGUMENT-LIST-EDITOR,feature,A variadic argument cannot be edited as a list in a parameter editor,closed,local,,needs-decision,not-eligible,P3,M,lib/ui;lib/egui;web;core/query,,,,variadic-argument-slots,,2026-08-25,specs/issues/UI-VARIADIC-ARGUMENT-LIST-EDITOR.md
 UI-WIDGET-DOES-NOT-CONVERT-ITS-VALUE,feature,"A UI view renders a value only by its own variant, never by converting it to a type it can show",draft,local,,needs-decision,not-eligible,P3,M,lib/ui;lib/value,,,,ui-display-conversion,,2026-10-26,specs/issues/UI-WIDGET-DOES-NOT-CONVERT-ITS-VALUE.md
+UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT,issue,A windows layout cannot fit a window to its content,closed,local,,,,P2,S,lib/ui;lib/egui,,,,,,2026-12-07,specs/issues/UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT.md
 UNCACHED-STORED-COPY-EXPIRY-RACES-AN-INFLIGHT-EVALUATION,issue,Expiring an uncached key's stored copy can be overwritten by an evaluation already in flight,closed,local,,ready,eligible,P3,M,core/assets,,,,uncached-write-back-rechecks-dependency-versions,,2026-09-27,specs/issues/UNCACHED-STORED-COPY-EXPIRY-RACES-AN-INFLIGHT-EVALUATION.md
 UNKEYED-ASSET-HAS-NO-VERSION,feature,"A keyless query asset has no version, so nothing can tell whether it changed without re-evaluating it",draft,local,,needs-decision,not-eligible,P3,M,core/assets;records,,,,unkeyed-asset-derived-version,,2026-10-26,specs/issues/UNKEYED-ASSET-HAS-NO-VERSION.md
 UNMANAGED-ASSET-NOT-FOLLOWABLE-ACROSS-CONNECTIONS,feature,An unmanaged asset can be followed only by the connection that requested it,draft,local,,needs-decision,not-eligible,P3,M,axum;core/context,,,,unmanaged-asset-registry,,2026-10-12,specs/issues/UNMANAGED-ASSET-NOT-FOLLOWABLE-ACROSS-CONNECTIONS.md
@@ -1138,7 +1139,7 @@ STORE_CONFIG_FSD,reference,Store Configuration Functional Specification,current,
 STORE_SEMANTICS,reference,Store Behavioural Semantics,current,local,,,,,,core/store;store/backends;web,,,,,2026-10-27,,specs/reference/STORE_SEMANTICS.md
 TEMPLATE_LANGUAGE,reference,Template Language,current,local,,,,,,core/query;lib/commands,,,,,2026-11-04,,specs/reference/TEMPLATE_LANGUAGE.md
 THEME,reference,UI Themes,current,local,,,,,,lib/ui;lib/egui,,,,,2026-11-24,,specs/reference/THEME.md
-UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-12-06,,specs/reference/UI_INTERFACE_FSD.md
+UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-12-07,,specs/reference/UI_INTERFACE_FSD.md
 VALUE_ACCESSORS,reference,Value Accessors,current,local,,,,,,core/value;core/assets;core/query;lib/value;axum;py;web,,,,,2026-12-06,,specs/reference/VALUE_ACCESSORS.md
 VALUE_TYPE_SYSTEM,reference,Value Type System,current,local,,,,,,core/value;lib/value,,,,,2026-11-16,,specs/reference/VALUE_TYPE_SYSTEM.md
 VISION,reference,Liquers Vision and Strategy,current,local,,,,,,docs,,,,,2026-10-15,,specs/reference/VISION.md

@@ -7,7 +7,9 @@
 
 use std::sync::Arc;
 
-use liquers_core::command_metadata::{ArgumentInfo, CommandMetadata, CommandMetadataRegistry, CommandPreset};
+use liquers_core::command_metadata::{
+    ArgumentInfo, CommandMetadata, CommandMetadataRegistry, CommandPreset,
+};
 use liquers_core::parse::parse_query;
 use liquers_core::value::ValueInterface;
 
@@ -17,7 +19,8 @@ use liquers_lib::ui::editor::{EditorKind, EditorMode, EditorState, EditorView};
 use liquers_lib::ui::theme::{Density, ThemeCell, ThemeMode, ThemeState};
 use liquers_lib::value::Value;
 
-const QUERY: &str = "-R/data/sales.csv/-/ns-pl/gt-amount-~X~-R/config/limit.txt~E/sort-amount-f/head-20";
+const QUERY: &str =
+    "-R/data/sales.csv/-/ns-pl/gt-amount-~X~-R/config/limit.txt~E/sort-amount-f/head-20";
 
 fn registry() -> CommandMetadataRegistry {
     let mut cmr = CommandMetadataRegistry::new();
@@ -26,7 +29,9 @@ fn registry() -> CommandMetadataRegistry {
         .with_label("Greater than")
         .with_doc("Keep the rows whose column is greater than the value")
         .with_hint("icon", serde_json::json!("funnel"))
-        .with_argument(ArgumentInfo::string_argument("column").with_description("The column to compare"))
+        .with_argument(
+            ArgumentInfo::string_argument("column").with_description("The column to compare"),
+        )
         .with_argument(ArgumentInfo::string_argument("value"));
     cmr.add_command(&gt);
     let mut sort = CommandMetadata::new("sort");
@@ -41,11 +46,22 @@ fn registry() -> CommandMetadataRegistry {
         .with_label("Get first rows")
         .with_doc("Return the first N rows")
         .with_hint("icon", serde_json::json!("rows"));
-    head.with_argument(ArgumentInfo::integer_argument("n", false).with_default(5).with_description("Number of rows"));
-    for (q, label) in [("head-5", "Top 5"), ("head-20", "Top 20"), ("head-100", "Top 100"), ("head-1000", "Top 1000")] {
-        head.presets.push(CommandPreset::new(q, label, "").expect("preset"));
+    head.with_argument(
+        ArgumentInfo::integer_argument("n", false)
+            .with_default(5)
+            .with_description("Number of rows"),
+    );
+    for (q, label) in [
+        ("head-5", "Top 5"),
+        ("head-20", "Top 20"),
+        ("head-100", "Top 100"),
+        ("head-1000", "Top 1000"),
+    ] {
+        head.presets
+            .push(CommandPreset::new(q, label, "").expect("preset"));
     }
-    head.next.push(CommandPreset::new("sort", "Sort", "Sort the rows").expect("next"));
+    head.next
+        .push(CommandPreset::new("sort", "Sort", "Sort the rows").expect("next"));
     cmr.add_command(&head);
     cmr
 }
@@ -59,14 +75,24 @@ struct EditorApp {
 
 impl eframe::App for EditorApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::L)) {
+        if ui.input_mut(|i| {
+            i.consume_key(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::L,
+            )
+        }) {
             let mode = match self.theme.get().mode {
                 ThemeMode::Dark => ThemeMode::Light,
                 ThemeMode::Light => ThemeMode::Dark,
             };
             self.theme.set_mode(mode);
         }
-        if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::D)) {
+        if ui.input_mut(|i| {
+            i.consume_key(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::D,
+            )
+        }) {
             let density = match self.theme.get().density {
                 Density::Comfortable => Density::Compact,
                 Density::Compact => Density::Comfortable,
@@ -75,10 +101,19 @@ impl eframe::App for EditorApp {
         }
         let theme = self.theme.get();
         apply_theme(ui.ctx(), &theme);
-        ui.painter().rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
+        ui.painter()
+            .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
         egui::ScrollArea::vertical().show(ui, |ui| {
             let tree = self.state.tree().clone();
-            let out = show_editor(ui, &tree, &mut self.view, self.mode, theme.density, &theme, None);
+            let out = show_editor(
+                ui,
+                &tree,
+                &mut self.view,
+                self.mode,
+                theme.density,
+                &theme,
+                None,
+            );
             if let Some(mode) = out.mode {
                 self.mode = mode;
             }
@@ -98,7 +133,9 @@ fn main() -> eframe::Result {
     };
     let mut state = EditorState::new(EditorKind::Query, Arc::new(registry()));
     let query = parse_query(QUERY).expect("query");
-    state.on_snapshot(&Value::from_query(&query), None).expect("snapshot");
+    state
+        .on_snapshot(&Value::from_query(&query), None)
+        .expect("snapshot");
     let theme = ThemeCell::new(ThemeState::default());
     if std::env::args().any(|a| a == "light") {
         theme.set_mode(ThemeMode::Light);
@@ -113,6 +150,13 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Liquers query editor",
         options,
-        Box::new(move |_cc| Ok(Box::new(EditorApp { state, view: EditorView::default(), mode, theme }))),
+        Box::new(move |_cc| {
+            Ok(Box::new(EditorApp {
+                state,
+                view: EditorView::default(),
+                mode,
+                theme,
+            }))
+        }),
     )
 }

@@ -92,11 +92,19 @@ async fn fixture() -> EnvRef<CommandEnvironment> {
         "title: Reports\nrecipes:\n- query: {QUERY}\n  title: Top\n- query: -R/data/sales.csv/-/ns-pl/from_csv/head-3/few.csv\n  title: Few\n"
     );
     manager
-        .set_binary(&key("reports/recipes.yaml"), recipes.as_bytes(), text_record())
+        .set_binary(
+            &key("reports/recipes.yaml"),
+            recipes.as_bytes(),
+            text_record(),
+        )
         .await
         .unwrap();
     manager
-        .set_binary(&key("config.yaml"), b"title: Dashboard\nrows: 3\n", text_record())
+        .set_binary(
+            &key("config.yaml"),
+            b"title: Dashboard\nrows: 3\n",
+            text_record(),
+        )
         .await
         .unwrap();
     envref
@@ -189,7 +197,12 @@ async fn accessor_value_is_never_stored() {
     let bytes = store.get_bytes(&handle).await;
     assert!(bytes.map(|b| b.is_empty()).unwrap_or(true));
     assert_eq!(
-        store.get_metadata(&handle).await.unwrap().type_identifier().unwrap(),
+        store
+            .get_metadata(&handle)
+            .await
+            .unwrap()
+            .type_identifier()
+            .unwrap(),
         "Accessor"
     );
     let registry = envref.get_type_registry();
@@ -257,8 +270,12 @@ async fn structural_edit_expires_action_accessor_asset() {
 #[tokio::test]
 async fn document_field_projection() {
     let envref = fixture().await;
-    let title = evaluate_accessor(&envref, "-R-key/config.yaml/-/ns-acc/accessor/field-title").await;
-    assert_eq!(json(&value_of(&title).await), serde_json::json!("Dashboard"));
+    let title =
+        evaluate_accessor(&envref, "-R-key/config.yaml/-/ns-acc/accessor/field-title").await;
+    assert_eq!(
+        json(&value_of(&title).await),
+        serde_json::json!("Dashboard")
+    );
     within(title.set(Value::from("Sales"), SetOptions::default()))
         .await
         .unwrap();
@@ -279,7 +296,10 @@ async fn store_command_views() {
     let metadata = evaluate_accessor(&envref, "-R-key/config.yaml/-/ns-acc/store-metadata").await;
     assert_eq!(value_of(&metadata).await.identifier(), "Metadata");
     let value = evaluate_accessor(&envref, "-R-key/config.yaml/-/ns-acc/store").await;
-    assert_eq!(value_of(&value).await.try_into_string().unwrap(), "title: Dashboard\nrows: 3\n");
+    assert_eq!(
+        value_of(&value).await.try_into_string().unwrap(),
+        "title: Dashboard\nrows: 3\n"
+    );
     // A key that does not exist yet: status None, created by a set.
     let fresh = evaluate_accessor(&envref, "-R-key/reports/new.txt/-/ns-acc/store").await;
     assert_eq!(within(fresh.info()).await.unwrap().status, Status::None);
@@ -297,9 +317,12 @@ async fn ext_value_accessor_hooks_round_trip() {
     assert_eq!(value.identifier(), "Accessor");
     assert!(Arc::ptr_eq(&value.try_into_accessor().unwrap(), &accessor));
     assert!(Value::from("text").try_into_accessor().is_err());
-    let core = liquers_core::accessor::memory_accessor::<liquers_core::value::Value>(None, Query::new());
+    let core =
+        liquers_core::accessor::memory_accessor::<liquers_core::value::Value>(None, Query::new());
     assert_eq!(
-        liquers_core::value::Value::from_accessor(core).unwrap_err().error_type,
+        liquers_core::value::Value::from_accessor(core)
+            .unwrap_err()
+            .error_type,
         ErrorType::NotSupported
     );
 }
@@ -329,7 +352,12 @@ async fn record_row_column_and_cell_projections() {
         values: Buffer::from_slice(&[0.5f64, 1.5, 2.5]),
     };
     // Rows 10..13 of chunk 7: an edit must keep these identities.
-    let runs = vec![RowRun { chunk: 7, first_row: 10, first_number: Some(100), len: 3 }];
+    let runs = vec![RowRun {
+        chunk: 7,
+        first_row: 10,
+        first_number: Some(100),
+        len: 3,
+    }];
     let batch = RecordBatch::new(schema, vec![n, x], None, Some(runs), vec![]).unwrap();
     let ids_before: Vec<_> = (0..3).map(|r| batch.row_id(r).unwrap()).collect();
     let table = memory_accessor::<Value>(
@@ -346,8 +374,14 @@ async fn record_row_column_and_cell_projections() {
     let cell = table
         .project(Arc::new(CellStep::new(2, "n")), Query::new())
         .unwrap();
-    assert_eq!(json(&value_of(&row).await), serde_json::json!({"n": 2, "x": 1.5}));
-    assert_eq!(json(&value_of(&column).await), serde_json::json!([0.5, 1.5, 2.5]));
+    assert_eq!(
+        json(&value_of(&row).await),
+        serde_json::json!({"n": 2, "x": 1.5})
+    );
+    assert_eq!(
+        json(&value_of(&column).await),
+        serde_json::json!([0.5, 1.5, 2.5])
+    );
     assert_eq!(json(&value_of(&cell).await), serde_json::json!(3));
 
     within(cell.set(Value::from(30i64), SetOptions::default()))
@@ -360,7 +394,10 @@ async fn record_row_column_and_cell_projections() {
     .await
     .unwrap();
     within(column.get()).await.unwrap();
-    assert_eq!(json(&value_of(&column).await), serde_json::json!([0.5, 9.0, 2.5]));
+    assert_eq!(
+        json(&value_of(&column).await),
+        serde_json::json!([0.5, 9.0, 2.5])
+    );
 
     let view = value_of(&table).await.as_record_view().unwrap();
     let cells: Vec<String> = (0..view.len())
@@ -370,14 +407,23 @@ async fn record_row_column_and_cell_projections() {
     // Only the two edited cells changed; row 1's `n` kept its value.
     assert_eq!(
         cells,
-        ["Int(1)", "Float(0.5)", "Int(2)", "Float(9.0)", "Int(30)", "Float(2.5)"]
+        [
+            "Int(1)",
+            "Float(0.5)",
+            "Int(2)",
+            "Float(9.0)",
+            "Int(30)",
+            "Float(2.5)"
+        ]
     );
     // And every row kept its identity.
     let ids_after: Vec<_> = (0..3).map(|r| view.row_id(r).unwrap()).collect();
     assert_eq!(ids_after, ids_before);
     // A column of the wrong length is refused and writes nothing.
     let short = Value::try_from_json_value(&serde_json::json!([1.0])).unwrap();
-    assert!(within(column.set(short, SetOptions::default())).await.is_err());
+    assert!(within(column.set(short, SetOptions::default()))
+        .await
+        .is_err());
     assert_eq!(json(&value_of(&cell).await), serde_json::json!(30));
 }
 
@@ -385,7 +431,11 @@ async fn record_row_column_and_cell_projections() {
 #[tokio::test]
 async fn recipe_file_command_projects_by_filename() {
     let envref = fixture().await;
-    let few = evaluate_accessor(&envref, "-R-key/reports/recipes.yaml/-/ns-acc/accessor/recipe_file-few.csv").await;
+    let few = evaluate_accessor(
+        &envref,
+        "-R-key/reports/recipes.yaml/-/ns-acc/accessor/recipe_file-few.csv",
+    )
+    .await;
     let recipe = value_of(&few).await;
     assert_eq!(json(&recipe)["title"], serde_json::json!("Few"));
     let mut edited: liquers_core::recipes::Recipe = serde_json::from_value(json(&recipe)).unwrap();
@@ -395,6 +445,9 @@ async fn recipe_file_command_projects_by_filename() {
         .unwrap();
     let yaml: serde_yaml::Value =
         serde_yaml::from_str(&stored_text(&envref, "reports/recipes.yaml").await).unwrap();
-    assert_eq!(yaml["recipes"][1]["title"], serde_yaml::Value::from("First few"));
+    assert_eq!(
+        yaml["recipes"][1]["title"],
+        serde_yaml::Value::from("First few")
+    );
     assert_eq!(yaml["recipes"][0]["title"], serde_yaml::Value::from("Top"));
 }

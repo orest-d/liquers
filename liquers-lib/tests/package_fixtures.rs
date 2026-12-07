@@ -16,8 +16,8 @@ use std::sync::Arc;
 
 use liquers_core::error::Error;
 use liquers_lib::records::{
-    write_table, FieldSchema, FieldType, FieldValue, RecordBatchMut, RecordSchema, RecordViewMut, TableFormat,
-    WriteOptions,
+    write_table, FieldSchema, FieldType, FieldValue, RecordBatchMut, RecordSchema, RecordViewMut,
+    TableFormat, WriteOptions,
 };
 
 fn fixture_dir() -> PathBuf {
@@ -32,16 +32,30 @@ fn small_batch() -> Result<liquers_lib::records::RecordBatch, Error> {
         FieldSchema::new("c", FieldType::Text),
     ])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 2);
-    batch.append_row(&[FieldValue::Int(1), FieldValue::Float(1.5), FieldValue::Text(Arc::from("x"))])?;
-    batch.append_row(&[FieldValue::Int(2), FieldValue::Null, FieldValue::Text(Arc::from("y"))])?;
+    batch.append_row(&[
+        FieldValue::Int(1),
+        FieldValue::Float(1.5),
+        FieldValue::Text(Arc::from("x")),
+    ])?;
+    batch.append_row(&[
+        FieldValue::Int(2),
+        FieldValue::Null,
+        FieldValue::Text(Arc::from("y")),
+    ])?;
     batch.freeze()
 }
 
 fn fixtures() -> Result<Vec<(&'static str, Vec<u8>)>, Error> {
     let batch = small_batch()?;
     Ok(vec![
-        ("small.feather", write_table(&batch, TableFormat::Ipc, &WriteOptions::default())?),
-        ("small.parquet", write_table(&batch, TableFormat::Parquet, &WriteOptions::default())?),
+        (
+            "small.feather",
+            write_table(&batch, TableFormat::Ipc, &WriteOptions::default())?,
+        ),
+        (
+            "small.parquet",
+            write_table(&batch, TableFormat::Parquet, &WriteOptions::default())?,
+        ),
     ])
 }
 
@@ -52,7 +66,8 @@ fn write_package_fixtures() -> Result<(), Error> {
     }
     std::fs::create_dir_all(fixture_dir()).map_err(|e| Error::general_error(e.to_string()))?;
     for (name, bytes) in fixtures()? {
-        std::fs::write(fixture_dir().join(name), bytes).map_err(|e| Error::general_error(e.to_string()))?;
+        std::fs::write(fixture_dir().join(name), bytes)
+            .map_err(|e| Error::general_error(e.to_string()))?;
     }
     Ok(())
 }
@@ -63,9 +78,15 @@ fn package_fixtures_are_current() -> Result<(), Error> {
         return Ok(());
     }
     for (name, bytes) in fixtures()? {
-        let committed = std::fs::read(fixture_dir().join(name))
-            .map_err(|e| Error::general_error(format!("{name}: {e}; regenerate with LIQUERS_UPDATE_FIXTURES=1")))?;
-        assert!(committed == bytes, "{name} is stale; regenerate with LIQUERS_UPDATE_FIXTURES=1");
+        let committed = std::fs::read(fixture_dir().join(name)).map_err(|e| {
+            Error::general_error(format!(
+                "{name}: {e}; regenerate with LIQUERS_UPDATE_FIXTURES=1"
+            ))
+        })?;
+        assert!(
+            committed == bytes,
+            "{name} is stale; regenerate with LIQUERS_UPDATE_FIXTURES=1"
+        );
     }
     Ok(())
 }

@@ -35,7 +35,9 @@ fn merge(spans: Vec<(Range<usize>, SyntaxRole)>) -> Vec<(Range<usize>, SyntaxRol
     let mut out: Vec<(Range<usize>, SyntaxRole)> = Vec::new();
     for (range, role) in spans {
         match out.last_mut() {
-            Some((last, last_role)) if *last_role == role && last.end == range.start => last.end = range.end,
+            Some((last, last_role)) if *last_role == role && last.end == range.start => {
+                last.end = range.end
+            }
             Some(_) | None => out.push((range, role)),
         }
     }
@@ -84,7 +86,13 @@ fn key_end(line: &str, start: usize, end: usize) -> Option<usize> {
 }
 
 /// `key: value` or a bare value, from `start` to `end`.
-fn entry(line: &str, start: usize, end: usize, base: usize, out: &mut Vec<(Range<usize>, SyntaxRole)>) {
+fn entry(
+    line: &str,
+    start: usize,
+    end: usize,
+    base: usize,
+    out: &mut Vec<(Range<usize>, SyntaxRole)>,
+) {
     let mut i = start;
     let mut key = "";
     if let Some(colon) = key_end(line, start, end) {
@@ -114,7 +122,14 @@ fn comment_start(line: &str, start: usize, end: usize) -> Option<usize> {
 }
 
 /// A scalar value from `start` to `end`; the value of `query` is coloured as a query.
-fn value(line: &str, start: usize, end: usize, key: &str, base: usize, out: &mut Vec<(Range<usize>, SyntaxRole)>) {
+fn value(
+    line: &str,
+    start: usize,
+    end: usize,
+    key: &str,
+    base: usize,
+    out: &mut Vec<(Range<usize>, SyntaxRole)>,
+) {
     let text = &line[start..end];
     let lead = text.len() - text.trim_start().len();
     let trail = text.len() - text.trim_end().len();
@@ -123,7 +138,8 @@ fn value(line: &str, start: usize, end: usize, key: &str, base: usize, out: &mut
     if vs < ve {
         let v = &line[vs..ve];
         let quoted = v.len() >= 2
-            && ((v.starts_with('"') && v.ends_with('"')) || (v.starts_with('\'') && v.ends_with('\'')));
+            && ((v.starts_with('"') && v.ends_with('"'))
+                || (v.starts_with('\'') && v.ends_with('\'')));
         let (is, ie) = if quoted { (vs + 1, ve - 1) } else { (vs, ve) };
         if quoted {
             push(out, base + vs, base + is, SyntaxRole::Separator);
@@ -180,7 +196,13 @@ fn query_spans(text: &str, base: usize, out: &mut Vec<(Range<usize>, SyntaxRole)
 }
 
 /// A flow mapping `{key: value, …}` from `start` (the brace) to `end`.
-fn flow(line: &str, start: usize, end: usize, base: usize, out: &mut Vec<(Range<usize>, SyntaxRole)>) {
+fn flow(
+    line: &str,
+    start: usize,
+    end: usize,
+    base: usize,
+    out: &mut Vec<(Range<usize>, SyntaxRole)>,
+) {
     let bytes = line.as_bytes();
     push(out, base + start, base + start + 1, SyntaxRole::Separator);
     let close = line[..end].rfind('}').filter(|c| *c > start).unwrap_or(end);
@@ -216,7 +238,9 @@ fn flow(line: &str, start: usize, end: usize, base: usize, out: &mut Vec<(Range<
 }
 
 /// The line and message of a YAML parse error of a recipe list, for the YAML window (AC-12).
-pub fn parse_recipes(text: &str) -> Result<liquers_core::recipes::RecipeList, (Option<usize>, String)> {
+pub fn parse_recipes(
+    text: &str,
+) -> Result<liquers_core::recipes::RecipeList, (Option<usize>, String)> {
     if text.trim().is_empty() {
         return Ok(liquers_core::recipes::RecipeList::new());
     }

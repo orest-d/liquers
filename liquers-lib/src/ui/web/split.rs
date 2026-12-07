@@ -106,14 +106,25 @@ pub fn split_toggles_html(
     };
     format!(
         "<span class=\"lq-split-toggles\">{}{}</span>",
-        button(panes.editor, panes.preview, editor_event, "pencil-simple", "\u{270E}", "Show or hide the editor"),
+        button(
+            panes.editor,
+            panes.preview,
+            editor_event,
+            "pencil-simple",
+            "\u{270E}",
+            "Show or hide the editor"
+        ),
         button(
             panes.preview,
             preview_present,
             preview_event,
             "monitor",
             "\u{25A3}",
-            if preview_present { "Show or hide the preview" } else { "No preview yet" }
+            if preview_present {
+                "Show or hide the preview"
+            } else {
+                "No preview yet"
+            }
         ),
     )
 }
@@ -125,24 +136,55 @@ mod tests {
     /// AC-6: the panes, the handle and the size; one pane fills the area.
     #[test]
     fn split_html_orders_panes_by_side() {
-        let both = Panes { editor: true, preview: true };
-        for side in [SplitSide::Left, SplitSide::Right, SplitSide::Top, SplitSide::Bottom] {
-            let html = split_html(&SplitLayout::new(side).with_size(412.0), both, "EDITOR", "PREVIEW");
-            assert!(html.contains(&format!("lq-split-{}", side.name())), "{html}");
+        let both = Panes {
+            editor: true,
+            preview: true,
+        };
+        for side in [
+            SplitSide::Left,
+            SplitSide::Right,
+            SplitSide::Top,
+            SplitSide::Bottom,
+        ] {
+            let html = split_html(
+                &SplitLayout::new(side).with_size(412.0),
+                both,
+                "EDITOR",
+                "PREVIEW",
+            );
+            assert!(
+                html.contains(&format!("lq-split-{}", side.name())),
+                "{html}"
+            );
             assert!(html.contains("--lq-split-size:412px"), "{html}");
             assert!(html.contains("lq-split-handle"), "{html}");
             // Markup order is always editor, handle, preview; the side is CSS.
             assert!(html.find("EDITOR").unwrap() < html.find("lq-split-handle").unwrap());
             assert!(html.find("lq-split-handle").unwrap() < html.find("PREVIEW").unwrap());
         }
-        let one = split_html(&SplitLayout::default(), Panes { editor: false, preview: true }, "EDITOR", "PREVIEW");
-        assert!(!one.contains("EDITOR") && !one.contains("lq-split-handle") && one.contains("lq-split-single"));
+        let one = split_html(
+            &SplitLayout::default(),
+            Panes {
+                editor: false,
+                preview: true,
+            },
+            "EDITOR",
+            "PREVIEW",
+        );
+        assert!(
+            !one.contains("EDITOR")
+                && !one.contains("lq-split-handle")
+                && one.contains("lq-split-single")
+        );
         assert!(SPLIT_CSS.contains(".lq-split-handle"));
         // The split fills its container, and a saved size wider than it shrinks to leave the
         // preview its minimum.
-        assert!(SPLIT_CSS.contains(".lq-split{display:flex;gap:0;align-items:stretch;flex:1 1 auto;width:100%"));
+        assert!(SPLIT_CSS
+            .contains(".lq-split{display:flex;gap:0;align-items:stretch;flex:1 1 auto;width:100%"));
         assert!(SPLIT_CSS.contains(".lq-split-editor{flex:0 1 var(--lq-split-size)"));
-        assert!(SPLIT_CSS.contains(".lq-split-left>.lq-split-preview,.lq-split-right>.lq-split-preview{min-width:160px}"));
+        assert!(SPLIT_CSS.contains(
+            ".lq-split-left>.lq-split-preview,.lq-split-right>.lq-split-preview{min-width:160px}"
+        ));
     }
 
     /// AC-3, AC-6: the toggles' state and what is disabled.

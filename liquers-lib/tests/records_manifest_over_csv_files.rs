@@ -127,11 +127,16 @@ fn assert_five_rows_in_file_order(view: &dyn RecordView) -> Result<(), Error> {
     let rows: Vec<(FieldValue, FieldValue)> = (0..view.len())
         .map(|row| Ok((view.value(row, 0)?, view.value(row, 1)?)))
         .collect::<Result<_, Error>>()?;
-    let expected: Vec<(FieldValue, FieldValue)> =
-        [("jan", 10), ("jan", 20), ("feb", 30), ("feb", 40), ("feb", 50)]
-            .iter()
-            .map(|(month, amount)| (FieldValue::Text((*month).into()), FieldValue::Int(*amount)))
-            .collect();
+    let expected: Vec<(FieldValue, FieldValue)> = [
+        ("jan", 10),
+        ("jan", 20),
+        ("feb", 30),
+        ("feb", 40),
+        ("feb", 50),
+    ]
+    .iter()
+    .map(|(month, amount)| (FieldValue::Text((*month).into()), FieldValue::Int(*amount)))
+    .collect();
     assert_eq!(rows, expected);
     Ok(())
 }
@@ -220,8 +225,8 @@ async fn manifest_csv_chunk_schema_error_names_the_chunk() -> Result<(), Box<dyn
 
 /// The same directory of CSV files placed by hand, with no type identifier.
 #[tokio::test]
-async fn manifest_over_hand_placed_csv_files_materializes(
-) -> Result<(), Box<dyn std::error::Error>> {
+async fn manifest_over_hand_placed_csv_files_materializes() -> Result<(), Box<dyn std::error::Error>>
+{
     let envref = build_env(stored_files(None).await?)?;
     let state = eval(envref, MATERIALIZE).await?;
     assert_five_rows_in_file_order(state.value()?.as_record_view()?.as_ref())?;

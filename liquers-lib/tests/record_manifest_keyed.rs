@@ -23,7 +23,11 @@ use liquers_records::{
 /// `register_command!` resolves a `context` parameter's environment through this alias.
 type CommandEnvironment = SimpleEnvironment<Value>;
 
-fn template_spec(stored: bool, cached: bool, uniform_schema: Option<Arc<RecordSchema>>) -> ManifestSpec {
+fn template_spec(
+    stored: bool,
+    cached: bool,
+    uniform_schema: Option<Arc<RecordSchema>>,
+) -> ManifestSpec {
     ManifestSpec {
         chunks: vec![],
         template: Some(ChunkTemplate {
@@ -53,17 +57,21 @@ fn manifest_with_key_derives_unbounded_naming() -> Result<(), Box<dyn std::error
 
 #[test]
 fn keyed_chunk_addressing_carries_uniform_schema() -> Result<(), Box<dyn std::error::Error>> {
-    let schema = Arc::new(RecordSchema::new(vec![
-        FieldSchema::new("order_id", FieldType::Int).with_key(KeyRole::Id),
-    ])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "order_id",
+        FieldType::Int,
+    )
+    .with_key(KeyRole::Id)])?);
     let spec = template_spec(false, true, Some(schema));
-    let source = ManifestSource::new(spec, None)?.with_key(parse_key("data/sales/daily.manifest.yaml")?)?;
+    let source =
+        ManifestSource::new(spec, None)?.with_key(parse_key("data/sales/daily.manifest.yaml")?)?;
     assert!(source.schema().is_some());
     Ok(())
 }
 
 #[test]
-fn chunk_list_unbounded_with_template_has_no_computed_ids_yet() -> Result<(), Box<dyn std::error::Error>> {
+fn chunk_list_unbounded_with_template_has_no_computed_ids_yet(
+) -> Result<(), Box<dyn std::error::Error>> {
     let source = ManifestSource::new(template_spec(true, true, None), None)?
         .with_key(parse_key("data/sales/daily.manifest.yaml")?)?;
     match source.chunks() {
@@ -157,24 +165,34 @@ async fn probe(query: &str) -> Result<String, Box<dyn std::error::Error>> {
 }
 
 #[tokio::test]
-async fn to_record_source_recognizes_manifest_discriminator() -> Result<(), Box<dyn std::error::Error>> {
+async fn to_record_source_recognizes_manifest_discriminator(
+) -> Result<(), Box<dyn std::error::Error>> {
     // No `uniform_schema` declared, so the source has no schema.
-    assert_eq!(probe("manifest_text/probe_source").await?, "schema:false,manifest:true");
+    assert_eq!(
+        probe("manifest_text/probe_source").await?,
+        "schema:false,manifest:true"
+    );
     Ok(())
 }
 
 #[tokio::test]
-async fn to_record_source_rejects_missing_discriminator() -> Result<(), Box<dyn std::error::Error>> {
+async fn to_record_source_rejects_missing_discriminator() -> Result<(), Box<dyn std::error::Error>>
+{
     // Text without `manifest: record-stream` is never taken for a manifest; with no data format
     // to parse it as a table either, it is refused rather than sniffed.
-    assert!(probe("not_a_manifest_text/probe_source").await?.starts_with("error:"));
+    assert!(probe("not_a_manifest_text/probe_source")
+        .await?
+        .starts_with("error:"));
     Ok(())
 }
 
 #[tokio::test]
-async fn to_record_source_leaves_source_keyless_without_metadata_key() -> Result<(), Box<dyn std::error::Error>> {
+async fn to_record_source_leaves_source_keyless_without_metadata_key(
+) -> Result<(), Box<dyn std::error::Error>> {
     // A manifest built by a command (never stored) has no metadata key; its chunks stay unkeyed
     // rather than the call failing.
-    assert!(probe("manifest_text/probe_source").await?.ends_with("manifest:true"));
+    assert!(probe("manifest_text/probe_source")
+        .await?
+        .ends_with("manifest:true"));
     Ok(())
 }

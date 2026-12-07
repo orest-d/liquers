@@ -191,7 +191,8 @@ impl ValueDisplay {
                 self.superseded.remove(0);
             }
         }
-        self.superseded.retain(|(q, p)| !(q == query && *p == preview));
+        self.superseded
+            .retain(|(q, p)| !(q == query && *p == preview));
         self.generation += 1;
         self.requested = Some(query.to_string());
         self.requested_preview = preview;
@@ -231,7 +232,11 @@ impl ValueDisplay {
                 // again from outside is a re-point, not a stale snapshot.
                 self.superseded.clear();
             } else {
-                if self.superseded.iter().any(|(q, p)| q == theirs && *p == snapshot.preview) {
+                if self
+                    .superseded
+                    .iter()
+                    .any(|(q, p)| q == theirs && *p == snapshot.preview)
+                {
                     return SnapshotOutcome::Ignored;
                 }
                 // Re-pointed from outside: its timers are not ours, and our earlier requests
@@ -275,7 +280,8 @@ impl ValueDisplay {
         }
         match (timer, self.phase) {
             (DisplayTimer::Quiet, DisplayPhase::Waiting) => self.phase = DisplayPhase::Slow,
-            (DisplayTimer::Slow, DisplayPhase::Waiting) | (DisplayTimer::Slow, DisplayPhase::Slow) => {
+            (DisplayTimer::Slow, DisplayPhase::Waiting)
+            | (DisplayTimer::Slow, DisplayPhase::Slow) => {
                 self.phase = DisplayPhase::Slow;
                 self.suggest_on_demand = true;
             }
@@ -297,7 +303,10 @@ impl ValueDisplay {
     pub fn set_value(&mut self, query: &str, value: Option<Arc<Value>>) {
         use crate::value::ExtValueInterface;
         self.requested = Some(query.to_string());
-        self.ui_element = value.as_ref().and_then(|v| v.as_ui_element().ok()).map(|e| e.clone_boxed());
+        self.ui_element = value
+            .as_ref()
+            .and_then(|v| v.as_ui_element().ok())
+            .map(|e| e.clone_boxed());
         self.value = value;
         self.phase = DisplayPhase::Settled;
     }
@@ -359,7 +368,11 @@ impl ValueDisplay {
         if !shown {
             return None;
         }
-        let progress = self.metadata.as_ref().map(Metadata::primary_progress).filter(|p| !p.is_off());
+        let progress = self
+            .metadata
+            .as_ref()
+            .map(Metadata::primary_progress)
+            .filter(|p| !p.is_off());
         let log = self.metadata.as_ref().and_then(last_log);
         Some(StatusLine {
             status: self.status,
@@ -397,7 +410,10 @@ impl StatusLine {
         }
         if let Some(progress) = &self.progress {
             if progress.total > 0 {
-                parts.push(format!("{}/{} {}", progress.done, progress.total, progress.message));
+                parts.push(format!(
+                    "{}/{} {}",
+                    progress.done, progress.total, progress.message
+                ));
             } else if !progress.message.is_empty() {
                 parts.push(progress.message.clone());
             }
@@ -406,7 +422,9 @@ impl StatusLine {
             parts.push(log.clone());
         }
         if self.preview {
-            parts.push("Preview of unapplied edits — ✓ applies, Revert or Undo discards".to_string());
+            parts.push(
+                "Preview of unapplied edits — ✓ applies, Revert or Undo discards".to_string(),
+            );
         }
         if self.changed_upstream {
             parts.push("Changed upstream — ✓ recalculates".to_string());
@@ -440,7 +458,10 @@ mod tests {
 
     fn shown(display: &ValueDisplay) -> String {
         use liquers_core::value::ValueInterface;
-        display.value().map(|v| v.try_into_string().expect("text")).unwrap_or_default()
+        display
+            .value()
+            .map(|v| v.try_into_string().expect("text"))
+            .unwrap_or_default()
     }
 
     /// query-update-modes AC-3
@@ -449,11 +470,17 @@ mod tests {
         let mut display = settled("a", "old");
         display.request("b", false);
         for status in [Status::Submitted, Status::Dependencies, Status::Processing] {
-            assert_eq!(display.on_snapshot(&snapshot("b", None, status)), SnapshotOutcome::Progress);
+            assert_eq!(
+                display.on_snapshot(&snapshot("b", None, status)),
+                SnapshotOutcome::Progress
+            );
             assert_eq!(shown(&display), "old", "no empty frame while {status:?}");
             assert!(display.status_line().is_none() && !display.is_dimmed());
         }
-        assert_eq!(display.on_snapshot(&snapshot("b", Some("new"), Status::Ready)), SnapshotOutcome::Settled);
+        assert_eq!(
+            display.on_snapshot(&snapshot("b", Some("new"), Status::Ready)),
+            SnapshotOutcome::Settled
+        );
         assert_eq!(shown(&display), "new");
         // The quiet timer of that request, arriving later, changes nothing.
         display.on_timer(display.generation(), DisplayTimer::Quiet);
@@ -473,7 +500,9 @@ mod tests {
             timestamp: String::new(),
             eta: None,
         });
-        record.log.push(LogEntry::info("reading sales.csv".to_string()));
+        record
+            .log
+            .push(LogEntry::info("reading sales.csv".to_string()));
         let mut progress = snapshot("b", None, Status::Processing);
         progress.metadata = Metadata::MetadataRecord(record);
         display.on_snapshot(&progress);
@@ -484,7 +513,11 @@ mod tests {
         assert_eq!(line.status, Status::Processing);
         assert_eq!(line.progress.as_ref().map(|p| p.done), Some(3));
         assert_eq!(line.log.as_deref(), Some("reading sales.csv"));
-        assert!(line.text().contains("3/10 rows") && line.text().contains("reading sales.csv"), "{}", line.text());
+        assert!(
+            line.text().contains("3/10 rows") && line.text().contains("reading sales.csv"),
+            "{}",
+            line.text()
+        );
     }
 
     /// query-update-modes AC-5
@@ -506,9 +539,16 @@ mod tests {
     fn snapshot_of_another_query_is_ignored() {
         let mut display = settled("a", "old");
         display.request("b", false);
-        assert_eq!(display.on_snapshot(&snapshot("a", Some("late a"), Status::Ready)), SnapshotOutcome::Ignored);
+        assert_eq!(
+            display.on_snapshot(&snapshot("a", Some("late a"), Status::Ready)),
+            SnapshotOutcome::Ignored
+        );
         assert_eq!(shown(&display), "old");
-        assert_eq!(display.status(), Status::Ready, "the status of `a` did not leak either");
+        assert_eq!(
+            display.status(),
+            Status::Ready,
+            "the status of `a` did not leak either"
+        );
         // A preview of an earlier own request is stale too; a snapshot of a query never asked
         // for is the element re-pointed from outside, and is taken.
         let mut stale = snapshot("a", Some("preview a"), Status::Ready);
@@ -522,7 +562,10 @@ mod tests {
         assert!(display.is_preview() && display.requested() == Some("b/-/edit"));
         // Asking again for a query once superseded makes it current, not stale.
         display.request("a", false);
-        assert_eq!(display.on_snapshot(&snapshot("a", Some("again"), Status::Ready)), SnapshotOutcome::Settled);
+        assert_eq!(
+            display.on_snapshot(&snapshot("a", Some("again"), Status::Ready)),
+            SnapshotOutcome::Settled
+        );
         // A timer of the older request does nothing.
         display.request("c", false);
         display.on_timer(display.generation() - 1, DisplayTimer::Quiet);
@@ -536,9 +579,18 @@ mod tests {
         let mut display = settled("a", "old");
         display.request("a", false);
         display.request("b", false);
-        assert_eq!(display.on_snapshot(&snapshot("a", Some("late a"), Status::Ready)), SnapshotOutcome::Ignored);
-        assert_eq!(display.on_snapshot(&snapshot("b", Some("b"), Status::Ready)), SnapshotOutcome::Settled);
-        assert_eq!(display.on_snapshot(&snapshot("a", Some("a again"), Status::Ready)), SnapshotOutcome::Settled);
+        assert_eq!(
+            display.on_snapshot(&snapshot("a", Some("late a"), Status::Ready)),
+            SnapshotOutcome::Ignored
+        );
+        assert_eq!(
+            display.on_snapshot(&snapshot("b", Some("b"), Status::Ready)),
+            SnapshotOutcome::Settled
+        );
+        assert_eq!(
+            display.on_snapshot(&snapshot("a", Some("a again"), Status::Ready)),
+            SnapshotOutcome::Settled
+        );
         assert_eq!(shown(&display), "a again");
         assert_eq!(display.requested(), Some("a"));
     }
@@ -563,17 +615,28 @@ mod tests {
         let mut display = settled("a", "applied");
         let generation = display.request("a/-/edit", true);
         display.on_timer(generation, DisplayTimer::Quiet);
-        assert!(display.is_dimmed() && !display.is_preview(), "still the applied value, stale");
+        assert!(
+            display.is_dimmed() && !display.is_preview(),
+            "still the applied value, stale"
+        );
         let mut preview = snapshot("a/-/edit", Some("previewed"), Status::Ready);
         preview.preview = true;
         display.on_snapshot(&preview);
         assert!(display.is_preview() && !display.is_dimmed());
         let line = display.status_line().expect("a preview always says so");
-        assert!(line.preview && line.text().contains("✓ applies, Revert or Undo discards"), "{}", line.text());
+        assert!(
+            line.preview && line.text().contains("✓ applies, Revert or Undo discards"),
+            "{}",
+            line.text()
+        );
         // Changed upstream: dimmed, with its note.
         let mut display = settled("a", "applied");
         display.mark_changed_upstream();
         assert!(display.is_dimmed());
-        assert!(display.status_line().expect("bar").text().contains("Changed upstream"));
+        assert!(display
+            .status_line()
+            .expect("bar")
+            .text()
+            .contains("Changed upstream"));
     }
 }

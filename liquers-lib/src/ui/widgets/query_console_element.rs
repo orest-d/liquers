@@ -75,15 +75,15 @@ use liquers_core::value::ValueInterface;
 
 use crate::ui::app_state::AppState;
 use crate::ui::editor::{
-    EditorCommand, EditorEffect, EditorKind, EditorMode, EditorState, EditorTree, EditorView, NodePath,
-    UpdateMode,
+    EditorCommand, EditorEffect, EditorKind, EditorMode, EditorState, EditorTree, EditorView,
+    NodePath, UpdateMode,
 };
-use crate::ui::theme::Density;
 use crate::ui::element::{UIElement, UpdateMessage, UpdateResponse};
 use crate::ui::event::{UIEvent, UIEventKind};
 use crate::ui::handle::UIHandle;
-use crate::ui::split::SplitLayout;
 use crate::ui::message::AppMessage;
+use crate::ui::split::SplitLayout;
+use crate::ui::theme::Density;
 use crate::ui::ui_context::UIContext;
 use crate::ui::widgets::value_display::{DisplayTimer, SnapshotOutcome, ValueDisplay};
 use crate::utils::NextPreset;
@@ -332,7 +332,8 @@ impl QueryConsoleElement {
     /// Whether ✓ has something to apply: the text differs from the query last evaluated, or that
     /// query's asset changed upstream (AC-13, AC-19).
     pub fn check_mark_enabled(&self) -> bool {
-        self.display.is_changed_upstream() || self.display.requested() != Some(self.query_text.as_str())
+        self.display.is_changed_upstream()
+            || self.display.requested() != Some(self.query_text.as_str())
     }
 
     /// The shown value and the evaluation awaited.
@@ -435,7 +436,9 @@ impl QueryConsoleElement {
             .and_then(EditorState::value)
             .and_then(|v| v.try_into_query().ok())
             .map(|q| q.encode());
-        let wanted = liquers_core::parse::parse_query(&text).ok().map(|q| q.encode());
+        let wanted = liquers_core::parse::parse_query(&text)
+            .ok()
+            .map(|q| q.encode());
         if current.is_some() && current == wanted {
             return;
         }
@@ -463,7 +466,11 @@ impl QueryConsoleElement {
     /// Applies edits made in the Parameters panel: each accepted edit rewrites the query text at
     /// once. In Apply immediately the text is evaluated after [`DEBOUNCE_MS`] of quiet (AC-1);
     /// On demand it waits for ✓ (AC-8). Returns whether the text changed.
-    pub fn apply_parameter_commands(&mut self, commands: Vec<EditorCommand>, ctx: &UIContext) -> bool {
+    pub fn apply_parameter_commands(
+        &mut self,
+        commands: Vec<EditorCommand>,
+        ctx: &UIContext,
+    ) -> bool {
         if commands.is_empty() || self.parameters_tree(ctx).is_none() {
             return false;
         }
@@ -567,7 +574,10 @@ impl QueryConsoleElement {
     fn request(&mut self, query: &str, ctx: &UIContext) {
         let generation = self.display.request(query, false);
         if let Some(handle) = self.handle {
-            ctx.send_message(AppMessage::RequestAssetUpdates { handle, query: query.to_string() });
+            ctx.send_message(AppMessage::RequestAssetUpdates {
+                handle,
+                query: query.to_string(),
+            });
             for timer in [DisplayTimer::Quiet, DisplayTimer::Slow] {
                 crate::ui::schedule_event(
                     ctx,
@@ -610,7 +620,11 @@ impl QueryConsoleElement {
             if generation != self.display.generation() {
                 return UpdateResponse::Unchanged;
             }
-            let query = self.display.requested().unwrap_or(&self.query_text).to_string();
+            let query = self
+                .display
+                .requested()
+                .unwrap_or(&self.query_text)
+                .to_string();
             if let (Some(handle), false) = (self.handle, query.is_empty()) {
                 ctx.send_message(AppMessage::RequestAssetUpdates { handle, query });
             }
@@ -640,7 +654,9 @@ impl QueryConsoleElement {
         match &event.kind {
             UIEventKind::Submit => self.on_apply_event(event, ctx),
             UIEventKind::Named(name) if name == UPDATE_EVENT => self.on_apply_event(event, ctx),
-            UIEventKind::Named(name) if name == crate::ui::TIMER_EVENT => self.on_timer_event(event, ctx),
+            UIEventKind::Named(name) if name == crate::ui::TIMER_EVENT => {
+                self.on_timer_event(event, ctx)
+            }
             UIEventKind::Named(name) if name == crate::ui::editor::PREVIEW_END_EVENT => {
                 // The editor this console follows dropped or applied its preview: show the
                 // console's own query again (AC-17).
@@ -661,7 +677,11 @@ impl QueryConsoleElement {
                 }
             }
             UIEventKind::Named(name) if name == UNDO_EVENT || name == REDO_EVENT => {
-                let command = if name == UNDO_EVENT { EditorCommand::Undo } else { EditorCommand::Redo };
+                let command = if name == UNDO_EVENT {
+                    EditorCommand::Undo
+                } else {
+                    EditorCommand::Redo
+                };
                 if self.apply_parameter_commands(vec![command], ctx) {
                     UpdateResponse::NeedsRepaint
                 } else {
@@ -745,7 +765,12 @@ impl QueryConsoleElement {
     fn apply_panel(&mut self, commands: Vec<EditorCommand>, ctx: &UIContext) -> UpdateResponse {
         let commands: Vec<EditorCommand> = commands
             .into_iter()
-            .filter(|c| !matches!(c, EditorCommand::SetText(_) | EditorCommand::SetUpdateMode(_)))
+            .filter(|c| {
+                !matches!(
+                    c,
+                    EditorCommand::SetText(_) | EditorCommand::SetUpdateMode(_)
+                )
+            })
             .collect();
         if commands.is_empty() {
             return UpdateResponse::Unchanged;
@@ -817,7 +842,10 @@ impl QueryConsoleElement {
     /// Returns the error location available to the egui query layouter, if any: the typed
     /// text's, else the evaluation's.
     fn error_position(&self) -> Option<&liquers_core::query::Position> {
-        self.typed_error.as_ref().or(self.display.error()).map(|error| &error.position)
+        self.typed_error
+            .as_ref()
+            .or(self.display.error())
+            .map(|error| &error.position)
     }
 
     /// Render the single-row toolbar.
@@ -881,7 +909,12 @@ impl QueryConsoleElement {
                     .and_then(|s| s.cursor.char_range())
                     .map(|r| r.primary.index.0);
                 if let Some(chars) = cursor {
-                    let offset = self.query_text.char_indices().nth(chars).map(|(b, _)| b).unwrap_or(self.query_text.len());
+                    let offset = self
+                        .query_text
+                        .char_indices()
+                        .nth(chars)
+                        .map(|(b, _)| b)
+                        .unwrap_or(self.query_text.len());
                     self.jump_to_editor(offset, ctx);
                 }
             }
@@ -910,7 +943,10 @@ impl QueryConsoleElement {
                         .on_hover_text("Apply the query (Enter)")
                         .clicked()
                     {
-                        self.handle_ui_event(&UIEvent::new(UIEventKind::Named(UPDATE_EVENT.into())), ctx);
+                        self.handle_ui_event(
+                            &UIEvent::new(UIEventKind::Named(UPDATE_EVENT.into())),
+                            ctx,
+                        );
                     }
                 }
             }
@@ -930,11 +966,17 @@ impl QueryConsoleElement {
             // Undo and Redo of the panel's edits (AC-10).
             let (can_undo, can_redo) = (self.can_undo(), self.can_redo());
             let undo = ui
-                .add_enabled(can_undo, egui::Button::new(glyph("arrow-u-up-left", "\u{21B6}")).frame(false))
+                .add_enabled(
+                    can_undo,
+                    egui::Button::new(glyph("arrow-u-up-left", "\u{21B6}")).frame(false),
+                )
                 .on_hover_text("Undo (Ctrl+Z)")
                 .clicked();
             let redo = ui
-                .add_enabled(can_redo, egui::Button::new(glyph("arrow-u-up-right", "\u{21B7}")).frame(false))
+                .add_enabled(
+                    can_redo,
+                    egui::Button::new(glyph("arrow-u-up-right", "\u{21B7}")).frame(false),
+                )
                 .on_hover_text("Redo (Ctrl+Shift+Z)")
                 .clicked();
             if undo {
@@ -1009,7 +1051,10 @@ impl QueryConsoleElement {
         // Undo / Redo keys while no text field has focus (the panel's fields handle their own).
         if ui.ctx().memory(|m| m.focused().is_none()) {
             let undo = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Z);
-            let redo = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+            let redo = egui::KeyboardShortcut::new(
+                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                egui::Key::Z,
+            );
             if ui.input_mut(|i| i.consume_shortcut(&redo)) {
                 self.apply_parameter_commands(vec![EditorCommand::Redo], ctx);
             } else if ui.input_mut(|i| i.consume_shortcut(&undo)) {
@@ -1019,7 +1064,11 @@ impl QueryConsoleElement {
         // The typed text's error (AC-14), then the status bar (AC-4, AC-21, AC-22).
         if let Some(error) = &self.typed_error {
             let danger = crate::egui::theme::color(palette.state.danger);
-            ui.label(egui::RichText::new(format!("Not applied: {error}")).small().color(danger));
+            ui.label(
+                egui::RichText::new(format!("Not applied: {error}"))
+                    .small()
+                    .color(danger),
+            );
         }
         if let Some(line) = self.display.status_line() {
             ui.horizontal(|ui| {
@@ -1049,7 +1098,15 @@ impl QueryConsoleElement {
         let (mode, density) = (self.mode, self.density());
         let output = ui
             .push_id("lq-console-parameters", |ui| {
-                crate::egui::editor::show_editor(ui, &tree, &mut view, mode, density, &theme, Some(ctx))
+                crate::egui::editor::show_editor(
+                    ui,
+                    &tree,
+                    &mut view,
+                    mode,
+                    density,
+                    &theme,
+                    Some(ctx),
+                )
             })
             .inner;
         self.parameters_view = view;
@@ -1062,10 +1119,12 @@ impl QueryConsoleElement {
             let text = &self.query_text;
             let char_of = |b: usize| text.char_indices().take_while(|(i, _)| *i < b).count();
             let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
-            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
-                egui::text::CCursor::new(char_of(range.start)),
-                egui::text::CCursor::new(char_of(range.end)),
-            )));
+            state
+                .cursor
+                .set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(char_of(range.start)),
+                    egui::text::CCursor::new(char_of(range.end)),
+                )));
             state.store(ui.ctx(), id);
             ui.ctx().memory_mut(|m| m.request_focus(id));
         }
@@ -1079,7 +1138,9 @@ impl QueryConsoleElement {
         let theme = ctx.theme();
         let preview = crate::egui::theme::color(theme.theme.palette(theme.mode).state.preview);
         let frame = if self.display.is_preview() {
-            egui::Frame::new().stroke(egui::Stroke::new(2.0, preview)).inner_margin(egui::Margin::same(4))
+            egui::Frame::new()
+                .stroke(egui::Stroke::new(2.0, preview))
+                .inner_margin(egui::Margin::same(4))
         } else {
             egui::Frame::new()
         };
@@ -1103,21 +1164,23 @@ impl QueryConsoleElement {
                 return;
             }
         }
-        egui::ScrollArea::vertical().id_salt("lq-console-value-scroll").show(ui, |ui| {
-            if data_view {
-                // If value is a UIElement, render it with show_in_egui
-                if let Some(element) = self.display.ui_element_mut() {
-                    element.show_in_egui(ui, ctx, app_state);
-                } else if let Some(value) = self.display.value() {
-                    use crate::egui::UIValueExtension;
-                    let val: &Value = value.as_ref();
-                    val.show(ui);
+        egui::ScrollArea::vertical()
+            .id_salt("lq-console-value-scroll")
+            .show(ui, |ui| {
+                if data_view {
+                    // If value is a UIElement, render it with show_in_egui
+                    if let Some(element) = self.display.ui_element_mut() {
+                        element.show_in_egui(ui, ctx, app_state);
+                    } else if let Some(value) = self.display.value() {
+                        use crate::egui::UIValueExtension;
+                        let val: &Value = value.as_ref();
+                        val.show(ui);
+                    }
+                } else {
+                    // Metadata pane
+                    self.show_metadata_pane(ui);
                 }
-            } else {
-                // Metadata pane
-                self.show_metadata_pane(ui);
-            }
-        });
+            });
     }
 
     /// Render the scrollable metadata pane.
@@ -1146,7 +1209,11 @@ impl QueryConsoleElement {
     }
 
     /// A snapshot pushed by the runner.
-    fn on_asset_update(&mut self, snapshot: &crate::ui::message::AssetSnapshot, ctx: &UIContext) -> UpdateResponse {
+    fn on_asset_update(
+        &mut self,
+        snapshot: &crate::ui::message::AssetSnapshot,
+        ctx: &UIContext,
+    ) -> UpdateResponse {
         let before = self.display.requested().map(str::to_string);
         let outcome = self.display.on_snapshot(snapshot);
         match outcome {
@@ -1175,12 +1242,18 @@ impl QueryConsoleElement {
             // A dependency changed: recalculate, or wait for ✓ (AC-19).
             match self.update_mode() {
                 UpdateMode::ApplyImmediately => {
-                    let query = self.display.requested().map(str::to_string).unwrap_or_else(|| self.query_text.clone());
+                    let query = self
+                        .display
+                        .requested()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| self.query_text.clone());
                     if !query.is_empty() {
                         self.request(&query, ctx);
                     }
                 }
-                UpdateMode::OnDemand | UpdateMode::LivePreview => self.display.mark_changed_upstream(),
+                UpdateMode::OnDemand | UpdateMode::LivePreview => {
+                    self.display.mark_changed_upstream()
+                }
             }
         }
         UpdateResponse::NeedsRepaint
@@ -1291,9 +1364,11 @@ impl UIElement for QueryConsoleElement {
                     },
                 );
             } else if panes.editor {
-                egui::ScrollArea::vertical().id_salt("lq-console-editor-scroll").show(ui, |ui| {
-                    self.show_editor_panel(ui, ctx);
-                });
+                egui::ScrollArea::vertical()
+                    .id_salt("lq-console-editor-scroll")
+                    .show(ui, |ui| {
+                        self.show_editor_panel(ui, ctx);
+                    });
             } else {
                 self.show_content(ui, ctx, app_state);
             }
@@ -1312,16 +1387,17 @@ impl UIElement for QueryConsoleElement {
         let hid = self.handle().map(|h| h.0).unwrap_or(0);
         let input_id = format!("qc-input-{}", hid);
         let named = |name: &str| event_attr(&UIEventKind::Named(name.to_string()));
-        let icon_button = |icon: &str, fallback: &str, event: &str, title: &str, class: &str, enabled: bool| {
-            format!(
-                "<button type=\"button\" class=\"{}\" title=\"{}\"{}{}>{}</button>",
-                escape_html(class),
-                escape_html(title),
-                if enabled { "" } else { " disabled" },
-                named(event),
-                ph_html(icon, fallback)
-            )
-        };
+        let icon_button =
+            |icon: &str, fallback: &str, event: &str, title: &str, class: &str, enabled: bool| {
+                format!(
+                    "<button type=\"button\" class=\"{}\" title=\"{}\"{}{}>{}</button>",
+                    escape_html(class),
+                    escape_html(title),
+                    if enabled { "" } else { " disabled" },
+                    named(event),
+                    ph_html(icon, fallback)
+                )
+            };
 
         // Toolbar: the query input is field `query`; Enter in it sends a `Submit` UI event and ✓
         // a `qc:update`, both carrying the typed text (AC-12, AC-13).
@@ -1334,12 +1410,20 @@ impl UIElement for QueryConsoleElement {
             "\u{2713}",
             UPDATE_EVENT,
             "Apply the query (Enter)",
-            if pending { "lq-go lq-qc-check lq-ed-pending-check" } else { "lq-go lq-qc-check" },
+            if pending {
+                "lq-go lq-qc-check lq-ed-pending-check"
+            } else {
+                "lq-go lq-qc-check"
+            },
             true,
         );
         let mut modes = String::from("<span class=\"lq-qc-modes\">");
         for mode in CONSOLE_MODES {
-            let class = if mode == self.update_mode() { "lq-qc-mode lq-mode-on" } else { "lq-qc-mode" };
+            let class = if mode == self.update_mode() {
+                "lq-qc-mode lq-mode-on"
+            } else {
+                "lq-qc-mode"
+            };
             modes.push_str(&icon_button(
                 mode.icon(),
                 mode.label(),
@@ -1350,8 +1434,22 @@ impl UIElement for QueryConsoleElement {
             ));
         }
         modes.push_str("</span>");
-        let undo = icon_button("arrow-u-up-left", "\u{21B6}", UNDO_EVENT, "Undo", "lq-qc-undo", self.can_undo());
-        let redo = icon_button("arrow-u-up-right", "\u{21B7}", REDO_EVENT, "Redo", "lq-qc-redo", self.can_redo());
+        let undo = icon_button(
+            "arrow-u-up-left",
+            "\u{21B6}",
+            UNDO_EVENT,
+            "Undo",
+            "lq-qc-undo",
+            self.can_undo(),
+        );
+        let redo = icon_button(
+            "arrow-u-up-right",
+            "\u{21B7}",
+            REDO_EVENT,
+            "Redo",
+            "lq-qc-redo",
+            self.can_redo(),
+        );
         let toolbar = format!(
             "<div class=\"lq-qc-toolbar\"><input id=\"{}\" class=\"lq-query-input\" value=\"{}\"{}{}/>{}{}{}{}<button type=\"button\" class=\"lq-qc-params{}\" title=\"Edit the query\" aria-label=\"Edit the query\"{}>\u{270E}</button>{}</div>",
             input_id,
@@ -1382,14 +1480,15 @@ impl UIElement for QueryConsoleElement {
             ));
         }
         if let Some(line) = self.display.status_line() {
-            let switch = if line.suggest_on_demand && self.update_mode() == UpdateMode::ApplyImmediately {
-                format!(
+            let switch =
+                if line.suggest_on_demand && self.update_mode() == UpdateMode::ApplyImmediately {
+                    format!(
                     "<button type=\"button\" class=\"lq-qc-switch\"{}>Switch to On demand</button>",
                     named(&format!("{MODE_EVENT}{}", UpdateMode::OnDemand.name()))
                 )
-            } else {
-                String::new()
-            };
+                } else {
+                    String::new()
+                };
             status.push_str(&format!(
                 "<div class=\"lq-status-bar{}\"><span>{}</span>{}</div>",
                 if line.preview { " lq-ed-preview" } else { "" },
@@ -1441,9 +1540,18 @@ impl UIElement for QueryConsoleElement {
         }
 
         // The editor and the value, split (design `editor-preview-split`).
-        let value = format!("<div class=\"{}\">{}{}</div>", content_class, error, content);
-        let body = crate::ui::split::Panes { editor: !parameters.is_empty(), ..self.panes() };
-        let body = crate::ui::split::Panes { preview: body.preview || !body.editor, ..body };
+        let value = format!(
+            "<div class=\"{}\">{}{}</div>",
+            content_class, error, content
+        );
+        let body = crate::ui::split::Panes {
+            editor: !parameters.is_empty(),
+            ..self.panes()
+        };
+        let body = crate::ui::split::Panes {
+            preview: body.preview || !body.editor,
+            ..body
+        };
         format!(
             "<div id=\"{}\" class=\"lq-element lq-QueryConsoleElement\">{}{}<div class=\"lq-qc-body\">{}</div></div>",
             dom_id,
@@ -1458,9 +1566,9 @@ impl UIElement for QueryConsoleElement {
 mod tests {
     use super::*;
     use crate::ui::app_state::DirectAppState;
+    use crate::ui::editor::FocusTarget;
     use crate::ui::message::{app_message_channel, AssetSnapshot};
     use liquers_core::assets::AssetNotificationMessage;
-    use crate::ui::editor::FocusTarget;
 
     fn create_test_context() -> (UIContext, crate::ui::message::AppMessageReceiver) {
         let (tx, rx) = app_message_channel();
@@ -1835,7 +1943,8 @@ mod tests {
     fn test_asset_update_expired_resubmits_without_invalidating_value() {
         let mut c = QueryConsoleElement::new("C".to_string(), "q".to_string());
         c.set_handle(UIHandle(7));
-        c.display.set_value("q", Some(Arc::new(Value::from("keep"))));
+        c.display
+            .set_value("q", Some(Arc::new(Value::from("keep"))));
         let (ctx, mut rx) = create_test_context();
         let snapshot = AssetSnapshot {
             value: None,
@@ -1966,7 +2075,11 @@ mod tests {
         assert!(!tree.text_editable && tree.hide_text && tree.has_filename);
         let path = tree.nodes[tree.last_action().expect("head")].path().clone();
         let changed = c.apply_parameter_commands(
-            vec![EditorCommand::SetField { path: path.clone(), arg: "n".into(), text: "7".into() }],
+            vec![EditorCommand::SetField {
+                path: path.clone(),
+                arg: "n".into(),
+                text: "7".into(),
+            }],
             &ctx,
         );
         assert!(changed);
@@ -1974,7 +2087,10 @@ mod tests {
         assert!(rx.try_recv().is_err(), "nothing is submitted");
         // A second edit after the first is written applies too.
         c.apply_parameter_commands(
-            vec![EditorCommand::Reset { path, arg: "n".into() }],
+            vec![EditorCommand::Reset {
+                path,
+                arg: "n".into(),
+            }],
             &ctx,
         );
         assert_eq!(c.query_text, "-R/a.csv/-/head");
@@ -1996,10 +2112,16 @@ mod tests {
         assert_eq!(c.density(), Density::Compact);
 
         let toggle = UIEvent::new(UIEventKind::Named("qc:params".into()));
-        assert_eq!(c.update(&UpdateMessage::UI(toggle), &ctx), UpdateResponse::NeedsRepaint);
+        assert_eq!(
+            c.update(&UpdateMessage::UI(toggle), &ctx),
+            UpdateResponse::NeedsRepaint
+        );
         assert!(c.show_parameters());
         let advanced = UIEvent::new(UIEventKind::Named("ed:mode::advanced".into()));
-        assert_eq!(c.update(&UpdateMessage::UI(advanced), &ctx), UpdateResponse::NeedsRepaint);
+        assert_eq!(
+            c.update(&UpdateMessage::UI(advanced), &ctx),
+            UpdateResponse::NeedsRepaint
+        );
         assert_eq!(c.mode(), EditorMode::Advanced);
         assert!(rx.try_recv().is_err(), "switching the mode submits nothing");
 
@@ -2021,7 +2143,10 @@ mod tests {
         let simple = UIEvent::new(UIEventKind::Named("ed:mode::simple".into()))
             .with_field(&field, Value::from("11".to_string()));
         c.update(&UpdateMessage::UI(simple), &ctx);
-        assert_eq!((c.mode(), c.query_text.as_str()), (EditorMode::Simple, "-R/a.csv/-/head-11"));
+        assert_eq!(
+            (c.mode(), c.query_text.as_str()),
+            (EditorMode::Simple, "-R/a.csv/-/head-11")
+        );
         c.set_mode(EditorMode::Advanced);
 
         // Go submits the query input even while a panel field holds an uncommitted edit.
@@ -2035,10 +2160,20 @@ mod tests {
         #[cfg(feature = "webui")]
         {
             let html = c.render_web(&DirectAppState::new());
-            assert!(html.contains("data-lq-mode=\"advanced\"") && html.contains("data-lq-density=\"compact\""), "{html}");
-            assert!(html.contains("data-lq-event=\"qc:apply\""), "panel fields send qc:apply: {html}");
+            assert!(
+                html.contains("data-lq-mode=\"advanced\"")
+                    && html.contains("data-lq-density=\"compact\""),
+                "{html}"
+            );
+            assert!(
+                html.contains("data-lq-event=\"qc:apply\""),
+                "panel fields send qc:apply: {html}"
+            );
             let panel = &html[html.find("lq-editor").expect("panel")..];
-            assert!(!panel.contains("data-lq-event=\"submit\""), "the panel sends no console Submit");
+            assert!(
+                !panel.contains("data-lq-event=\"submit\""),
+                "the panel sends no console Submit"
+            );
         }
         let json = serde_json::to_value(&c).expect("json");
         let back: QueryConsoleElement = serde_json::from_value(json).expect("back");
@@ -2048,8 +2183,8 @@ mod tests {
     /// An empty query can be built in the panel: it offers "Add key…" and "Add action…".
     #[test]
     fn empty_query_offers_a_key_and_an_action() {
-        use liquers_core::command_metadata::{CommandKey, CommandMetadata};
         use crate::ui::editor::NewElement;
+        use liquers_core::command_metadata::{CommandKey, CommandMetadata};
         let mut cmr = CommandMetadataRegistry::new();
         cmr.add_command(&CommandMetadata::new("head"));
         let (ctx, _rx) = create_test_context();
@@ -2066,16 +2201,30 @@ mod tests {
         let commands = EditorView::from_ui_event(&add_key, &tree);
         assert_eq!(
             commands,
-            [EditorCommand::Insert { path: NodePath::element(0), element: NewElement::Resource(String::new()) }]
+            [EditorCommand::Insert {
+                path: NodePath::element(0),
+                element: NewElement::Resource(String::new())
+            }]
         );
         assert!(c.apply_parameter_commands(commands, &ctx));
         assert_eq!(c.query_text, "-R");
         let tree = c.parameters_tree(&ctx).expect("tree");
-        assert!(!crate::ui::editor::offers_key(&tree), "a query with a key offers no second one");
+        assert!(
+            !crate::ui::editor::offers_key(&tree),
+            "a query with a key offers no second one"
+        );
         let path = tree.nodes[0].path().clone();
-        assert!(c.apply_parameter_commands(vec![EditorCommand::SetKey { path, key: "data".into() }], &ctx));
         assert!(c.apply_parameter_commands(
-            vec![EditorCommand::Append(NewElement::Action(CommandKey::new_name("head")))],
+            vec![EditorCommand::SetKey {
+                path,
+                key: "data".into()
+            }],
+            &ctx
+        ));
+        assert!(c.apply_parameter_commands(
+            vec![EditorCommand::Append(NewElement::Action(
+                CommandKey::new_name("head")
+            ))],
             &ctx
         ));
         assert_eq!(c.query_text, "-R/data/-/head");
@@ -2089,7 +2238,10 @@ mod tests {
             let html = c.render_web(&DirectAppState::new());
             assert!(html.contains("data-lq-event=\"ed:addkey::\""), "{html}");
             assert!(html.contains("Add action"), "{html}");
-            assert!(!html.contains("lq-ed-filename"), "the console shows the filename in its query: {html}");
+            assert!(
+                !html.contains("lq-ed-filename"),
+                "the console shows the filename in its query: {html}"
+            );
         }
     }
 
@@ -2111,13 +2263,18 @@ mod tests {
         let mut c = QueryConsoleElement::new("C".to_string(), text.to_string());
         c.set_handle(UIHandle(1));
         let tree = c.parameters_tree(&ctx).expect("tree");
-        assert!(tree.hide_text, "the console shows the query; the panel does not repeat it");
+        assert!(
+            tree.hide_text,
+            "the console shows the query; the panel does not repeat it"
+        );
 
         // The last action: the panel opens in Simple mode, on its field.
         assert!(c.jump_to_editor(text.rfind('2').expect("2"), &ctx));
         assert!(c.show_parameters());
         assert_eq!(c.mode(), EditorMode::Simple);
-        assert!(matches!(&c.parameters_view.focus, Some(FocusTarget::Field { arg, .. }) if arg == "n"));
+        assert!(
+            matches!(&c.parameters_view.focus, Some(FocusTarget::Field { arg, .. }) if arg == "n")
+        );
 
         // Another action: Advanced mode, that step open and the rest collapsed.
         assert!(c.jump_to_editor(text.find('3').expect("3"), &ctx));
@@ -2135,11 +2292,26 @@ mod tests {
         #[cfg(feature = "webui")]
         {
             let html = c.render_web(&DirectAppState::new());
-            assert!(html.contains("lq-split-editor") && html.contains("lq-split-handle") && html.contains("lq-qc-body"), "{html}");
-            assert!(!html.contains(">Parameters<"), "an icon button, not a Parameters label: {html}");
-            assert_eq!(html.matches("<details open class=\"lq-card\"").count(), 1, "{html}");
+            assert!(
+                html.contains("lq-split-editor")
+                    && html.contains("lq-split-handle")
+                    && html.contains("lq-qc-body"),
+                "{html}"
+            );
+            assert!(
+                !html.contains(">Parameters<"),
+                "an icon button, not a Parameters label: {html}"
+            );
+            assert_eq!(
+                html.matches("<details open class=\"lq-card\"").count(),
+                1,
+                "{html}"
+            );
             let panel = &html[html.find("lq-editor").expect("panel")..];
-            assert!(!panel.contains("lq-query"), "the panel does not repeat the query: {panel}");
+            assert!(
+                !panel.contains("lq-query"),
+                "the panel does not repeat the query: {panel}"
+            );
         }
     }
 
@@ -2273,14 +2445,26 @@ mod tests {
     }
 
     /// A console on `-R/a.csv/-/head-3`, its first evaluation received and settled.
-    fn settled_console(mode: UpdateMode) -> (QueryConsoleElement, UIContext, crate::ui::message::AppMessageReceiver) {
+    fn settled_console(
+        mode: UpdateMode,
+    ) -> (
+        QueryConsoleElement,
+        UIContext,
+        crate::ui::message::AppMessageReceiver,
+    ) {
         let (ctx, mut rx) = create_test_context();
         let ctx = ctx.with_command_registry(Arc::new(head_registry()));
         let mut c = QueryConsoleElement::new("C".to_string(), "-R/a.csv/-/head-3".to_string());
         c.set_update_mode(mode);
         c.init(UIHandle(1), &ctx).expect("init");
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-3"));
-        c.update(&UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-3", "three")), &ctx);
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-3")
+        );
+        c.update(
+            &UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-3", "three")),
+            &ctx,
+        );
         (c, ctx, rx)
     }
 
@@ -2298,7 +2482,14 @@ mod tests {
     fn set_n(c: &mut QueryConsoleElement, ctx: &UIContext, n: &str) -> bool {
         let tree = c.parameters_tree(ctx).expect("tree");
         let path = tree.nodes[tree.last_action().expect("head")].path().clone();
-        c.apply_parameter_commands(vec![EditorCommand::SetField { path, arg: "n".into(), text: n.into() }], ctx)
+        c.apply_parameter_commands(
+            vec![EditorCommand::SetField {
+                path,
+                arg: "n".into(),
+                text: n.into(),
+            }],
+            ctx,
+        )
     }
 
     fn named(name: &str) -> UIEvent {
@@ -2317,20 +2508,54 @@ mod tests {
         assert!(set_n(&mut c, &ctx, "7"));
         assert!(set_n(&mut c, &ctx, "8"));
         assert_eq!(c.query_text, "-R/a.csv/-/head-8");
-        assert_eq!(requested_query(&mut rx), None, "nothing before the debounce");
+        assert_eq!(
+            requested_query(&mut rx),
+            None,
+            "nothing before the debounce"
+        );
         // The first edit's timer is stale.
         c.update(&debounce_timer(1), &ctx);
         assert_eq!(requested_query(&mut rx), None);
         c.update(&debounce_timer(2), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-8"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-8")
+        );
         assert_eq!(requested_query(&mut rx), None, "one request for the burst");
-        assert_eq!(c.display.value().and_then(|v| v.try_into_string().ok()).as_deref(), Some("three"));
+        assert_eq!(
+            c.display
+                .value()
+                .and_then(|v| v.try_into_string().ok())
+                .as_deref(),
+            Some("three")
+        );
         // A snapshot of the old query, arriving late, is ignored (AC-6).
-        c.update(&UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-3", "late")), &ctx);
-        assert_eq!(c.display.value().and_then(|v| v.try_into_string().ok()).as_deref(), Some("three"));
-        c.update(&UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-8", "eight")), &ctx);
-        assert_eq!(c.display.value().and_then(|v| v.try_into_string().ok()).as_deref(), Some("eight"));
-        assert!(c.display.status_line().is_none(), "a fast result shows no status bar");
+        c.update(
+            &UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-3", "late")),
+            &ctx,
+        );
+        assert_eq!(
+            c.display
+                .value()
+                .and_then(|v| v.try_into_string().ok())
+                .as_deref(),
+            Some("three")
+        );
+        c.update(
+            &UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-8", "eight")),
+            &ctx,
+        );
+        assert_eq!(
+            c.display
+                .value()
+                .and_then(|v| v.try_into_string().ok())
+                .as_deref(),
+            Some("eight")
+        );
+        assert!(
+            c.display.status_line().is_none(),
+            "a fast result shows no status bar"
+        );
     }
 
     /// AC-8, AC-13: On demand, a panel edit rewrites the text and waits for ✓.
@@ -2342,9 +2567,16 @@ mod tests {
         assert_eq!(c.query_text, "-R/a.csv/-/head-7");
         assert!(c.check_mark_enabled());
         c.update(&debounce_timer(c.debounce), &ctx);
-        assert_eq!(requested_query(&mut rx), None, "On demand evaluates nothing by itself");
+        assert_eq!(
+            requested_query(&mut rx),
+            None,
+            "On demand evaluates nothing by itself"
+        );
         c.update(&UpdateMessage::UI(named(UPDATE_EVENT)), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-7"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-7")
+        );
         assert!(!c.check_mark_enabled());
         // The mode control switches; a console has no Live preview.
         c.update(&UpdateMessage::UI(named("qc:mode::immediate")), &ctx);
@@ -2355,7 +2587,8 @@ mod tests {
         assert_eq!(json["update_mode"], "immediate");
         let mut back: QueryConsoleElement = serde_json::from_value(json).expect("back");
         back.set_update_mode(UpdateMode::OnDemand);
-        let back: QueryConsoleElement = serde_json::from_value(serde_json::to_value(&back).expect("json")).expect("back");
+        let back: QueryConsoleElement =
+            serde_json::from_value(serde_json::to_value(&back).expect("json")).expect("back");
         assert_eq!(back.update_mode(), UpdateMode::OnDemand);
     }
 
@@ -2366,14 +2599,29 @@ mod tests {
         c.set_show_parameters(true);
         let tree = c.parameters_tree(&ctx).expect("tree");
         assert!(tree.host_controls && tree.hide_text && !tree.text_editable);
-        assert_eq!(tree.update_mode, UpdateMode::ApplyImmediately, "the panel's editor never holds edits");
+        assert_eq!(
+            tree.update_mode,
+            UpdateMode::ApplyImmediately,
+            "the panel's editor never holds edits"
+        );
         #[cfg(feature = "webui")]
         {
             let html = c.render_web(&DirectAppState::new());
             let panel = &html[html.find("lq-editor").expect("panel")..];
-            assert!(!panel.contains("ed:updatemode") && !panel.contains("lq-ed-check"), "{panel}");
-            assert_eq!(html.matches("data-lq-event=\"qc:update\"").count(), 1, "one ✓: {html}");
-            assert_eq!(html.matches("lq-qc-modes").count(), 1, "one mode control: {html}");
+            assert!(
+                !panel.contains("ed:updatemode") && !panel.contains("lq-ed-check"),
+                "{panel}"
+            );
+            assert_eq!(
+                html.matches("data-lq-event=\"qc:update\"").count(),
+                1,
+                "one ✓: {html}"
+            );
+            assert_eq!(
+                html.matches("lq-qc-modes").count(),
+                1,
+                "one mode control: {html}"
+            );
         }
     }
 
@@ -2384,15 +2632,28 @@ mod tests {
         c.update(&UpdateMessage::UI(submit_event("-R/a.csv/-/nosuch")), &ctx);
         assert_eq!(requested_query(&mut rx), None);
         assert!(c.typed_error().is_some());
-        assert_eq!(c.display.value().and_then(|v| v.try_into_string().ok()).as_deref(), Some("three"));
+        assert_eq!(
+            c.display
+                .value()
+                .and_then(|v| v.try_into_string().ok())
+                .as_deref(),
+            Some("three")
+        );
         c.update(&UpdateMessage::UI(submit_event("-R/a.csv/-/head-~")), &ctx);
-        assert_eq!(requested_query(&mut rx), None, "a parse error applies nothing");
+        assert_eq!(
+            requested_query(&mut rx),
+            None,
+            "a parse error applies nothing"
+        );
         assert!(c.typed_error().is_some());
         // Typed text is never applied by the debounce either.
         c.update(&debounce_timer(c.debounce), &ctx);
         assert_eq!(requested_query(&mut rx), None);
         c.update(&UpdateMessage::UI(submit_event("-R/a.csv/-/head-4")), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-4"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-4")
+        );
         assert!(c.typed_error().is_none());
         // The panel follows the applied text.
         let tree = c.parameters_tree(&ctx).expect("tree");
@@ -2414,7 +2675,11 @@ mod tests {
 
         let generation = c.display.generation();
         let quiet = UpdateMessage::UI(timer_event("quiet", generation));
-        assert_eq!(c.update(&quiet, &ctx), UpdateResponse::Unchanged, "settled: nothing to dim");
+        assert_eq!(
+            c.update(&quiet, &ctx),
+            UpdateResponse::Unchanged,
+            "settled: nothing to dim"
+        );
 
         c.volatile_pending = Some(generation);
         c.update(&UpdateMessage::UI(submit_event("-R/a.csv/-/head-4")), &ctx);
@@ -2431,12 +2696,22 @@ mod tests {
         // A frame: the panel's tree is asked for again.
         let tree = c.parameters_tree(&ctx).expect("tree");
         assert_eq!(tree.text, "-R/a.csv/-/head-7");
-        assert_eq!(c.update_mode(), UpdateMode::OnDemand, "the mode is not reset");
+        assert_eq!(
+            c.update_mode(),
+            UpdateMode::OnDemand,
+            "the mode is not reset"
+        );
         // Typing in the query field (not yet entered) does not reset the panel either.
         c.query_text.push_str("/x");
-        assert_eq!(c.parameters_tree(&ctx).expect("tree").text, "-R/a.csv/-/head-7");
+        assert_eq!(
+            c.parameters_tree(&ctx).expect("tree").text,
+            "-R/a.csv/-/head-7"
+        );
         assert!(set_n(&mut c, &ctx, "9"));
-        assert_eq!(c.query_text, "-R/a.csv/-/head-9", "a GUI edit replaces unentered typing");
+        assert_eq!(
+            c.query_text, "-R/a.csv/-/head-9",
+            "a GUI edit replaces unentered typing"
+        );
     }
 
     /// AC-10: Undo and Redo in the panel rewrite the text.
@@ -2455,7 +2730,10 @@ mod tests {
         // An undo is an edit like any other: it is evaluated after the debounce.
         c.update(&UpdateMessage::UI(named(UNDO_EVENT)), &ctx);
         c.update(&debounce_timer(c.debounce), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-7"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-7")
+        );
         // Undo history survives the evaluation.
         assert!(c.can_undo());
     }
@@ -2466,17 +2744,37 @@ mod tests {
     fn browse_lists_the_store() {
         let (mut c, ctx, mut rx) = settled_console(UpdateMode::ApplyImmediately);
         let _ = c.parameters_tree(&ctx);
-        c.apply_parameter_commands(vec![EditorCommand::Browse { path: NodePath::element(0), folder: "/data/".into() }], &ctx);
+        c.apply_parameter_commands(
+            vec![EditorCommand::Browse {
+                path: NodePath::element(0),
+                folder: "/data/".into(),
+            }],
+            &ctx,
+        );
         match rx.try_recv() {
             Ok(AppMessage::ListDirectory { handle, folder }) => {
                 assert_eq!((handle, folder.as_str()), (UIHandle(1), "data"));
             }
             other => panic!("Expected ListDirectory, got {other:?}"),
         }
-        let listing = crate::ui::editor::DirectoryListing { folder: "data".into(), entries: vec![], error: Some("empty".into()) };
-        assert_eq!(c.update(&UpdateMessage::Directory(listing), &ctx), UpdateResponse::NeedsRepaint);
-        let browser = c.parameters_tree(&ctx).expect("tree").browser.expect("browser");
-        assert_eq!(browser.listing.and_then(|l| l.error).as_deref(), Some("empty"));
+        let listing = crate::ui::editor::DirectoryListing {
+            folder: "data".into(),
+            entries: vec![],
+            error: Some("empty".into()),
+        };
+        assert_eq!(
+            c.update(&UpdateMessage::Directory(listing), &ctx),
+            UpdateResponse::NeedsRepaint
+        );
+        let browser = c
+            .parameters_tree(&ctx)
+            .expect("tree")
+            .browser
+            .expect("browser");
+        assert_eq!(
+            browser.listing.and_then(|l| l.error).as_deref(),
+            Some("empty")
+        );
     }
 
     /// AC-19: an expired asset is recalculated in Apply immediately and marked changed upstream
@@ -2493,7 +2791,10 @@ mod tests {
         };
         let (mut c, ctx, mut rx) = settled_console(UpdateMode::ApplyImmediately);
         c.update(&UpdateMessage::AssetUpdate(expired.clone()), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-3"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-3")
+        );
         assert!(!c.display.is_changed_upstream());
 
         let (mut c, ctx, mut rx) = settled_console(UpdateMode::OnDemand);
@@ -2502,7 +2803,10 @@ mod tests {
         assert!(c.display.is_changed_upstream() && c.display.is_dimmed());
         assert!(c.check_mark_enabled(), "✓ recalculates");
         c.update(&UpdateMessage::UI(named(UPDATE_EVENT)), &ctx);
-        assert_eq!(requested_query(&mut rx).as_deref(), Some("-R/a.csv/-/head-3"));
+        assert_eq!(
+            requested_query(&mut rx).as_deref(),
+            Some("-R/a.csv/-/head-3")
+        );
     }
 
     /// AC-4, AC-12, AC-21, AC-22: the browser shows ✓, the mode control, Undo, the status bar and
@@ -2533,10 +2837,19 @@ mod tests {
             }
             assert!(!html.contains("lq-value-preview"), "{html}");
             // Settled: no status bar, no dimming; ✓ becomes the lightning mark.
-            c.update(&UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-7", "seven")), &ctx);
+            c.update(
+                &UpdateMessage::AssetUpdate(ready("-R/a.csv/-/head-7", "seven")),
+                &ctx,
+            );
             let html = c.render_web(&DirectAppState::new());
-            assert!(!html.contains("lq-status-bar") && !html.contains("lq-value-stale"), "{html}");
-            assert!(html.contains("class=\"lq-go lq-qc-check\""), "nothing pending: a plain ✓: {html}");
+            assert!(
+                !html.contains("lq-status-bar") && !html.contains("lq-value-stale"),
+                "{html}"
+            );
+            assert!(
+                html.contains("class=\"lq-go lq-qc-check\""),
+                "nothing pending: a plain ✓: {html}"
+            );
             // A preview is framed (AC-22).
             let mut preview = ready("-R/a.csv/-/head-7", "p");
             preview.preview = true;
@@ -2555,22 +2868,61 @@ mod tests {
         use crate::ui::split::{Panes, SPLIT_EVENT};
         let mut c = QueryConsoleElement::new("C".to_string(), "-R/a.csv".to_string());
         let (ctx, _rx) = create_test_context();
-        assert_eq!(c.panes(), Panes { editor: false, preview: true }, "today's console");
-        c.update(&UpdateMessage::UI(UIEvent::new(UIEventKind::Named(VALUE_TOGGLE.into()))), &ctx);
+        assert_eq!(
+            c.panes(),
+            Panes {
+                editor: false,
+                preview: true
+            },
+            "today's console"
+        );
+        c.update(
+            &UpdateMessage::UI(UIEvent::new(UIEventKind::Named(VALUE_TOGGLE.into()))),
+            &ctx,
+        );
         assert!(c.show_parameters(), "hiding the value opens the editor");
-        assert_eq!(c.panes(), Panes { editor: true, preview: false });
-        c.update(&UpdateMessage::UI(UIEvent::new(UIEventKind::Named("qc:params".into()))), &ctx);
-        assert_eq!(c.panes(), Panes { editor: false, preview: true }, "closing the editor shows the value");
+        assert_eq!(
+            c.panes(),
+            Panes {
+                editor: true,
+                preview: false
+            }
+        );
+        c.update(
+            &UpdateMessage::UI(UIEvent::new(UIEventKind::Named("qc:params".into()))),
+            &ctx,
+        );
+        assert_eq!(
+            c.panes(),
+            Panes {
+                editor: false,
+                preview: true
+            },
+            "closing the editor shows the value"
+        );
         c.set_show_parameters(true);
-        assert_eq!(c.panes(), Panes { editor: true, preview: true });
-        let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from("500".to_string()));
-        assert_eq!(c.update(&UpdateMessage::UI(drag), &ctx), UpdateResponse::NeedsRepaint);
+        assert_eq!(
+            c.panes(),
+            Panes {
+                editor: true,
+                preview: true
+            }
+        );
+        let drag = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into()))
+            .with_field("size", Value::from("500".to_string()));
+        assert_eq!(
+            c.update(&UpdateMessage::UI(drag), &ctx),
+            UpdateResponse::NeedsRepaint
+        );
         assert_eq!(c.split().size, 500.0);
         #[cfg(feature = "webui")]
         {
             let html = c.render_web(&DirectAppState::new());
             // No registry here, so no editor to draw: the value fills the body.
-            assert!(html.contains("lq-split lq-split-left") && html.contains("lq-split-preview"), "{html}");
+            assert!(
+                html.contains("lq-split lq-split-left") && html.contains("lq-split-preview"),
+                "{html}"
+            );
             assert!(html.contains("lq-qc-value lq-mode-on") && !html.contains("lq-qc-value lq-mode-on\" title=\"Show or hide the value\" aria-label=\"Show or hide the value\" disabled"), "{html}");
         }
     }
@@ -2586,7 +2938,10 @@ mod tests {
         c.set_value_shown(false);
         let json = serde_json::to_value(&c).expect("json");
         let back: QueryConsoleElement = serde_json::from_value(json.clone()).expect("back");
-        assert_eq!(back.split(), &SplitLayout::new(SplitSide::Right).with_size(280.0));
+        assert_eq!(
+            back.split(),
+            &SplitLayout::new(SplitSide::Right).with_size(280.0)
+        );
         assert!(!back.value_shown());
         let mut old = json;
         for key in ["split", "value_hidden"] {

@@ -130,9 +130,11 @@ impl RowStatus {
             RowStatus::Error(_) => "error",
             RowStatus::Status(status) => match status {
                 Status::Ready | Status::Source | Status::Override | Status::Volatile => "ok",
-                Status::Submitted | Status::Dependencies | Status::Processing | Status::Storing | Status::Partial => {
-                    "busy"
-                }
+                Status::Submitted
+                | Status::Dependencies
+                | Status::Processing
+                | Status::Storing
+                | Status::Partial => "busy",
                 Status::Error | Status::Cancelled => "error",
                 Status::Expired => "stale",
                 Status::None | Status::Directory | Status::Recipe => "none",
@@ -313,7 +315,10 @@ pub struct MenuItem {
 /// The context menu of `row` (AC-19). `tree` adds the tree items; `writable` is false for a
 /// read-only panel; `exportable` is false where files cannot be saved (the browser).
 pub fn menu_items(row: &RecipeRow, tree: bool, writable: bool, exportable: bool) -> Vec<MenuItem> {
-    let no_file = row.filename.is_none().then(|| "The recipe has no filename".to_owned());
+    let no_file = row
+        .filename
+        .is_none()
+        .then(|| "The recipe has no filename".to_owned());
     let read_only = (!writable).then(|| "The recipes cannot be written".to_owned());
     let edit_block = no_file.clone().or(read_only.clone());
     let no_save = if exportable {
@@ -322,21 +327,47 @@ pub fn menu_items(row: &RecipeRow, tree: bool, writable: bool, exportable: bool)
         Some("Saving files is not available here".to_owned())
     };
     let mut items = vec![
-        MenuItem { action: MenuAction::View, disabled: no_file.clone() },
-        MenuItem { action: MenuAction::Metadata, disabled: no_file.clone() },
-        MenuItem { action: MenuAction::Edit, disabled: None },
-        MenuItem { action: MenuAction::Evaluate, disabled: no_file.clone() },
-        MenuItem { action: MenuAction::Rename, disabled: edit_block.clone() },
-        MenuItem { action: MenuAction::Duplicate, disabled: edit_block.clone() },
+        MenuItem {
+            action: MenuAction::View,
+            disabled: no_file.clone(),
+        },
+        MenuItem {
+            action: MenuAction::Metadata,
+            disabled: no_file.clone(),
+        },
+        MenuItem {
+            action: MenuAction::Edit,
+            disabled: None,
+        },
+        MenuItem {
+            action: MenuAction::Evaluate,
+            disabled: no_file.clone(),
+        },
+        MenuItem {
+            action: MenuAction::Rename,
+            disabled: edit_block.clone(),
+        },
+        MenuItem {
+            action: MenuAction::Duplicate,
+            disabled: edit_block.clone(),
+        },
     ];
     if tree {
-        items.push(MenuItem { action: MenuAction::AddChild, disabled: edit_block.clone() });
+        items.push(MenuItem {
+            action: MenuAction::AddChild,
+            disabled: edit_block.clone(),
+        });
         items.push(MenuItem {
             action: MenuAction::SetResult,
-            disabled: edit_block.clone().or_else(|| row.is_result.then(|| "It is the result".to_owned())),
+            disabled: edit_block
+                .clone()
+                .or_else(|| row.is_result.then(|| "It is the result".to_owned())),
         });
     }
-    items.push(MenuItem { action: MenuAction::SaveAs, disabled: no_save.clone() });
+    items.push(MenuItem {
+        action: MenuAction::SaveAs,
+        disabled: no_save.clone(),
+    });
     if row.formats.is_empty() {
         items.push(MenuItem {
             action: MenuAction::Export(String::new()),
@@ -346,10 +377,16 @@ pub fn menu_items(row: &RecipeRow, tree: bool, writable: bool, exportable: bool)
         });
     } else {
         for format in &row.formats {
-            items.push(MenuItem { action: MenuAction::Export(format.clone()), disabled: no_save.clone() });
+            items.push(MenuItem {
+                action: MenuAction::Export(format.clone()),
+                disabled: no_save.clone(),
+            });
         }
     }
-    items.push(MenuItem { action: MenuAction::Delete, disabled: edit_block });
+    items.push(MenuItem {
+        action: MenuAction::Delete,
+        disabled: edit_block,
+    });
     items
 }
 
@@ -380,7 +417,10 @@ fn finding_nodes(finding: &TreeFinding, list: &RecipeList) -> Vec<String> {
 }
 
 /// The findings of `report` by row id, each as `(message, is_error)`.
-pub fn findings_by_row(report: &TreeReport, list: &RecipeList) -> BTreeMap<String, Vec<(String, bool)>> {
+pub fn findings_by_row(
+    report: &TreeReport,
+    list: &RecipeList,
+) -> BTreeMap<String, Vec<(String, bool)>> {
     let mut out: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
     for (finding, error) in report
         .errors
@@ -389,7 +429,9 @@ pub fn findings_by_row(report: &TreeReport, list: &RecipeList) -> BTreeMap<Strin
         .chain(report.warnings.iter().map(|f| (f, false)))
     {
         for node in finding_nodes(finding, list) {
-            out.entry(node).or_default().push((finding.to_string(), error));
+            out.entry(node)
+                .or_default()
+                .push((finding.to_string(), error));
         }
     }
     out
@@ -413,7 +455,13 @@ impl RowSource<'_> {
     }
 
     /// The row of recipe `index` (outline) or of node `filename` with no recipe.
-    fn row(&self, id: String, filename: Option<&str>, index: Option<usize>, findings: &BTreeMap<String, Vec<(String, bool)>>) -> RecipeRow {
+    fn row(
+        &self,
+        id: String,
+        filename: Option<&str>,
+        index: Option<usize>,
+        findings: &BTreeMap<String, Vec<(String, bool)>>,
+    ) -> RecipeRow {
         let recipe = index.and_then(|i| self.list.recipes.get(i));
         let node = filename.and_then(|f| self.report.graph.nodes.get(f));
         let title = recipe
@@ -427,12 +475,17 @@ impl RowSource<'_> {
             None => id.clone(),
         };
         let info = filename.and_then(|f| self.assets.get(f));
-        let icon = match info.map(|i| i.unicode_icon.trim()).filter(|i| !i.is_empty()) {
+        let icon = match info
+            .map(|i| i.unicode_icon.trim())
+            .filter(|i| !i.is_empty())
+        {
             Some(icon) => icon.to_owned(),
             None => match recipe {
                 Some(r) => r.unicode_icon().trim().to_owned(),
                 None => match filename.and_then(|f| f.rsplit_once('.')) {
-                    Some((_, ext)) => liquers_core::icons::file_extension_to_unicode_icon(ext).trim().to_owned(),
+                    Some((_, ext)) => liquers_core::icons::file_extension_to_unicode_icon(ext)
+                        .trim()
+                        .to_owned(),
                     None => liquers_core::icons::DEFAULT_ICON.trim().to_owned(),
                 },
             },
@@ -455,7 +508,10 @@ impl RowSource<'_> {
             expandable: None,
             repeated: false,
             cycle: false,
-            formats: filename.and_then(|f| self.formats.get(f)).cloned().unwrap_or_default(),
+            formats: filename
+                .and_then(|f| self.formats.get(f))
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 
@@ -511,7 +567,15 @@ impl RowSource<'_> {
             }
         }
         for root in roots {
-            self.walk(&root, &mut Vec::new(), collapsed, &findings, &index_of, &mut seen, &mut rows);
+            self.walk(
+                &root,
+                &mut Vec::new(),
+                collapsed,
+                &findings,
+                &index_of,
+                &mut seen,
+                &mut rows,
+            );
         }
         rows
     }
@@ -534,7 +598,11 @@ impl RowSource<'_> {
         row.depth = path.len() - 1;
         row.repeated = !seen.insert(file.to_owned());
         row.cycle = cycle;
-        let children = if cycle { Vec::new() } else { self.report.graph.children(file) };
+        let children = if cycle {
+            Vec::new()
+        } else {
+            self.report.graph.children(file)
+        };
         let expanded = !collapsed.contains(&id);
         row.expandable = (!children.is_empty()).then_some(expanded);
         rows.push(row);

@@ -89,7 +89,10 @@ fn data_not_a_map(kind: NodeKind) -> Error {
 /// HTML escaping is on when the command's result is named as HTML.
 async fn html_escape<E: Environment<Value = Value>>(context: &Context<E>) -> Result<bool, Error> {
     let metadata = context.get_metadata().await?;
-    Ok(matches!(metadata.extension().as_deref(), Some("html" | "htm")))
+    Ok(matches!(
+        metadata.extension().as_deref(),
+        Some("html" | "htm")
+    ))
 }
 
 /// Renders the template given as `template`. The state is the bottom frame (and `{{.}}`), `data`

@@ -20,8 +20,7 @@ use liquers_macro::register_command;
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
 use liquers_lib::register_template_commands;
 use liquers_lib::template::{
-    render_top_level, ErrorMode, ExpandFormat, FrameData, FrameKind, RenderRequest,
-    TemplateSource,
+    render_top_level, ErrorMode, ExpandFormat, FrameData, FrameKind, RenderRequest, TemplateSource,
 };
 use liquers_lib::value::Value;
 
@@ -131,7 +130,10 @@ async fn top02_matches_the_command() -> Res {
     let by_command = text_of(&envref, "-R/templates/tricky.md/-/ns-template/expand").await?;
     let mut req = request(TRICKY);
     req.frames = vec![(data(serde_json::json!({"items": [1, 2]}))?, FrameKind::Data)];
-    let with_items = render_top_level(&envref, req)?.run().await?.ok_or("not run")?;
+    let with_items = render_top_level(&envref, req)?
+        .run()
+        .await?
+        .ok_or("not run")?;
     let plain = render_top_level(&envref, request(TRICKY))?
         .run()
         .await?
@@ -139,10 +141,20 @@ async fn top02_matches_the_command() -> Res {
     assert_eq!(plain.text, by_command);
     assert_eq!(with_items.text, "a-b/c~d e\n[1][2] žluťoučký kůň");
     // A template over a state, as `render` gives it.
-    let command = text_of(&envref, "number-7/ns-template/render-~X~-R/templates/greet.md~E").await?;
+    let command = text_of(
+        &envref,
+        "number-7/ns-template/render-~X~-R/templates/greet.md~E",
+    )
+    .await?;
     let mut req = request("Hello, {{.}}!");
-    req.frames = vec![(FrameData::State(State::new().with_data(Value::from(7))), FrameKind::Data)];
-    let top = render_top_level(&envref, req)?.run().await?.ok_or("not run")?;
+    req.frames = vec![(
+        FrameData::State(State::new().with_data(Value::from(7))),
+        FrameKind::Data,
+    )];
+    let top = render_top_level(&envref, req)?
+        .run()
+        .await?
+        .ok_or("not run")?;
     assert_eq!(top.text, command);
     Ok(())
 }
@@ -152,13 +164,20 @@ async fn top03_template_by_link_is_a_dependency() -> Res {
     let envref = fixture().await?;
     let mut req = request("");
     req.template = TemplateSource::Link(parse_query("-R/templates/greet.md")?);
-    req.frames = vec![(FrameData::State(State::new().with_data(Value::from("Bob"))), FrameKind::Data)];
+    req.frames = vec![(
+        FrameData::State(State::new().with_data(Value::from("Bob"))),
+        FrameKind::Data,
+    )];
     let render = render_top_level(&envref, req)?;
     let asset = render.asset().clone();
     assert_eq!(render.run().await?.ok_or("not run")?.text, "Hello, Bob!");
     let metadata = asset.get_metadata().await?;
     let record = metadata.metadata_record().ok_or("no record")?;
-    let deps: Vec<String> = record.dependencies.iter().map(|d| format!("{:?}", d.key)).collect();
+    let deps: Vec<String> = record
+        .dependencies
+        .iter()
+        .map(|d| format!("{:?}", d.key))
+        .collect();
     assert!(deps.iter().any(|d| d.contains("greet.md")), "{deps:?}");
     Ok(())
 }
@@ -172,11 +191,19 @@ async fn top04_recovered_errors_carry_positions() -> Res {
         let render = render_top_level(&envref, req)?;
         let asset = render.asset().clone();
         let rendered = render.run().await?.ok_or("not run")?;
-        assert!(rendered.text.starts_with("ok\n"), "{errors:?}: {}", rendered.text);
+        assert!(
+            rendered.text.starts_with("ok\n"),
+            "{errors:?}: {}",
+            rendered.text
+        );
         assert_eq!(rendered.warnings.len(), 1, "{errors:?}");
         let warning = &rendered.warnings[0];
         assert_eq!(warning.kind, LogEntryKind::Warning);
-        assert!(warning.message.contains("fixture failure"), "{}", warning.message);
+        assert!(
+            warning.message.contains("fixture failure"),
+            "{}",
+            warning.message
+        );
         assert_eq!(warning.position.line, 2, "{errors:?}");
         let metadata = asset.get_metadata().await?;
         let log = &metadata.metadata_record().ok_or("no record")?.log;
@@ -203,7 +230,10 @@ async fn top06_html_escape_is_explicit() -> Res {
         let mut req = request("{{name}}");
         req.frames = vec![(data(serde_json::json!({"name": "<b>"}))?, FrameKind::Data)];
         req.html_escape = escape;
-        let rendered = render_top_level(&envref, req)?.run().await?.ok_or("not run")?;
+        let rendered = render_top_level(&envref, req)?
+            .run()
+            .await?
+            .ok_or("not run")?;
         assert_eq!(rendered.text, expected);
     }
     Ok(())
@@ -214,7 +244,10 @@ async fn top07_partials_follow_cwd() -> Res {
     let envref = fixture().await?;
     let mut req = request("{{> ./header.md}} body");
     req.cwd = parse_key("templates")?;
-    let rendered = render_top_level(&envref, req)?.run().await?.ok_or("not run")?;
+    let rendered = render_top_level(&envref, req)?
+        .run()
+        .await?
+        .ok_or("not run")?;
     assert_eq!(rendered.text, "Header body");
     let rendered = render_top_level(&envref, request("{{> ./header.md}} body"))?
         .run()
@@ -241,9 +274,15 @@ async fn top09_two_frames() -> Res {
     let mut req = request("{{a}}{{b}}");
     req.frames = vec![
         (data(serde_json::json!({"a": 1}))?, FrameKind::Data),
-        (FrameData::Node(AnyNode::from_json(serde_json::json!({"b": 2}))), FrameKind::Names),
+        (
+            FrameData::Node(AnyNode::from_json(serde_json::json!({"b": 2}))),
+            FrameKind::Names,
+        ),
     ];
-    let rendered = render_top_level(&envref, req)?.run().await?.ok_or("not run")?;
+    let rendered = render_top_level(&envref, req)?
+        .run()
+        .await?
+        .ok_or("not run")?;
     assert_eq!(rendered.text, "12");
     Ok(())
 }

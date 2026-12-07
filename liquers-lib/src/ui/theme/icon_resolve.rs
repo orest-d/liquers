@@ -17,7 +17,13 @@ static ICON_NAMES: &str = include_str!("icons.txt");
 pub fn is_icon_name(name: &str) -> bool {
     static NAMES: OnceLock<HashSet<&'static str>> = OnceLock::new();
     NAMES
-        .get_or_init(|| ICON_NAMES.lines().map(str::trim).filter(|l| !l.is_empty()).collect())
+        .get_or_init(|| {
+            ICON_NAMES
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
         .contains(name)
 }
 
@@ -53,7 +59,10 @@ pub fn monogram(label: &str) -> String {
 /// icon is expanded one level deep, so a chain could not be drawn and a cycle could not end).
 pub(crate) fn check_library(icons: &IconTheme) -> Result<(), Error> {
     if icons.icon_set.is_empty()
-        || !icons.icon_set.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        || !icons
+            .icon_set
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
         return Err(Error::configuration_error(format!(
             "theme: icons.icon-set '{}' is not a set name",
@@ -111,7 +120,8 @@ impl Theme {
         let realmed = format!("{}:{}", key.realm, plain);
         let mut candidates: Vec<&'a Icon> = Vec::new();
         let mut hue: Option<&'a str> = None;
-        let mut take = |o: Option<&'a super::icon::IconOverride>, candidates: &mut Vec<&'a Icon>| {
+        let mut take = |o: Option<&'a super::icon::IconOverride>,
+                        candidates: &mut Vec<&'a Icon>| {
             if let Some(o) = o {
                 if let Some(icon) = &o.icon {
                     candidates.push(icon);
@@ -154,7 +164,9 @@ impl Theme {
         }
         ResolvedIcon {
             variants,
-            unicode: unicode.filter(|u| !u.is_empty()).unwrap_or_else(|| monogram(label)),
+            unicode: unicode
+                .filter(|u| !u.is_empty())
+                .unwrap_or_else(|| monogram(label)),
             hue,
         }
     }

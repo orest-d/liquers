@@ -58,16 +58,20 @@ pub(crate) struct Document {
 
 pub(crate) fn documents(view: &Arc<dyn RecordView>) -> Result<Vec<Document>, Error> {
     let schema = view.schema();
-    let key_col = view.column(schema.index_of("key").ok_or_else(|| {
-        Error::general_error("records need a 'key' column".to_string())
-    })?)?;
+    let key_col = view.column(
+        schema
+            .index_of("key")
+            .ok_or_else(|| Error::general_error("records need a 'key' column".to_string()))?,
+    )?;
     let filename_col = match schema.index_of("filename") {
         Some(index) => Some(view.column(index)?),
         None => None,
     };
     let mut out = Vec::with_capacity(view.len());
     for row in 0..view.len() {
-        let Some(key) = cell_text(&key_col, row) else { continue };
+        let Some(key) = cell_text(&key_col, row) else {
+            continue;
+        };
         let filename = filename_col
             .as_ref()
             .and_then(|col| cell_text(col, row))
@@ -112,7 +116,13 @@ pub(crate) async fn document_text<E: Environment<Value = Value>>(
 pub(crate) fn sanitize(name: &str) -> String {
     let mut out: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     if out.chars().next().is_none_or(|c| c.is_ascii_digit()) {
         out.insert(0, '_');
@@ -120,7 +130,11 @@ pub(crate) fn sanitize(name: &str) -> String {
     out
 }
 
-fn flatten_into(prefix: &str, value: &serde_json::Value, out: &mut Vec<(String, serde_json::Value)>) {
+fn flatten_into(
+    prefix: &str,
+    value: &serde_json::Value,
+    out: &mut Vec<(String, serde_json::Value)>,
+) {
     match value {
         serde_json::Value::Object(map) if !map.is_empty() => {
             for (key, inner) in map {
@@ -137,7 +151,8 @@ fn flatten_into(prefix: &str, value: &serde_json::Value, out: &mut Vec<(String, 
 }
 
 fn lookup<'v>(value: &'v serde_json::Value, path: &str) -> Option<&'v serde_json::Value> {
-    path.split('.').try_fold(value, |current, segment| current.get(segment))
+    path.split('.')
+        .try_fold(value, |current, segment| current.get(segment))
 }
 
 /// The column type that holds every non-null value of a column.
@@ -167,12 +182,26 @@ fn unify(values: &[Option<serde_json::Value>]) -> (FieldType, bool) {
 }
 
 fn cell(value: Option<&serde_json::Value>, data_type: FieldType) -> FieldValue {
-    let Some(value) = value.filter(|v| !v.is_null()) else { return FieldValue::Null };
+    let Some(value) = value.filter(|v| !v.is_null()) else {
+        return FieldValue::Null;
+    };
     match data_type {
-        FieldType::Int => value.as_i64().map(FieldValue::Int).unwrap_or(FieldValue::Null),
-        FieldType::UInt => value.as_u64().map(FieldValue::UInt).unwrap_or(FieldValue::Null),
-        FieldType::Float => value.as_f64().map(FieldValue::Float).unwrap_or(FieldValue::Null),
-        FieldType::Bool => value.as_bool().map(FieldValue::Bool).unwrap_or(FieldValue::Null),
+        FieldType::Int => value
+            .as_i64()
+            .map(FieldValue::Int)
+            .unwrap_or(FieldValue::Null),
+        FieldType::UInt => value
+            .as_u64()
+            .map(FieldValue::UInt)
+            .unwrap_or(FieldValue::Null),
+        FieldType::Float => value
+            .as_f64()
+            .map(FieldValue::Float)
+            .unwrap_or(FieldValue::Null),
+        FieldType::Bool => value
+            .as_bool()
+            .map(FieldValue::Bool)
+            .unwrap_or(FieldValue::Null),
         FieldType::Text
         | FieldType::Binary
         | FieldType::Date
@@ -280,7 +309,11 @@ pub async fn field_extract<E: Environment<Value = Value>>(
     }
 
     // Columns in order of first appearance, with the prefix applied.
-    let prefix = if prefix.is_empty() { String::new() } else { sanitize(&prefix) };
+    let prefix = if prefix.is_empty() {
+        String::new()
+    } else {
+        sanitize(&prefix)
+    };
     let mut names: Vec<String> = Vec::new();
     for (_, row_fields) in &kept {
         for (name, _) in row_fields {
@@ -293,7 +326,10 @@ pub async fn field_extract<E: Environment<Value = Value>>(
     let lookup_rows: Vec<BTreeMap<String, serde_json::Value>> = kept
         .iter()
         .map(|(_, row_fields)| {
-            row_fields.iter().map(|(n, v)| (format!("{prefix}{n}"), v.clone())).collect()
+            row_fields
+                .iter()
+                .map(|(n, v)| (format!("{prefix}{n}"), v.clone()))
+                .collect()
         })
         .collect();
 
@@ -308,8 +344,10 @@ pub async fn field_extract<E: Environment<Value = Value>>(
             ))?;
             continue;
         }
-        let values: Vec<Option<serde_json::Value>> =
-            lookup_rows.iter().map(|row| row.get(name).cloned()).collect();
+        let values: Vec<Option<serde_json::Value>> = lookup_rows
+            .iter()
+            .map(|row| row.get(name).cloned())
+            .collect();
         let (data_type, json) = unify(&values);
         if input.index_of(name).is_some() {
             replaced.push(name.clone());
@@ -317,14 +355,19 @@ pub async fn field_extract<E: Environment<Value = Value>>(
         extracted.push((name.clone(), data_type, json));
     }
     if !replaced.is_empty() {
-        context.info(&format!("field_extract: replaced columns {}", replaced.join(", ")))?;
+        context.info(&format!(
+            "field_extract: replaced columns {}",
+            replaced.join(", ")
+        ))?;
     }
 
     let kept_input: Vec<usize> = (0..input.fields.len())
         .filter(|&i| !replaced.contains(&input.fields[i].name))
         .collect();
-    let mut schema_fields: Vec<FieldSchema> =
-        kept_input.iter().map(|&i| input.fields[i].clone()).collect();
+    let mut schema_fields: Vec<FieldSchema> = kept_input
+        .iter()
+        .map(|&i| input.fields[i].clone())
+        .collect();
     for (name, data_type, json) in &extracted {
         let role = input
             .index_of(name)
@@ -334,14 +377,19 @@ pub async fn field_extract<E: Environment<Value = Value>>(
         if *json {
             field = field.with_media_type(JSON);
         }
-        if input.index_of(name).is_some_and(|i| input.fields[i].key != KeyRole::None) {
+        if input
+            .index_of(name)
+            .is_some_and(|i| input.fields[i].key != KeyRole::None)
+        {
             field = field.with_key(KeyRole::None);
         }
         schema_fields.push(field);
     }
     let schema = Arc::new(RecordSchema::new(schema_fields)?);
-    let input_columns: Vec<_> =
-        kept_input.iter().map(|&i| view.column(i)).collect::<Result<_, _>>()?;
+    let input_columns: Vec<_> = kept_input
+        .iter()
+        .map(|&i| view.column(i))
+        .collect::<Result<_, _>>()?;
     let mut batch = RecordBatchMut::with_capacity(schema, kept.len());
     for ((row, _), values) in kept.iter().zip(lookup_rows.iter()) {
         let mut out = Vec::with_capacity(input_columns.len() + extracted.len());
@@ -386,8 +434,19 @@ mod tests {
         assert_eq!(unify(&[v("[1]")]), (FieldType::Text, true));
         let big = "18446744073709551615";
         assert_eq!(unify(&[v(big), v("1")]), (FieldType::UInt, false));
-        assert_eq!(unify(&[v(big), v("-1")]), (FieldType::Text, false), "no exact numeric type");
-        assert_eq!(unify(&[v(big), v("2.5")]), (FieldType::Text, false), "a float would round it");
-        assert_eq!(cell(Some(&serde_json::json!(u64::MAX)), FieldType::UInt), FieldValue::UInt(u64::MAX));
+        assert_eq!(
+            unify(&[v(big), v("-1")]),
+            (FieldType::Text, false),
+            "no exact numeric type"
+        );
+        assert_eq!(
+            unify(&[v(big), v("2.5")]),
+            (FieldType::Text, false),
+            "a float would round it"
+        );
+        assert_eq!(
+            cell(Some(&serde_json::json!(u64::MAX)), FieldType::UInt),
+            FieldValue::UInt(u64::MAX)
+        );
     }
 }

@@ -21,16 +21,16 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use polars::prelude::{
-    AnyValue, DataFrame, KeyValueMetadata, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series,
-    TimeUnit,
+    AnyValue, DataFrame, KeyValueMetadata, NamedFrom, ParquetReader, ParquetWriter, SerReader,
+    Series, TimeUnit,
 };
 
 use liquers_core::error::Error;
 use liquers_core::value::DefaultValueSerializer;
 use liquers_lib::records::polars::{dataframe_to_record_batch, record_batch_to_dataframe};
 use liquers_lib::records::{
-    read_parquet_record_batch, write_table, FieldSchema, FieldType, FieldValue, KeyRole, ReadSchema,
-    RecordBatchMut, RecordSchema, RecordView, RecordViewMut, TableFormat, WriteOptions,
+    read_parquet_record_batch, write_table, FieldSchema, FieldType, FieldValue, KeyRole,
+    ReadSchema, RecordBatchMut, RecordSchema, RecordView, RecordViewMut, TableFormat, WriteOptions,
 };
 use liquers_lib::value::{ExtValueInterface, Value};
 
@@ -185,7 +185,8 @@ fn parquet_bytes_deserialize_into_a_record_view_through_the_lib_path(
 }
 
 #[test]
-fn read_parquet_record_batch_matches_the_lib_deserialize_path() -> Result<(), Box<dyn std::error::Error>> {
+fn read_parquet_record_batch_matches_the_lib_deserialize_path(
+) -> Result<(), Box<dyn std::error::Error>> {
     let batch = sample_batch()?;
     let bytes = write_table(&batch, TableFormat::Parquet, &WriteOptions::default())?;
 
@@ -201,7 +202,10 @@ fn read_parquet_record_batch_matches_the_lib_deserialize_path() -> Result<(), Bo
 /// `i64::MAX` reads back in polars as that `u64`, not as a negative number.
 #[test]
 fn parquet_uint_column_reads_back_unsigned_in_polars() -> Result<(), Box<dyn std::error::Error>> {
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("n", FieldType::UInt)])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "n",
+        FieldType::UInt,
+    )])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 2);
     batch.append_row(&[FieldValue::UInt(u64::MAX)])?;
     batch.append_row(&[FieldValue::UInt(7)])?;
@@ -260,13 +264,19 @@ fn polars_written_sample() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
 /// `id` (the `Id`, not null) and `amount`, written by Liquers, so `liquers.schema` is embedded.
 fn liquers_written_id_amount() -> Result<(RecordSchema, Vec<u8>), Box<dyn std::error::Error>> {
     let schema = RecordSchema::new(vec![
-        FieldSchema::new("id", FieldType::Int).with_key(KeyRole::Id).not_null(),
+        FieldSchema::new("id", FieldType::Int)
+            .with_key(KeyRole::Id)
+            .not_null(),
         FieldSchema::new("amount", FieldType::Float),
     ])?;
     let mut batch = RecordBatchMut::with_capacity(Arc::new(schema.clone()), 2);
     batch.append_row(&[FieldValue::Int(1), FieldValue::Float(1.5)])?;
     batch.append_row(&[FieldValue::Int(2), FieldValue::Null])?;
-    let bytes = write_table(&batch.freeze()?, TableFormat::Parquet, &WriteOptions::default())?;
+    let bytes = write_table(
+        &batch.freeze()?,
+        TableFormat::Parquet,
+        &WriteOptions::default(),
+    )?;
     Ok((schema, bytes))
 }
 
@@ -277,7 +287,9 @@ fn parquet_declared_schema_is_the_result_schema() -> Result<(), Box<dyn std::err
     let bytes = polars_written_sample()?;
     let declared = RecordSchema::new(vec![
         FieldSchema::new("label", FieldType::Text).with_label("Label"),
-        FieldSchema::new("id", FieldType::Int).with_key(KeyRole::Id).not_null(),
+        FieldSchema::new("id", FieldType::Int)
+            .with_key(KeyRole::Id)
+            .not_null(),
         FieldSchema::new("amount", FieldType::Float),
     ])?;
     let batch = read_parquet_record_batch(&bytes, ReadSchema::Declared(&declared))?;
@@ -322,7 +334,8 @@ fn parquet_undeclared_column_is_refused() -> Result<(), Box<dyn std::error::Erro
 /// AC-4: a missing nullable field reads as nulls; a missing non-nullable or `Vector` field is
 /// refused, naming it.
 #[test]
-fn parquet_declared_missing_nullable_field_reads_as_nulls() -> Result<(), Box<dyn std::error::Error>> {
+fn parquet_declared_missing_nullable_field_reads_as_nulls() -> Result<(), Box<dyn std::error::Error>>
+{
     let bytes = polars_written_sample()?;
     let base = || {
         vec![
@@ -376,7 +389,9 @@ fn parquet_declared_not_null_with_nulls_is_refused() -> Result<(), Box<dyn std::
 #[test]
 fn parquet_infer_restores_embedded_liquers_schema() -> Result<(), Box<dyn std::error::Error>> {
     let schema = RecordSchema::new(vec![
-        FieldSchema::new("id", FieldType::Int).with_key(KeyRole::Id).not_null(),
+        FieldSchema::new("id", FieldType::Int)
+            .with_key(KeyRole::Id)
+            .not_null(),
         FieldSchema::new("n", FieldType::UInt),
         FieldSchema::new("amount", FieldType::Float).with_label("Amount"),
         FieldSchema::new("label", FieldType::Text),
@@ -396,7 +411,11 @@ fn parquet_infer_restores_embedded_liquers_schema() -> Result<(), Box<dyn std::e
         FieldValue::Date(19_700),
         FieldValue::Timestamp(99),
     ])?;
-    let bytes = write_table(&batch.freeze()?, TableFormat::Parquet, &WriteOptions::default())?;
+    let bytes = write_table(
+        &batch.freeze()?,
+        TableFormat::Parquet,
+        &WriteOptions::default(),
+    )?;
 
     let read_back = read_parquet_record_batch(&bytes, ReadSchema::Infer)?;
     assert_eq!(read_back.schema().as_ref(), &schema);
@@ -411,7 +430,8 @@ fn parquet_infer_restores_embedded_liquers_schema() -> Result<(), Box<dyn std::e
 
 /// AC-7: a file with no `liquers.schema` gets the schema derived from the polars dtypes.
 #[test]
-fn parquet_infer_without_liquers_schema_derives_from_dtypes() -> Result<(), Box<dyn std::error::Error>> {
+fn parquet_infer_without_liquers_schema_derives_from_dtypes(
+) -> Result<(), Box<dyn std::error::Error>> {
     let read_back = read_parquet_record_batch(&polars_written_sample()?, ReadSchema::Infer)?;
     let expected = RecordSchema::new(vec![
         FieldSchema::new("id", FieldType::Int),
@@ -441,7 +461,12 @@ fn parquet_infer_ignores_stale_liquers_schema() -> Result<(), Box<dyn std::error
             )])))
             .finish(&mut df.clone())?;
         let read_back = read_parquet_record_batch(&bytes, ReadSchema::Infer)?;
-        let names: Vec<&str> = read_back.schema().fields.iter().map(|f| f.name.as_str()).collect();
+        let names: Vec<&str> = read_back
+            .schema()
+            .fields
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect();
         assert_eq!(names, vec!["id", "total"]);
         assert_eq!(read_back.schema().id_field(), None);
     }
@@ -452,7 +477,8 @@ type CommandEnvironment = liquers_lib::environment::DefaultEnvironment<Value>;
 
 /// AC-8: `ns-rec/to_record` reading Parquet bytes with a `schema` argument is strict.
 #[tokio::test]
-async fn to_record_parquet_with_schema_option_is_strict() -> Result<(), Box<dyn std::error::Error>> {
+async fn to_record_parquet_with_schema_option_is_strict() -> Result<(), Box<dyn std::error::Error>>
+{
     use liquers_core::context::Environment;
     use liquers_core::metadata::{Metadata, Status};
     use liquers_core::parse::parse_key;
@@ -487,12 +513,14 @@ async fn to_record_parquet_with_schema_option_is_strict() -> Result<(), Box<dyn 
     // read as an object).
     put(
         "data/good.schema.txt",
-        b"fields:\n  - name: amount\n    data_type: Float\n  - name: id\n    data_type: Int\n".to_vec(),
+        b"fields:\n  - name: amount\n    data_type: Float\n  - name: id\n    data_type: Int\n"
+            .to_vec(),
     )
     .await?;
     put(
         "data/bad.schema.txt",
-        b"fields:\n  - name: id\n    data_type: Int\n  - name: amount\n    data_type: Text\n".to_vec(),
+        b"fields:\n  - name: id\n    data_type: Int\n  - name: amount\n    data_type: Text\n"
+            .to_vec(),
     )
     .await?;
 
@@ -510,7 +538,12 @@ async fn to_record_parquet_with_schema_option_is_strict() -> Result<(), Box<dyn 
         .get()
         .await?;
     let view = state.value()?.as_record_view()?;
-    let names: Vec<&str> = view.schema().fields.iter().map(|f| f.name.as_str()).collect();
+    let names: Vec<&str> = view
+        .schema()
+        .fields
+        .iter()
+        .map(|f| f.name.as_str())
+        .collect();
     assert_eq!(names, vec!["amount", "id"]);
     assert_eq!(view.value(0, 1)?, FieldValue::Int(1));
 
@@ -529,6 +562,9 @@ async fn to_record_parquet_with_schema_option_is_strict() -> Result<(), Box<dyn 
         },
         Err(error) => error.message.clone(),
     };
-    assert!(failed.contains("declared field 'amount' is Text"), "{failed}");
+    assert!(
+        failed.contains("declared field 'amount' is Text"),
+        "{failed}"
+    );
     Ok(())
 }

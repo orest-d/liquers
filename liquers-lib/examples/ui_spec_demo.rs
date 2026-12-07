@@ -8,9 +8,9 @@ use std::sync::Arc;
 use liquers_core::context::{Context, Environment};
 use liquers_core::error::Error;
 use liquers_core::state::State;
+use liquers_lib::egui::app::{run_window, WindowCloser, WindowOptions};
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
 use liquers_lib::ui::payload::SimpleUIPayload;
-use liquers_lib::egui::app::{run_window, WindowCloser, WindowOptions};
 use liquers_lib::ui::{
     app_message_channel, AppState, DirectAppState, ElementSource, NativeDriver, UIElement,
 };
@@ -105,5 +105,11 @@ fn main() -> Result<(), Error> {
 
     let mut options = WindowOptions::new("UISpec Demo");
     options.inner_size = [800.0, 600.0];
-    run_window(options, &mut driver, runtime.handle(), &WindowCloser::default(), None)
+    run_window(
+        options,
+        &mut driver,
+        runtime.handle(),
+        &WindowCloser::default(),
+        None,
+    )
 }

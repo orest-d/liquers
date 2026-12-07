@@ -56,8 +56,8 @@
 use std::sync::Arc;
 
 use liquers_core::accessor::steps::{
-    ActionStep, ArgumentStep, FieldStep, ItemStep, PipelineFieldStep, QueryFieldStep, RecipeFileStep,
-    RecipeStep,
+    ActionStep, ArgumentStep, FieldStep, ItemStep, PipelineFieldStep, QueryFieldStep,
+    RecipeFileStep, RecipeStep,
 };
 use liquers_core::accessor::{
     key_accessor, store_accessor, InvalidationSink, ProjectionStep, StoreView, ValueAccessor,

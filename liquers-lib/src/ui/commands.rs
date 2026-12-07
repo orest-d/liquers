@@ -432,7 +432,12 @@ fn editor_element(
 /// `query_form` and `max_query_length` choose whether edits are written as a query or a pipeline
 /// (design `editor-query-form`).
 #[liquers_macro::command_version]
-pub fn query_editor(state: &State<Value>, mode: String, query_form: String, max_query_length: i64) -> Result<Value, Error> {
+pub fn query_editor(
+    state: &State<Value>,
+    mode: String,
+    query_form: String,
+    max_query_length: i64,
+) -> Result<Value, Error> {
     let form = super::editor::StoredForm::parse(&query_form, max_query_length)?;
     editor_element(state, EditorKind::Query, "Query editor", &mode, form)
 }
@@ -441,21 +446,39 @@ pub fn query_editor(state: &State<Value>, mode: String, query_form: String, max_
 /// An editor of one action's arguments (the one-element pipeline of an action accessor).
 #[liquers_macro::command_version]
 pub fn action_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Action, "Action editor", &mode, super::editor::StoredForm::Keep)
+    editor_element(
+        state,
+        EditorKind::Action,
+        "Action editor",
+        &mode,
+        super::editor::StoredForm::Keep,
+    )
 }
 
 /// Command: lui/resource_editor
 /// An editor of a query's resource: its header and its key, with a store file selector.
 #[liquers_macro::command_version]
 pub fn resource_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Resource, "Resource editor", &mode, super::editor::StoredForm::Keep)
+    editor_element(
+        state,
+        EditorKind::Resource,
+        "Resource editor",
+        &mode,
+        super::editor::StoredForm::Keep,
+    )
 }
 
 /// Command: lui/key_editor
 /// An editor of a key, with a store file selector.
 #[liquers_macro::command_version]
 pub fn key_editor(state: &State<Value>, mode: String) -> Result<Value, Error> {
-    editor_element(state, EditorKind::Key, "Key editor", &mode, super::editor::StoredForm::Keep)
+    editor_element(
+        state,
+        EditorKind::Key,
+        "Key editor",
+        &mode,
+        super::editor::StoredForm::Keep,
+    )
 }
 
 /// Command: lui/recipes_editor
@@ -500,7 +523,9 @@ pub fn recipes_editor<E: Environment<Value = Value>>(
         let value = state.data_unchecked();
         match value.try_into_accessor() {
             Ok(accessor) => RecipesElement::from_accessor("Recipes", accessor),
-            Err(_) => RecipesElement::new("Recipes", EditorBinding::Memory(value.try_into_string()?)),
+            Err(_) => {
+                RecipesElement::new("Recipes", EditorBinding::Memory(value.try_into_string()?))
+            }
         }
     };
     let element = match open_command {
@@ -518,7 +543,11 @@ pub fn recipes_editor<E: Environment<Value = Value>>(
 /// `recipes-editor`). A recipe value is edited in memory. `query_form` and `max_query_length`
 /// choose whether it is written with a query or a pipeline (design `editor-query-form`).
 #[liquers_macro::command_version]
-pub fn recipe_editor(state: &State<Value>, query_form: String, max_query_length: i64) -> Result<Value, Error> {
+pub fn recipe_editor(
+    state: &State<Value>,
+    query_form: String,
+    max_query_length: i64,
+) -> Result<Value, Error> {
     use super::recipes::RecipeElement;
     let form = super::editor::StoredForm::parse(&query_form, max_query_length)?;
     let element = if state.is_none() {
@@ -534,7 +563,10 @@ pub fn recipe_editor(state: &State<Value>, query_form: String, max_query_length:
             Ok(accessor) => RecipeElement::from_accessor("Recipe", accessor),
             Err(_) => RecipeElement::from_accessor(
                 "Recipe",
-                liquers_core::accessor::memory_accessor(Some(state.clone()), liquers_core::query::Query::new()),
+                liquers_core::accessor::memory_accessor(
+                    Some(state.clone()),
+                    liquers_core::query::Query::new(),
+                ),
             ),
         }
     };
@@ -828,19 +860,37 @@ mod tests {
     fn mode_argument_sets_the_element_mode() -> Result<(), Box<dyn std::error::Error>> {
         use crate::value::ExtValueInterface;
         let state = State::<Value>::new();
-        let console = query_console(&State::new().with_data(Value::from("-R/a.csv")), "on_demand".into())?;
+        let console = query_console(
+            &State::new().with_data(Value::from("-R/a.csv")),
+            "on_demand".into(),
+        )?;
         let console = console.as_ui_element()?;
-        let console = console.as_any().and_then(|a| a.downcast_ref::<QueryConsoleElement>()).ok_or("console")?;
+        let console = console
+            .as_any()
+            .and_then(|a| a.downcast_ref::<QueryConsoleElement>())
+            .ok_or("console")?;
         assert_eq!(console.update_mode(), UpdateMode::OnDemand);
         assert_eq!(console.query_text, "-R/a.csv");
         let editor_mode = |value: Value| -> Result<UpdateMode, Box<dyn std::error::Error>> {
             let element = value.as_ui_element()?;
-            let editor = element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).ok_or("editor")?;
+            let editor = element
+                .as_any()
+                .and_then(|a| a.downcast_ref::<EditorElement>())
+                .ok_or("editor")?;
             Ok(editor.update_mode())
         };
-        assert_eq!(editor_mode(query_editor(&state, "preview".into(), "keep".into(), 80)?)?, UpdateMode::LivePreview);
-        assert_eq!(editor_mode(query_editor(&state, "immediate".into(), "keep".into(), 80)?)?, UpdateMode::ApplyImmediately);
-        assert_eq!(editor_mode(key_editor(&state, "on_demand".into())?)?, UpdateMode::OnDemand);
+        assert_eq!(
+            editor_mode(query_editor(&state, "preview".into(), "keep".into(), 80)?)?,
+            UpdateMode::LivePreview
+        );
+        assert_eq!(
+            editor_mode(query_editor(&state, "immediate".into(), "keep".into(), 80)?)?,
+            UpdateMode::ApplyImmediately
+        );
+        assert_eq!(
+            editor_mode(key_editor(&state, "on_demand".into())?)?,
+            UpdateMode::OnDemand
+        );
         assert!(query_console(&state, "sometimes".into()).is_err());
         Ok(())
     }

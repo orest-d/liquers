@@ -75,8 +75,8 @@ fn single_cell_view_reads_as_a_scalar() -> Result<(), Box<dyn std::error::Error>
 /// `single_cell` is also reachable through `ValueExtension`'s hooks, not just directly on the
 /// `RecordBatch` — this is the path a linked command argument actually uses.
 #[test]
-fn single_cell_view_reads_as_a_scalar_through_the_value_hooks() -> Result<(), Box<dyn std::error::Error>>
-{
+fn single_cell_view_reads_as_a_scalar_through_the_value_hooks(
+) -> Result<(), Box<dyn std::error::Error>> {
     let batch = one_row_one_column_batch()?;
     let view: Arc<dyn RecordView> = Arc::new(batch);
     let value = Value::from_record_view(view);
@@ -95,8 +95,8 @@ fn single_cell_view_reads_as_a_scalar_through_the_value_hooks() -> Result<(), Bo
 /// A single-cell `Float` view answers `try_into_f64`, and refuses `try_into_i32`/`try_into_bool`,
 /// exactly as the base value `F64(3.5)` does.
 #[test]
-fn single_float_cell_answers_f64_and_refuses_mismatched_hooks() -> Result<(), Box<dyn std::error::Error>>
-{
+fn single_float_cell_answers_f64_and_refuses_mismatched_hooks(
+) -> Result<(), Box<dyn std::error::Error>> {
     let batch = one_row_one_float_column_batch(3.5)?;
     let view: Arc<dyn RecordView> = Arc::new(batch);
     let value = Value::from_record_view(view);
@@ -116,7 +116,10 @@ fn single_nan_float_cell_refuses_json_conversion() -> Result<(), Box<dyn std::er
     let value = Value::from_record_view(view);
 
     match value.try_into_json_value() {
-        Err(e) => assert_eq!(e.error_type, liquers_core::error::ErrorType::ConversionError),
+        Err(e) => assert_eq!(
+            e.error_type,
+            liquers_core::error::ErrorType::ConversionError
+        ),
         Ok(json) => panic!("a NaN cell converted to {json}"),
     }
     Ok(())
@@ -132,7 +135,10 @@ fn multi_row_view_refuses_scalar_read_naming_its_shape() -> Result<(), Box<dyn s
 
     let payload_columns = view.schema().payload_fields().len();
     let is_scalar_shape = view.len() == 1 && payload_columns == 1;
-    assert!(!is_scalar_shape, "a 2-row, 1-column view is not a scalar shape");
+    assert!(
+        !is_scalar_shape,
+        "a 2-row, 1-column view is not a scalar shape"
+    );
 
     let value = Value::from_record_view(view);
 
@@ -169,8 +175,9 @@ fn record_price(price: f64) -> Result<Value, Error> {
     Ok(Value::from(price))
 }
 
-fn make_env(store: AsyncMemoryStore) -> Result<liquers_core::context::EnvRef<CommandEnvironment>, Error>
-{
+fn make_env(
+    store: AsyncMemoryStore,
+) -> Result<liquers_core::context::EnvRef<CommandEnvironment>, Error> {
     let mut env = DefaultEnvironment::<Value>::new();
     {
         let cr = env.get_mut_command_registry();
@@ -268,8 +275,14 @@ fn id_and_source_only_row_reads_as_its_json_id() -> Result<(), Box<dyn std::erro
         FieldSchema::new("src", FieldType::UInt).with_key(KeyRole::Source),
     ])?);
     let columns = vec![
-        Column::Int { validity: None, values: Buffer::from_slice(&[42i64]) },
-        Column::UInt { validity: None, values: Buffer::from_slice(&[0u64]) },
+        Column::Int {
+            validity: None,
+            values: Buffer::from_slice(&[42i64]),
+        },
+        Column::UInt {
+            validity: None,
+            values: Buffer::from_slice(&[0u64]),
+        },
     ];
     let batch = RecordBatch::new(schema, columns, None, None, vec![])?;
     let value = Value::from_record_view(Arc::new(batch));
@@ -279,8 +292,7 @@ fn id_and_source_only_row_reads_as_its_json_id() -> Result<(), Box<dyn std::erro
 
 /// "… and an array of row objects otherwise."
 #[test]
-fn multi_row_view_reads_as_a_json_array_of_row_objects() -> Result<(), Box<dyn std::error::Error>>
-{
+fn multi_row_view_reads_as_a_json_array_of_row_objects() -> Result<(), Box<dyn std::error::Error>> {
     let value = Value::from_record_view(Arc::new(two_row_batch()?));
     assert_eq!(
         value.try_into_json_value()?,
@@ -307,7 +319,10 @@ fn null_cell_reads_as_none_through_the_option_hooks() -> Result<(), Box<dyn std:
 /// A one-row view with a single (nullable) `Text` field holding `cell`.
 fn one_text_cell_view(cell: FieldValue) -> Result<Value, Box<dyn std::error::Error>> {
     use liquers_records::{RecordBatchMut, RecordViewMut};
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("t", FieldType::Text)])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
+        "t",
+        FieldType::Text,
+    )])?);
     let mut batch = RecordBatchMut::new(schema);
     batch.append_row(&[cell])?;
     Ok(Value::from_record_view(Arc::new(batch.freeze()?)))
