@@ -66,10 +66,7 @@ pub async fn check_memory<E: Environment<Value = Value>>(
     let envref = context.get_envref();
     let mut all: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
     for collection in &layout.collections {
-        all.insert(
-            collection.name.clone(),
-            members(root, collection, context).await?,
-        );
+        all.insert(collection.name.clone(), members(root, collection, context).await?);
     }
     let log = log_versions(&envref, root, layout).await?;
     let in_scope = link_scope(layout, root)?;
@@ -91,19 +88,11 @@ pub async fn check_memory<E: Environment<Value = Value>>(
             let rel = relative_path(root, &doc.key);
             // Findings about other files (a design's phase files), added after this document's.
             let mut others: Vec<Finding> = Vec::new();
-            let mut push = |violation: Violation| {
-                findings.push(Finding {
-                    key: rel.clone(),
-                    violation,
-                })
-            };
+            let mut push = |violation: Violation| findings.push(Finding { key: rel.clone(), violation });
             let Some(text) = doc.text.as_deref() else {
                 // A recipe-only key has no document to check; a stored one that is not text does.
                 if super::read::is_stored(doc.info.status) {
-                    push(Violation::error(
-                        "readable",
-                        "not readable as UTF-8 text".to_string(),
-                    ));
+                    push(Violation::error("readable", "not readable as UTF-8 text".to_string()));
                 }
                 continue;
             };
@@ -114,17 +103,10 @@ pub async fn check_memory<E: Environment<Value = Value>>(
             let field = |name: &str| fm.as_ref().map(|d| d.get_text(name)).unwrap_or_default();
             let id = {
                 let given = field("id");
-                if given.is_empty() {
-                    collection.id_of(&doc.key)
-                } else {
-                    given
-                }
+                if given.is_empty() { collection.id_of(&doc.key) } else { given }
             };
             if let Some(first) = ids.get(&id) {
-                push(Violation::error(
-                    "duplicate_id",
-                    format!("duplicate id {id} (also {first})"),
-                ));
+                push(Violation::error("duplicate_id", format!("duplicate id {id} (also {first})")));
             } else {
                 ids.insert(id.clone(), rel.clone());
             }
@@ -141,14 +123,11 @@ pub async fn check_memory<E: Environment<Value = Value>>(
                         )),
                         Some(linked) => {
                             if let Some(back) = &rule.reciprocal {
-                                let back_values =
-                                    value_items(linked.doc().and_then(|d| d.get(back)).as_ref());
+                                let back_values = value_items(linked.doc().and_then(|d| d.get(back)).as_ref());
                                 if !back_values.iter().any(|v| *v == id || *v == rel) {
                                     push(Violation::error(
                                         "reciprocal",
-                                        format!(
-                                            "{name} '{value}' does not list this memory in {back}"
-                                        ),
+                                        format!("{name} '{value}' does not list this memory in {back}"),
                                     ));
                                 }
                             }
@@ -200,16 +179,9 @@ pub async fn check_memory<E: Environment<Value = Value>>(
             for name in &collection.checks {
                 match name.as_str() {
                     "reviewed" => {
-                        let stamp = collection
-                            .history
-                            .as_ref()
-                            .map(|h| h.stamp.as_str())
-                            .unwrap_or("reviewed");
+                        let stamp = collection.history.as_ref().map(|h| h.stamp.as_str()).unwrap_or("reviewed");
                         if field(stamp).trim().is_empty() {
-                            push(Violation::error(
-                                "reviewed",
-                                format!("no {stamp}: date (§9.2)"),
-                            ));
+                            push(Violation::error("reviewed", format!("no {stamp}: date (§9.2)")));
                         }
                     }
                     "history" => {
@@ -219,10 +191,7 @@ pub async fn check_memory<E: Environment<Value = Value>>(
                         };
                         let heading = format!("## {section}");
                         match text.split_once(heading.as_str()) {
-                            None => push(Violation::error(
-                                "history",
-                                format!("no {heading} section (§9.5)"),
-                            )),
+                            None => push(Violation::error("history", format!("no {heading} section (§9.5)"))),
                             Some((_, after)) => {
                                 let date = field(stamp);
                                 if !date.is_empty() && !after.contains(date.as_str()) {
@@ -236,21 +205,13 @@ pub async fn check_memory<E: Environment<Value = Value>>(
                     }
                     "dead_links" => {
                         for target in dead_links(&envref, &doc.key, text, &in_scope).await? {
-                            push(Violation::error(
-                                "dead_links",
-                                format!("dead link {target} (§8.4)"),
-                            ));
+                            push(Violation::error("dead_links", format!("dead link {target} (§8.4)")));
                         }
                         if collection.entry.is_some() {
-                            for (other, target) in
-                                folder_dead_links(&doc.key, &in_scope, context).await?
-                            {
+                            for (other, target) in folder_dead_links(&doc.key, &in_scope, context).await? {
                                 others.push(Finding {
                                     key: relative_path(root, &other),
-                                    violation: Violation::error(
-                                        "dead_links",
-                                        format!("dead link {target} (§8.4)"),
-                                    ),
+                                    violation: Violation::error("dead_links", format!("dead link {target} (§8.4)")),
                                 });
                             }
                         }
@@ -269,9 +230,7 @@ pub async fn check_memory<E: Environment<Value = Value>>(
                         if fm.as_ref().is_some_and(|d| d.has_front_matter()) {
                             let phase1 = design_phase(&envref, doc, 1).await?;
                             let phase3 = design_phase(&envref, doc, 3).await?;
-                            for violation in
-                                named_rules::scenarios(doc, phase1.as_deref(), phase3.as_deref())
-                            {
+                            for violation in named_rules::scenarios(doc, phase1.as_deref(), phase3.as_deref()) {
                                 push(violation);
                             }
                         }
@@ -293,42 +252,22 @@ pub async fn check_memory<E: Environment<Value = Value>>(
                 .collect();
             let issue = |id: &str| find_any(&all, layout, root, id).cloned();
             for (rel, violation) in named_rules::readiness(&rows, &issue) {
-                findings.push(Finding {
-                    key: rel,
-                    violation,
-                });
+                findings.push(Finding { key: rel, violation });
             }
         }
     }
     findings.sort();
-    let errors = findings
-        .iter()
-        .filter(|f| f.violation.severity == Severity::Error)
-        .count();
+    let errors = findings.iter().filter(|f| f.violation.severity == Severity::Error).count();
     let warnings = findings.len() - errors;
-    Ok(CheckReport {
-        findings,
-        errors,
-        warnings,
-        unsupported,
-    })
+    Ok(CheckReport { findings, errors, warnings, unsupported })
 }
 
 /// A memory of `collection` named by `value`: its id, or its key relative to the root.
-fn find<'a>(
-    docs: &'a [Entry],
-    collection: &CollectionSchema,
-    root: &Key,
-    value: &str,
-) -> Option<&'a Entry> {
+fn find<'a>(docs: &'a [Entry], collection: &CollectionSchema, root: &Key, value: &str) -> Option<&'a Entry> {
     docs.iter().find(|d| {
         let id = {
             let given = d.field("id");
-            if given.is_empty() {
-                collection.id_of(&d.key)
-            } else {
-                given
-            }
+            if given.is_empty() { collection.id_of(&d.key) } else { given }
         };
         id == value || collection.id_of(&d.key) == value || relative_path(root, &d.key) == value
     })
@@ -346,12 +285,7 @@ fn find_any<'a>(
         .find_map(|c| all.get(&c.name).and_then(|docs| find(docs, c, root, value)))
 }
 
-fn exists_any(
-    all: &BTreeMap<String, Vec<Entry>>,
-    layout: &MemoryLayout,
-    root: &Key,
-    value: &str,
-) -> bool {
+fn exists_any(all: &BTreeMap<String, Vec<Entry>>, layout: &MemoryLayout, root: &Key, value: &str) -> bool {
     find_any(all, layout, root, value).is_some()
 }
 
@@ -367,17 +301,10 @@ async fn log_versions<E: Environment>(
     if !store.is_dir(&log).await? {
         return Ok(out);
     }
-    let mut names: Vec<String> = store
-        .listdir(&log)
-        .await?
-        .into_iter()
-        .filter(|n| n.ends_with(".md"))
-        .collect();
+    let mut names: Vec<String> = store.listdir(&log).await?.into_iter().filter(|n| n.ends_with(".md")).collect();
     names.sort();
     for name in names {
-        let Some(bytes) = read_bytes(envref, &log.join(&name)).await? else {
-            continue;
-        };
+        let Some(bytes) = read_bytes(envref, &log.join(&name)).await? else { continue };
         for line in log_entries(&String::from_utf8_lossy(&bytes)) {
             // - <time> <op> <key> <before>→<after> — reason
             let parts: Vec<&str> = line.splitn(5, ' ').collect();
@@ -427,9 +354,7 @@ async fn dead_links<E: Environment>(
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for link in liquers_markdown::Document::parse(text).links() {
-        if link.target_kind != liquers_markdown::TargetKind::Relative
-            || !seen.insert(link.target.clone())
-        {
+        if link.target_kind != liquers_markdown::TargetKind::Relative || !seen.insert(link.target.clone()) {
             continue;
         }
         let resolved = match link.resolve(key) {
@@ -463,12 +388,8 @@ async fn folder_dead_links<E: Environment<Value = Value>>(
         if key == *entry || !is_md {
             continue;
         }
-        let Some(bytes) = read_bytes(&envref, &key).await? else {
-            continue;
-        };
-        let Ok(text) = String::from_utf8(bytes) else {
-            continue;
-        };
+        let Some(bytes) = read_bytes(&envref, &key).await? else { continue };
+        let Ok(text) = String::from_utf8(bytes) else { continue };
         for target in dead_links(&envref, &key, &text, in_scope).await? {
             out.push((key.clone(), target));
         }
@@ -484,10 +405,7 @@ async fn design_phase<E: Environment>(
     phase: usize,
 ) -> Result<Option<String>, Error> {
     if doc.field("form") == "compact" {
-        return Ok(doc
-            .text
-            .as_deref()
-            .and_then(|t| named_rules::compact_phase(t, phase)));
+        return Ok(doc.text.as_deref().and_then(|t| named_rules::compact_phase(t, phase)));
     }
     let folder = doc.key.parent();
     let prefix = format!("phase{phase}-");

@@ -43,8 +43,8 @@ use crate::ui::app_state::AppState;
 use crate::ui::editor::StoredForm;
 use crate::ui::element::UIElement;
 use crate::ui::recipes::{
-    menu_items, yaml_spans, FormCommand, MenuAction, NewDialog, RecipeForm, RecipeLabel, RecipeRow,
-    RecipesCommand, RecipesElement, RecipesState, RecipesView, RowStatus,
+    menu_items, yaml_spans, FormCommand, MenuAction, NewDialog, RecipeForm, RecipeLabel, RecipeRow, RecipesCommand,
+    RecipesElement, RecipesState, RecipesView, RowStatus,
 };
 use crate::ui::theme::ThemeState;
 use crate::ui::ui_context::UIContext;
@@ -85,16 +85,8 @@ fn tone_color(status: &RowStatus, theme: &ThemeState) -> Color32 {
 
 /// A single-line text field that reports its text when committed (Enter or focus lost) and
 /// changed. Its buffer follows `current` while it is not being edited.
-fn text_field(
-    ui: &mut egui::Ui,
-    id: egui::Id,
-    current: &str,
-    multiline: bool,
-    width: f32,
-) -> Option<String> {
-    let mut buffer = ui
-        .data_mut(|d| d.get_temp::<String>(id))
-        .unwrap_or_else(|| current.to_owned());
+fn text_field(ui: &mut egui::Ui, id: egui::Id, current: &str, multiline: bool, width: f32) -> Option<String> {
+    let mut buffer = ui.data_mut(|d| d.get_temp::<String>(id)).unwrap_or_else(|| current.to_owned());
     let edit = if multiline {
         egui::TextEdit::multiline(&mut buffer).desired_rows(2)
     } else {
@@ -131,57 +123,34 @@ pub fn show_form(
     let palette = theme.theme.palette(theme.mode);
     let response = ui
         .add_enabled_ui(!read_only, |ui| {
-            egui::Grid::new(base.with("grid"))
-                .num_columns(2)
-                .spacing([8.0, 6.0])
-                .show(ui, |ui| {
-                    ui.label("Title");
-                    if let Some(t) = text_field(ui, base.with("title"), &recipe.title, false, 260.0)
-                    {
-                        commands.push(FormCommand::SetTitle(t));
-                    }
-                    ui.end_row();
-                    ui.label("Description");
-                    if let Some(t) = text_field(
-                        ui,
-                        base.with("description"),
-                        &recipe.description,
-                        true,
-                        260.0,
-                    ) {
-                        commands.push(FormCommand::SetDescription(t));
-                    }
-                    ui.end_row();
-                    ui.label("Filename");
-                    let filename = form.filename().unwrap_or_default();
-                    if let Some(t) = text_field(ui, base.with("filename"), &filename, false, 260.0)
-                    {
-                        commands.push(FormCommand::SetFilename(t));
-                    }
-                    ui.end_row();
-                });
+            egui::Grid::new(base.with("grid")).num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                ui.label("Title");
+                if let Some(t) = text_field(ui, base.with("title"), &recipe.title, false, 260.0) {
+                    commands.push(FormCommand::SetTitle(t));
+                }
+                ui.end_row();
+                ui.label("Description");
+                if let Some(t) = text_field(ui, base.with("description"), &recipe.description, true, 260.0) {
+                    commands.push(FormCommand::SetDescription(t));
+                }
+                ui.end_row();
+                ui.label("Filename");
+                let filename = form.filename().unwrap_or_default();
+                if let Some(t) = text_field(ui, base.with("filename"), &filename, false, 260.0) {
+                    commands.push(FormCommand::SetFilename(t));
+                }
+                ui.end_row();
+            });
             ui.separator();
             ui.label(RichText::new("Query").strong());
             if let Some(note) = form.form_note() {
-                ui.label(
-                    RichText::new(note)
-                        .small()
-                        .color(color(theme.theme.palette(theme.mode).text.ink_muted)),
-                );
+                ui.label(RichText::new(note).small().color(color(theme.theme.palette(theme.mode).text.ink_muted)));
             }
             let tree = form.query_editor().tree().clone();
             let mode = form.mode;
             let out = ui
                 .push_id(base.with("query"), |ui| {
-                    crate::egui::editor::show_editor(
-                        ui,
-                        &tree,
-                        &mut form.view,
-                        mode,
-                        theme.density,
-                        theme,
-                        ctx,
-                    )
+                    crate::egui::editor::show_editor(ui, &tree, &mut form.view, mode, theme.density, theme, ctx)
                 })
                 .inner;
             if let Some(mode) = out.mode {
@@ -189,141 +158,76 @@ pub fn show_form(
             }
             commands.extend(out.commands.into_iter().map(FormCommand::Editor));
             ui.separator();
-            let header = if form.options_open {
-                "▾ Options"
-            } else {
-                "▸ Options"
-            };
+            let header = if form.options_open { "▾ Options" } else { "▸ Options" };
             if ui.selectable_label(false, header).clicked() {
                 commands.push(FormCommand::ToggleOptions);
             }
             if form.options_open {
-                egui::Grid::new(base.with("options"))
-                    .num_columns(2)
-                    .spacing([8.0, 6.0])
-                    .show(ui, |ui| {
-                        ui.label("Working folder");
-                        if let Some(t) = text_field(
-                            ui,
-                            base.with("cwd"),
-                            recipe.cwd.as_deref().unwrap_or(""),
-                            false,
-                            200.0,
-                        ) {
-                            commands.push(FormCommand::SetOption {
-                                field: "cwd".into(),
-                                text: t,
-                            });
-                        }
-                        ui.end_row();
-                        ui.label("Volatile");
-                        let mut volatile = recipe.volatile;
-                        if ui.checkbox(&mut volatile, "").changed() {
-                            commands.push(FormCommand::SetOption {
-                                field: "volatile".into(),
-                                text: volatile.to_string(),
-                            });
-                        }
-                        ui.end_row();
-                        ui.label("Expires");
-                        if let Some(t) = text_field(
-                            ui,
-                            base.with("expires"),
-                            &recipe.expires.to_string(),
-                            false,
-                            200.0,
-                        ) {
-                            commands.push(FormCommand::SetOption {
-                                field: "expires".into(),
-                                text: t,
-                            });
-                        }
-                        ui.end_row();
-                        ui.label("Stored");
-                        let current = recipe.stored.map(|s| s.to_string()).unwrap_or_default();
-                        let shown = if current.is_empty() {
-                            "default"
-                        } else {
-                            current.as_str()
-                        };
-                        egui::ComboBox::from_id_salt(base.with("stored"))
-                            .selected_text(shown)
-                            .show_ui(ui, |ui| {
-                                for (label, text) in
-                                    [("default", ""), ("true", "true"), ("false", "false")]
-                                {
-                                    if ui.selectable_label(current == text, label).clicked()
-                                        && current != text
-                                    {
-                                        commands.push(FormCommand::SetOption {
-                                            field: "stored".into(),
-                                            text: text.into(),
-                                        });
-                                    }
-                                }
-                            });
-                        ui.end_row();
-                        let mut overrides: Vec<(String, String)> = recipe
-                            .arguments
-                            .iter()
-                            .map(|(k, v)| (k.clone(), v.to_string()))
-                            .chain(
-                                recipe
-                                    .links
-                                    .iter()
-                                    .map(|(k, v)| (k.clone(), format!("link {v}"))),
-                            )
-                            .collect();
-                        overrides.sort();
-                        for (name, value) in overrides {
-                            ui.label(&name);
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(value).monospace());
-                                if ui
-                                    .small_button("✕")
-                                    .on_hover_text("Remove the override")
-                                    .clicked()
-                                {
-                                    commands.push(FormCommand::RemoveOverride(name.clone()));
-                                }
-                            });
-                            ui.end_row();
-                        }
-                        ui.label("Override");
-                        ui.horizontal(|ui| {
-                            let name_id = base.with("override-name");
-                            let value_id = base.with("override-value");
-                            let mut name = ui
-                                .data_mut(|d| d.get_temp::<String>(name_id))
-                                .unwrap_or_default();
-                            let mut value = ui
-                                .data_mut(|d| d.get_temp::<String>(value_id))
-                                .unwrap_or_default();
-                            ui.add(
-                                egui::TextEdit::singleline(&mut name)
-                                    .hint_text("argument")
-                                    .desired_width(80.0),
-                            );
-                            ui.add(
-                                egui::TextEdit::singleline(&mut value)
-                                    .hint_text("value")
-                                    .desired_width(100.0),
-                            );
-                            if ui.small_button("Add").clicked() && !name.trim().is_empty() {
-                                commands.push(FormCommand::SetOverride {
-                                    name: name.clone(),
-                                    text: value.clone(),
-                                });
-                                name.clear();
-                                value.clear();
+                egui::Grid::new(base.with("options")).num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
+                    ui.label("Working folder");
+                    if let Some(t) = text_field(ui, base.with("cwd"), recipe.cwd.as_deref().unwrap_or(""), false, 200.0) {
+                        commands.push(FormCommand::SetOption { field: "cwd".into(), text: t });
+                    }
+                    ui.end_row();
+                    ui.label("Volatile");
+                    let mut volatile = recipe.volatile;
+                    if ui.checkbox(&mut volatile, "").changed() {
+                        commands.push(FormCommand::SetOption { field: "volatile".into(), text: volatile.to_string() });
+                    }
+                    ui.end_row();
+                    ui.label("Expires");
+                    if let Some(t) = text_field(ui, base.with("expires"), &recipe.expires.to_string(), false, 200.0) {
+                        commands.push(FormCommand::SetOption { field: "expires".into(), text: t });
+                    }
+                    ui.end_row();
+                    ui.label("Stored");
+                    let current = recipe.stored.map(|s| s.to_string()).unwrap_or_default();
+                    let shown = if current.is_empty() { "default" } else { current.as_str() };
+                    egui::ComboBox::from_id_salt(base.with("stored")).selected_text(shown).show_ui(ui, |ui| {
+                        for (label, text) in [("default", ""), ("true", "true"), ("false", "false")] {
+                            if ui.selectable_label(current == text, label).clicked() && current != text {
+                                commands.push(FormCommand::SetOption { field: "stored".into(), text: text.into() });
                             }
-                            ui.data_mut(|d| {
-                                d.insert_temp(name_id, name);
-                                d.insert_temp(value_id, value);
-                            });
+                        }
+                    });
+                    ui.end_row();
+                    let mut overrides: Vec<(String, String)> = recipe
+                        .arguments
+                        .iter()
+                        .map(|(k, v)| (k.clone(), v.to_string()))
+                        .chain(recipe.links.iter().map(|(k, v)| (k.clone(), format!("link {v}"))))
+                        .collect();
+                    overrides.sort();
+                    for (name, value) in overrides {
+                        ui.label(&name);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(value).monospace());
+                            if ui.small_button("✕").on_hover_text("Remove the override").clicked() {
+                                commands.push(FormCommand::RemoveOverride(name.clone()));
+                            }
                         });
                         ui.end_row();
+                    }
+                    ui.label("Override");
+                    ui.horizontal(|ui| {
+                        let name_id = base.with("override-name");
+                        let value_id = base.with("override-value");
+                        let mut name = ui.data_mut(|d| d.get_temp::<String>(name_id)).unwrap_or_default();
+                        let mut value = ui.data_mut(|d| d.get_temp::<String>(value_id)).unwrap_or_default();
+                        ui.add(egui::TextEdit::singleline(&mut name).hint_text("argument").desired_width(80.0));
+                        ui.add(egui::TextEdit::singleline(&mut value).hint_text("value").desired_width(100.0));
+                        if ui.small_button("Add").clicked() && !name.trim().is_empty() {
+                            commands.push(FormCommand::SetOverride { name: name.clone(), text: value.clone() });
+                            name.clear();
+                            value.clear();
+                        }
+                        ui.data_mut(|d| {
+                            d.insert_temp(name_id, name);
+                            d.insert_temp(value_id, value);
+                        });
                     });
+                    ui.end_row();
+                });
             }
             if let Some(message) = message.or(form.message.as_deref()) {
                 ui.colored_label(color(palette.state.danger), message);
@@ -345,11 +249,7 @@ fn show_row(
     let palette = theme.theme.palette(theme.mode);
     let label = state.label();
     let file = row.filename.clone().unwrap_or_else(|| row.id.clone());
-    let renaming = ui_state
-        .renaming
-        .as_ref()
-        .filter(|(id, _)| *id == row.id)
-        .map(|(_, t)| t.clone());
+    let renaming = ui_state.renaming.as_ref().filter(|(id, _)| *id == row.id).map(|(_, t)| t.clone());
     let inner = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         ui.add_space(row.depth as f32 * 12.0);
@@ -375,10 +275,7 @@ fn show_row(
             } else if response.lost_focus() {
                 ui_state.renaming = None;
                 if !text.trim().is_empty() && text.trim() != row.name {
-                    commands.push(RecipesCommand::Rename {
-                        from: file.clone(),
-                        to: text.trim().to_owned(),
-                    });
+                    commands.push(RecipesCommand::Rename { from: file.clone(), to: text.trim().to_owned() });
                 }
             } else {
                 ui_state.renaming = Some((row.id.clone(), text));
@@ -398,45 +295,30 @@ fn show_row(
                 RecipeLabel::Title if !row.title.is_empty() => row.title_tooltip(),
                 RecipeLabel::Title | RecipeLabel::Name | RecipeLabel::Both => row.name_tooltip(),
             };
-            let response = if tooltip.is_empty() {
-                response
-            } else {
-                response.on_hover_text(tooltip)
-            };
+            let response = if tooltip.is_empty() { response } else { response.on_hover_text(tooltip) };
             if response.clicked() {
                 commands.push(RecipesCommand::Open(file.clone()));
             }
             if let Some(extra) = extra {
-                let small = ui.label(
-                    RichText::new(extra)
-                        .small()
-                        .color(color(palette.text.ink_muted)),
-                );
+                let small = ui.label(RichText::new(extra).small().color(color(palette.text.ink_muted)));
                 if !row.description.is_empty() {
                     small.on_hover_text(row.title_tooltip());
                 }
             }
             if row.cycle {
-                ui.label(RichText::new("↻").color(color(palette.state.warning)))
-                    .on_hover_text("Closes a cycle");
+                ui.label(RichText::new("↻").color(color(palette.state.warning))).on_hover_text("Closes a cycle");
             }
             row_response = Some(response);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             match &row.status {
                 RowStatus::Progress { percent, .. } => {
-                    ui.label(
-                        RichText::new(format!("{percent}%"))
-                            .small()
-                            .color(tone_color(&row.status, theme)),
-                    )
-                    .on_hover_text(row.status.tooltip());
+                    ui.label(RichText::new(format!("{percent}%")).small().color(tone_color(&row.status, theme)))
+                        .on_hover_text(row.status.tooltip());
                 }
                 RowStatus::None | RowStatus::Status(_) | RowStatus::Error(_) => {
-                    let (rect, response) =
-                        ui.allocate_exact_size(egui::vec2(10.0, 10.0), Sense::hover());
-                    ui.painter()
-                        .circle_filled(rect.center(), 4.0, tone_color(&row.status, theme));
+                    let (rect, response) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), Sense::hover());
+                    ui.painter().circle_filled(rect.center(), 4.0, tone_color(&row.status, theme));
                     response.on_hover_text(row.status.tooltip());
                 }
             }
@@ -446,8 +328,7 @@ fn show_row(
                 } else {
                     ("⚠", palette.state.warning)
                 };
-                ui.label(RichText::new(mark).color(color(tone)))
-                    .on_hover_text(row.findings_tooltip());
+                ui.label(RichText::new(mark).color(color(tone))).on_hover_text(row.findings_tooltip());
             }
         });
         row_response
@@ -455,19 +336,11 @@ fn show_row(
     let response = inner.inner.unwrap_or(inner.response);
     response.context_menu(|ui| {
         let writable = state.read_only().is_none();
-        for item in menu_items(
-            row,
-            state.is_tree(),
-            writable,
-            cfg!(not(target_arch = "wasm32")),
-        ) {
+        for item in menu_items(row, state.is_tree(), writable, cfg!(not(target_arch = "wasm32"))) {
             if let MenuAction::Delete = item.action {
                 ui.separator();
             }
-            let button = ui.add_enabled(
-                item.disabled.is_none(),
-                egui::Button::new(item.action.label()),
-            );
+            let button = ui.add_enabled(item.disabled.is_none(), egui::Button::new(item.action.label()));
             let button = match &item.disabled {
                 Some(reason) => button.on_disabled_hover_text(reason),
                 None => button,
@@ -491,12 +364,8 @@ fn show_row(
                         slot: 0,
                     })
                 }
-                MenuAction::SetResult => {
-                    commands.push(RecipesCommand::SetResult(Some(file.clone())))
-                }
-                MenuAction::SaveAs => {
-                    ui_state.save_as = Some((file.clone(), None, default_path(&file, None)))
-                }
+                MenuAction::SetResult => commands.push(RecipesCommand::SetResult(Some(file.clone()))),
+                MenuAction::SaveAs => ui_state.save_as = Some((file.clone(), None, default_path(&file, None))),
                 MenuAction::Export(format) => {
                     let path = default_path(&file, Some(&format));
                     ui_state.save_as = Some((file.clone(), Some(format), path));
@@ -536,62 +405,29 @@ fn toolbar_icon(index: usize) -> &'static str {
     crate::egui::theme::phosphor_glyph(name).unwrap_or(fallback)
 }
 
-fn toolbar(
-    ui: &mut egui::Ui,
-    element: &mut RecipesElement,
-    state: &RecipesState,
-    commands: &mut Vec<RecipesCommand>,
-) {
+fn toolbar(ui: &mut egui::Ui, element: &mut RecipesElement, state: &RecipesState, commands: &mut Vec<RecipesCommand>) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         let outline = state.view() == RecipesView::Outline;
-        if ui
-            .selectable_label(outline, toolbar_icon(0))
-            .on_hover_text("Outline")
-            .clicked()
-            && !outline
-        {
+        if ui.selectable_label(outline, toolbar_icon(0)).on_hover_text("Outline").clicked() && !outline {
             commands.push(RecipesCommand::SetView(RecipesView::Outline));
         }
-        if ui
-            .selectable_label(!outline, toolbar_icon(1))
-            .on_hover_text("Dependencies")
-            .clicked()
-            && outline
-        {
+        if ui.selectable_label(!outline, toolbar_icon(1)).on_hover_text("Dependencies").clicked() && outline {
             commands.push(RecipesCommand::SetView(RecipesView::Dependencies));
         }
-        if ui
-            .selectable_label(state.yaml().is_some(), toolbar_icon(2))
-            .on_hover_text("Edit as YAML")
-            .clicked()
-        {
-            commands.push(if state.yaml().is_some() {
-                RecipesCommand::CloseYaml
-            } else {
-                RecipesCommand::OpenYaml
-            });
+        if ui.selectable_label(state.yaml().is_some(), toolbar_icon(2)).on_hover_text("Edit as YAML").clicked() {
+            commands.push(if state.yaml().is_some() { RecipesCommand::CloseYaml } else { RecipesCommand::OpenYaml });
         }
-        let settings = ui
-            .selectable_label(element.ui.settings_open, toolbar_icon(3))
-            .on_hover_text("Settings");
+        let settings = ui.selectable_label(element.ui.settings_open, toolbar_icon(3)).on_hover_text("Settings");
         if settings.clicked() {
             element.ui.settings_open = !element.ui.settings_open;
         }
         let new = ui
-            .add_enabled(
-                state.read_only().is_none(),
-                egui::Button::new(toolbar_icon(4)).small(),
-            )
+            .add_enabled(state.read_only().is_none(), egui::Button::new(toolbar_icon(4)).small())
             .on_hover_text("New node");
         if new.clicked() {
             // An empty `.node` node (AC-5): its query and filename are set in its window.
-            element.ui.new_dialog = Some(NewDialog {
-                parent: None,
-                title: String::new(),
-                extension: String::new(),
-                slot: 0,
-            });
+            element.ui.new_dialog = Some(NewDialog { parent: None, title: String::new(), extension: String::new(), slot: 0 });
         }
     });
     if element.ui.settings_open {
@@ -599,10 +435,7 @@ fn toolbar(
             ui.label(RichText::new("Show").small());
             ui.horizontal(|ui| {
                 for label in [RecipeLabel::Name, RecipeLabel::Title, RecipeLabel::Both] {
-                    if ui
-                        .selectable_label(state.label() == label, label.as_str())
-                        .clicked()
-                    {
+                    if ui.selectable_label(state.label() == label, label.as_str()).clicked() {
                         commands.push(RecipesCommand::SetLabel(label));
                     }
                 }
@@ -616,9 +449,7 @@ fn toolbar(
             let form = state.stored_form();
             ui.horizontal(|ui| {
                 for name in StoredForm::NAMES {
-                    if ui.selectable_label(form.as_str() == name, name).clicked()
-                        && form.as_str() != name
-                    {
+                    if ui.selectable_label(form.as_str() == name, name).clicked() && form.as_str() != name {
                         if let Some(new) = form.with_name(name) {
                             commands.push(RecipesCommand::SetStoredForm(new));
                         }
@@ -627,17 +458,11 @@ fn toolbar(
                 if let StoredForm::Auto { max_length } = form {
                     let mut limit = max_length;
                     let changed = ui
-                        .add(
-                            egui::DragValue::new(&mut limit)
-                                .range(1..=10_000)
-                                .suffix(" chars"),
-                        )
+                        .add(egui::DragValue::new(&mut limit).range(1..=10_000).suffix(" chars"))
                         .on_hover_text("A query longer than this is written as a pipeline")
                         .changed();
                     if changed && limit != max_length {
-                        commands.push(RecipesCommand::SetStoredForm(StoredForm::Auto {
-                            max_length: limit,
-                        }));
+                        commands.push(RecipesCommand::SetStoredForm(StoredForm::Auto { max_length: limit }));
                     }
                 }
             });
@@ -655,20 +480,11 @@ fn toolbar(
     }
 }
 
-fn new_dialog(
-    ctx: &egui::Context,
-    element: &mut RecipesElement,
-    state: &RecipesState,
-    commands: &mut Vec<RecipesCommand>,
-) {
+fn new_dialog(ctx: &egui::Context, element: &mut RecipesElement, state: &RecipesState, commands: &mut Vec<RecipesCommand>) {
     let Some(mut dialog) = element.ui.new_dialog.take() else {
         return;
     };
-    let slots = dialog
-        .parent
-        .as_deref()
-        .map(|p| state.child_slots(p))
-        .unwrap_or_default();
+    let slots = dialog.parent.as_deref().map(|p| state.child_slots(p)).unwrap_or_default();
     let title = match &dialog.parent {
         Some(parent) => format!("Add a child of {parent}"),
         None => "New node".to_owned(),
@@ -676,10 +492,7 @@ fn new_dialog(
     let mut keep = true;
     let mut done = false;
     egui::Window::new(title)
-        .id(egui::Id::new((
-            "lq-recipes-new",
-            element.handle().map(|h| h.0),
-        )))
+        .id(egui::Id::new(("lq-recipes-new", element.handle().map(|h| h.0))))
         .collapsible(false)
         .resizable(false)
         .open(&mut keep)
@@ -696,23 +509,14 @@ fn new_dialog(
                         .get(dialog.slot)
                         .map(|s| format!("{} · {} (.{})", s.command, s.arg, s.extension))
                         .unwrap_or_default();
-                    egui::ComboBox::from_label("Argument")
-                        .selected_text(shown)
-                        .show_ui(ui, |ui| {
-                            for (i, s) in slots.iter().enumerate() {
-                                ui.selectable_value(
-                                    &mut dialog.slot,
-                                    i,
-                                    format!("{} · {} (.{})", s.command, s.arg, s.extension),
-                                );
-                            }
-                        });
+                    egui::ComboBox::from_label("Argument").selected_text(shown).show_ui(ui, |ui| {
+                        for (i, s) in slots.iter().enumerate() {
+                            ui.selectable_value(&mut dialog.slot, i, format!("{} · {} (.{})", s.command, s.arg, s.extension));
+                        }
+                    });
                 }
             } else {
-                ui.label(
-                    RichText::new("An empty node; set its query and filename in its window.")
-                        .small(),
-                );
+                ui.label(RichText::new("An empty node; set its query and filename in its window.").small());
             }
             ui.horizontal(|ui| {
                 // The title is optional: an untitled node is named by the first free integer.
@@ -743,11 +547,7 @@ fn new_dialog(
     }
 }
 
-fn save_as_dialog(
-    ctx: &egui::Context,
-    element: &mut RecipesElement,
-    commands: &mut Vec<RecipesCommand>,
-) {
+fn save_as_dialog(ctx: &egui::Context, element: &mut RecipesElement, commands: &mut Vec<RecipesCommand>) {
     let Some((file, format, mut path)) = element.ui.save_as.take() else {
         return;
     };
@@ -758,25 +558,15 @@ fn save_as_dialog(
     let mut keep = true;
     let mut done = false;
     egui::Window::new(title)
-        .id(egui::Id::new((
-            "lq-recipes-save-as",
-            element.handle().map(|h| h.0),
-        )))
+        .id(egui::Id::new(("lq-recipes-save-as", element.handle().map(|h| h.0))))
         .collapsible(false)
         .open(&mut keep)
         .show(ctx, |ui| {
             ui.label("A file on this computer (not in the store):");
             ui.add(egui::TextEdit::singleline(&mut path).desired_width(320.0));
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(!path.trim().is_empty(), egui::Button::new("Save"))
-                    .clicked()
-                {
-                    commands.push(RecipesCommand::SaveAs {
-                        filename: file.clone(),
-                        format: format.clone(),
-                        path: path.trim().to_owned(),
-                    });
+                if ui.add_enabled(!path.trim().is_empty(), egui::Button::new("Save")).clicked() {
+                    commands.push(RecipesCommand::SaveAs { filename: file.clone(), format: format.clone(), path: path.trim().to_owned() });
                     done = true;
                 }
                 if ui.button("Cancel").clicked() {
@@ -789,13 +579,7 @@ fn save_as_dialog(
     }
 }
 
-fn yaml_window(
-    ctx: &egui::Context,
-    element: &RecipesElement,
-    state: &RecipesState,
-    theme: &ThemeState,
-    commands: &mut Vec<RecipesCommand>,
-) {
+fn yaml_window(ctx: &egui::Context, element: &RecipesElement, state: &RecipesState, theme: &ThemeState, commands: &mut Vec<RecipesCommand>) {
     let Some(buffer) = state.yaml() else {
         return;
     };
@@ -803,39 +587,31 @@ fn yaml_window(
     let mut open = true;
     let theme = theme.clone();
     egui::Window::new("recipes.yaml")
-        .id(egui::Id::new((
-            "lq-recipes-yaml",
-            element.handle().map(|h| h.0),
-        )))
+        .id(egui::Id::new(("lq-recipes-yaml", element.handle().map(|h| h.0))))
         .default_size([460.0, 380.0])
         .open(&mut open)
         .show(ctx, |ui| {
             let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
                 ui.fonts_mut(|f| f.layout_job(yaml_layout(text.as_str(), &theme, wrap_width)))
             };
-            egui::ScrollArea::vertical()
-                .max_height(320.0)
-                .show(ui, |ui| {
-                    let response = ui.add(
-                        egui::TextEdit::multiline(&mut text)
-                            .code_editor()
-                            .desired_width(f32::INFINITY)
-                            .layouter(&mut layouter),
-                    );
-                    if response.changed() {
-                        commands.push(RecipesCommand::SetYaml(text.clone()));
-                    }
-                });
+            egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+                let response = ui.add(
+                    egui::TextEdit::multiline(&mut text)
+                        .code_editor()
+                        .desired_width(f32::INFINITY)
+                        .layouter(&mut layouter),
+                );
+                if response.changed() {
+                    commands.push(RecipesCommand::SetYaml(text.clone()));
+                }
+            });
             if let Some((line, message)) = &buffer.error {
                 let palette = theme.theme.palette(theme.mode);
                 let at = line.map(|l| format!("line {l}: ")).unwrap_or_default();
                 ui.colored_label(color(palette.state.danger), format!("{at}{message}"));
             }
             ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(buffer.error.is_none(), egui::Button::new("Apply"))
-                    .clicked()
-                {
+                if ui.add_enabled(buffer.error.is_none(), egui::Button::new("Apply")).clicked() {
                     commands.push(RecipesCommand::ApplyYaml);
                 }
                 if ui.button("Close").clicked() {
@@ -868,8 +644,7 @@ pub fn show_recipes(
             element.ui.last_refresh = now;
             element.refresh_status(ctx);
         }
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_secs_f64(REFRESH));
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(REFRESH));
     }
     let id = egui::Id::new(("lq-recipes", element.handle().map(|h| h.0)));
     let response = ui
@@ -881,54 +656,29 @@ pub fn show_recipes(
             toolbar(ui, element, &state, &mut commands);
             let palette = theme.theme.palette(theme.mode);
             if let Some(reason) = state.read_only() {
-                ui.label(
-                    RichText::new(reason)
-                        .small()
-                        .color(color(palette.state.warning)),
-                );
+                ui.label(RichText::new(reason).small().color(color(palette.state.warning)));
             }
             // AC-9: an invalid tree is used as plain recipes, and says so.
             if let Some(notice) = state.tree_notice() {
-                ui.label(
-                    RichText::new(notice)
-                        .small()
-                        .color(color(palette.state.warning)),
-                );
+                ui.label(RichText::new(notice).small().color(color(palette.state.warning)));
             }
             // AC-4: edits a failed write left in memory only.
             if state.unsaved().is_some() {
-                ui.label(
-                    RichText::new("Unsaved edits")
-                        .small()
-                        .strong()
-                        .color(color(palette.state.warning)),
-                )
-                .on_hover_text(state.unsaved().unwrap_or_default());
+                ui.label(RichText::new("Unsaved edits").small().strong().color(color(palette.state.warning)))
+                    .on_hover_text(state.unsaved().unwrap_or_default());
             }
             if let Some(message) = state.message() {
-                ui.label(
-                    RichText::new(message)
-                        .small()
-                        .color(color(palette.text.ink_muted)),
-                );
+                ui.label(RichText::new(message).small().color(color(palette.text.ink_muted)));
             }
             ui.separator();
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    if state.rows().is_empty() && state.list().is_some() {
-                        ui.label(
-                            RichText::new(format!("No recipes yet: {} adds one.", toolbar_icon(4)))
-                                .small()
-                                .color(color(palette.text.ink_faint)),
-                        );
-                    }
-                    for (i, row) in state.rows().iter().enumerate() {
-                        ui.push_id(i, |ui| {
-                            show_row(ui, row, &state, &mut element.ui, &theme, &mut commands)
-                        });
-                    }
-                });
+            egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
+                if state.rows().is_empty() && state.list().is_some() {
+                    ui.label(RichText::new(format!("No recipes yet: {} adds one.", toolbar_icon(4))).small().color(color(palette.text.ink_faint)));
+                }
+                for (i, row) in state.rows().iter().enumerate() {
+                    ui.push_id(i, |ui| show_row(ui, row, &state, &mut element.ui, &theme, &mut commands));
+                }
+            });
         })
         .response;
 
@@ -950,14 +700,7 @@ pub fn show_recipes(
                 .open(&mut open)
                 .show(&egui_ctx, |ui| {
                     let out = show_form(ui, form, &theme, Some(ctx), None, read_only);
-                    commands.extend(
-                        out.commands
-                            .into_iter()
-                            .map(|command| RecipesCommand::Form {
-                                id: id.clone(),
-                                command,
-                            }),
-                    );
+                    commands.extend(out.commands.into_iter().map(|command| RecipesCommand::Form { id: id.clone(), command }));
                 });
             if !open {
                 commands.push(RecipesCommand::Close(id));
@@ -1003,11 +746,7 @@ mod tests {
         let text = "recipes:\n- {query: -R/a.csv/-/head, title: A}\n";
         let job = yaml_layout(text, &ThemeState::default(), 300.0);
         assert_eq!(job.text, text);
-        let colours: std::collections::BTreeSet<_> = job
-            .sections
-            .iter()
-            .map(|s| s.format.color.to_array())
-            .collect();
+        let colours: std::collections::BTreeSet<_> = job.sections.iter().map(|s| s.format.color.to_array()).collect();
         assert!(colours.len() > 2);
     }
 
@@ -1022,8 +761,7 @@ mod tests {
     #[test]
     fn egui_toolbar_uses_phosphor_glyphs() {
         for (i, (name, _)) in TOOLBAR_ICONS.iter().enumerate() {
-            let glyph = crate::egui::theme::phosphor_glyph(name)
-                .unwrap_or_else(|| panic!("no Phosphor icon {name}"));
+            let glyph = crate::egui::theme::phosphor_glyph(name).unwrap_or_else(|| panic!("no Phosphor icon {name}"));
             assert_eq!(toolbar_icon(i), glyph);
         }
     }

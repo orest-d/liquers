@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 
 use super::icon::{Icon, IconOverride, IconTheme, PHOSPHOR};
 use super::model::{
-    Hue, Palette, Rgba, Spacing, StateRoles, SurfaceRoles, SyntaxRoles, TextRoles, Theme,
-    Typography,
+    Hue, Palette, Rgba, Spacing, StateRoles, SurfaceRoles, SyntaxRoles, TextRoles, Theme, Typography,
 };
 
 const fn c(hex: u32) -> Rgba {
@@ -138,15 +137,7 @@ const NAMESPACES: [(&str, &str, &str, &str); 8] = [
 pub(crate) fn builtin_theme() -> Theme {
     let hues = HUES
         .iter()
-        .map(|(n, d, l)| {
-            (
-                n.to_string(),
-                Hue {
-                    dark: c(*d),
-                    light: c(*l),
-                },
-            )
-        })
+        .map(|(n, d, l)| (n.to_string(), Hue { dark: c(*d), light: c(*l) }))
         .collect();
     let defaults = NAMESPACES
         .iter()

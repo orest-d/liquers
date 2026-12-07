@@ -102,9 +102,7 @@ fn field_value(value: &Value, data_type: FieldType) -> Result<FieldValue, Error>
         FieldType::Timestamp => value.try_into_i64().map(FieldValue::Timestamp),
         FieldType::UInt => {
             let n = value.try_into_i64()?;
-            u64::try_from(n)
-                .map(FieldValue::UInt)
-                .map_err(|_| refused())
+            u64::try_from(n).map(FieldValue::UInt).map_err(|_| refused())
         }
         FieldType::Float => value
             .try_into_f64()
@@ -114,9 +112,7 @@ fn field_value(value: &Value, data_type: FieldType) -> Result<FieldValue, Error>
         FieldType::Binary => value.try_into_bytes().map(|b| FieldValue::Bytes(b.into())),
         FieldType::Date => {
             let n = value.try_into_i64()?;
-            i32::try_from(n)
-                .map(FieldValue::Date)
-                .map_err(|_| refused())
+            i32::try_from(n).map(FieldValue::Date).map_err(|_| refused())
         }
         FieldType::Vector => {
             let json = value.try_into_json_value()?;
@@ -156,11 +152,7 @@ fn with_column(
     let mut columns = Vec::with_capacity(batch.schema().fields.len());
     for c in 0..batch.schema().fields.len() {
         let column = batch.column(c)?;
-        columns.push(if c == col {
-            rebuild_column(&column, &edit)?
-        } else {
-            column
-        });
+        columns.push(if c == col { rebuild_column(&column, &edit)? } else { column });
     }
     // Only values change: the rows keep their identity (chunk, row runs) and provenance (sources).
     let edited = RecordBatch::new(
@@ -197,17 +189,12 @@ impl ProjectionStep<Value> for RowStep {
         for (c, field) in view.schema().fields.iter().enumerate() {
             row.insert(field.name.clone(), cell_json(&view.value(self.0, c)?)?);
         }
-        Ok(Some(Value::try_from_json_value(
-            &serde_json::Value::Object(row),
-        )?))
+        Ok(Some(Value::try_from_json_value(&serde_json::Value::Object(row))?))
     }
     fn put(&self, parent: &Value, part: Value) -> Result<Value, Error> {
         let view = view_of(parent)?;
         if self.0 >= view.len() {
-            return Err(Error::general_error(format!(
-                "there is no row {} to set",
-                self.0
-            )));
+            return Err(Error::general_error(format!("there is no row {} to set", self.0)));
         }
         let json = part.try_into_json_value()?;
         let object = json
@@ -215,8 +202,9 @@ impl ProjectionStep<Value> for RowStep {
             .ok_or_else(|| Error::conversion_error(part.identifier(), "record row"))?;
         let mut current: Value = parent.clone();
         for (name, cell) in object {
-            let col = column_index(view_of(&current)?.as_ref(), name)
-                .ok_or_else(|| Error::general_error(format!("the table has no column '{name}'")))?;
+            let col = column_index(view_of(&current)?.as_ref(), name).ok_or_else(|| {
+                Error::general_error(format!("the table has no column '{name}'"))
+            })?;
             let data_type = view.schema().fields[col].data_type;
             let cell = field_value(&Value::try_from_json_value(cell)?, data_type)?;
             let row = self.0;
@@ -258,9 +246,7 @@ impl ProjectionStep<Value> for ColumnStep {
         let values = (0..column.len())
             .map(|row| cell_json(&column.get(row)?))
             .collect::<Result<Vec<serde_json::Value>, Error>>()?;
-        Ok(Some(Value::try_from_json_value(
-            &serde_json::Value::Array(values),
-        )?))
+        Ok(Some(Value::try_from_json_value(&serde_json::Value::Array(values))?))
     }
     fn put(&self, parent: &Value, part: Value) -> Result<Value, Error> {
         let view = view_of(parent)?;
@@ -316,9 +302,7 @@ impl ProjectionStep<Value> for CellStep {
     fn get(&self, parent: &Value) -> Result<Option<Value>, Error> {
         let view = view_of(parent)?;
         match column_index(view.as_ref(), &self.column) {
-            Some(col) if self.row < view.len() => {
-                Ok(Some(cell_value(&view.value(self.row, col)?)?))
-            }
+            Some(col) if self.row < view.len() => Ok(Some(cell_value(&view.value(self.row, col)?)?)),
             Some(_) | None => Ok(None),
         }
     }
@@ -328,10 +312,7 @@ impl ProjectionStep<Value> for CellStep {
             Error::general_error(format!("the table has no column '{}'", self.column))
         })?;
         if self.row >= view.len() {
-            return Err(Error::general_error(format!(
-                "there is no row {} to set",
-                self.row
-            )));
+            return Err(Error::general_error(format!("there is no row {} to set", self.row)));
         }
         let cell = field_value(&part, view.schema().fields[col].data_type)?;
         let row = self.row;

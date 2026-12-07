@@ -30,16 +30,16 @@ use liquers_core::parse::parse_key;
 use liquers_core::query::Key;
 use liquers_core::state::State;
 use liquers_core::store::AsyncMemoryStore;
-use liquers_core::value::ValueInterface;
 use liquers_lib::egui::app::{run_window, WindowCloser, WindowOptions};
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
-use liquers_lib::ui::editor::{EditorCommand, EditorElement};
 use liquers_lib::ui::payload::SimpleUIPayload;
 use liquers_lib::ui::theme::UiConfig;
 use liquers_lib::ui::widgets::ui_spec_element::{UISpec, UISpecElement};
+use liquers_core::value::ValueInterface;
+use liquers_lib::ui::editor::{EditorCommand, EditorElement};
 use liquers_lib::ui::{
-    app_message_channel, AppState, DirectAppState, ElementSource, NativeDriver, UIContext,
-    UIElement, UIHandle,
+    app_message_channel, AppState, DirectAppState, ElementSource, NativeDriver, UIContext, UIElement,
+    UIHandle,
 };
 use liquers_lib::value::Value;
 use liquers_macro::register_command;
@@ -63,10 +63,7 @@ fn repeat(state: &State<Value>, times: i64, separator: String) -> Result<Value, 
 }
 
 fn wrap(state: &State<Value>, left: String, right: String) -> Result<Value, Error> {
-    Ok(Value::from(format!(
-        "{left}{}{right}",
-        state.try_into_string()?
-    )))
+    Ok(Value::from(format!("{left}{}{right}", state.try_into_string()?)))
 }
 
 fn register(env: &mut CommandEnvironment) -> Result<(), Error> {
@@ -165,11 +162,7 @@ fn ui_config() -> Result<UiConfig, Error> {
     } else {
         "system"
     };
-    let density = if has("compact") {
-        "compact"
-    } else {
-        "comfortable"
-    };
+    let density = if has("compact") { "compact" } else { "comfortable" };
     let yaml = format!("theme: -R/config/demo-theme.yaml\nmode: {mode}\ndensity: {density}\n");
     serde_yaml::from_str(&yaml).map_err(|e| Error::general_error(format!("ui section: {e}")))
 }
@@ -189,42 +182,25 @@ async fn driver() -> Result<NativeDriver<CommandEnvironment>, Error> {
     let envref = env.to_ref();
     let manager = envref.get_asset_manager();
     manager
-        .set_binary(
-            &parse_key("data/story.txt")?,
-            b"Once upon a time",
-            text_record(),
-        )
+        .set_binary(&parse_key("data/story.txt")?, b"Once upon a time", text_record())
         .await?;
     manager
-        .set_binary(
-            &parse_key("reports/recipes.yaml")?,
-            RECIPES_YAML.as_bytes(),
-            text_record(),
-        )
+        .set_binary(&parse_key("reports/recipes.yaml")?, RECIPES_YAML.as_bytes(), text_record())
         .await?;
     manager
-        .set_binary(
-            &parse_key("config/demo-theme.yaml")?,
-            THEME_YAML.as_bytes(),
-            text_record(),
-        )
+        .set_binary(&parse_key("config/demo-theme.yaml")?, THEME_YAML.as_bytes(), text_record())
         .await?;
 
     let mut app_state = DirectAppState::new();
     let root = app_state.add_node(None, 0, ElementSource::None)?;
-    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> =
-        Arc::new(tokio::sync::Mutex::new(app_state));
+    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(app_state));
     let (sender, receiver) = app_message_channel();
 
     // The root's init() submits the spec's init queries, which add the editors and the console.
-    let mut element =
-        UISpecElement::from_spec("Recipe editors".to_string(), UISpec::from_yaml(SPEC_YAML)?);
+    let mut element = UISpecElement::from_spec("Recipe editors".to_string(), UISpec::from_yaml(SPEC_YAML)?);
     let ctx = UIContext::new(app_state.clone(), sender.clone()).with_handle(Some(root));
     element.init(root, &ctx)?;
-    app_state
-        .lock()
-        .await
-        .set_element(root, Box::new(element))?;
+    app_state.lock().await.set_element(root, Box::new(element))?;
     Ok(NativeDriver::new(envref, app_state, receiver, sender))
 }
 
@@ -246,10 +222,7 @@ async fn show(driver: &NativeDriver<CommandEnvironment>) -> Result<Vec<UIHandle>
                 println!("{handle:?}: (pending)");
                 continue;
             };
-            let detail = match element
-                .as_any()
-                .and_then(|a| a.downcast_ref::<EditorElement>())
-            {
+            let detail = match element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()) {
                 Some(editor) => editor.tree().map(|t| t.text.clone()).unwrap_or_default(),
                 None => element
                     .get_value()
@@ -267,10 +240,7 @@ async fn show(driver: &NativeDriver<CommandEnvironment>) -> Result<Vec<UIHandle>
 async fn check(driver: &mut NativeDriver<CommandEnvironment>) -> Result<(), Error> {
     settle(driver).await;
     let handles = show(driver).await?;
-    let action_editor = handles
-        .get(2)
-        .copied()
-        .ok_or_else(|| Error::general_error("no action editor".into()))?;
+    let action_editor = handles.get(2).copied().ok_or_else(|| Error::general_error("no action editor".into()))?;
     {
         let ctx = driver.ui_context().with_handle(Some(action_editor));
         let mut state = driver.app_state().lock().await;
@@ -282,19 +252,10 @@ async fn check(driver: &mut NativeDriver<CommandEnvironment>) -> Result<(), Erro
             .ok_or_else(|| Error::general_error("not an editor".into()))?;
         let path = editor
             .tree()
-            .and_then(|t| {
-                t.nodes
-                    .iter()
-                    .find(|n| !n.fields().is_empty())
-                    .map(|n| n.path().clone())
-            })
+            .and_then(|t| t.nodes.iter().find(|n| !n.fields().is_empty()).map(|n| n.path().clone()))
             .ok_or_else(|| Error::general_error("no action node".into()))?;
         editor.apply_commands(
-            vec![EditorCommand::SetField {
-                path,
-                arg: "times".into(),
-                text: "3".into(),
-            }],
+            vec![EditorCommand::SetField { path, arg: "times".into(), text: "3".into() }],
             &ctx,
         );
         state.put_element(action_editor, Box::new(editor))?;
@@ -306,15 +267,8 @@ async fn check(driver: &mut NativeDriver<CommandEnvironment>) -> Result<(), Erro
     for name in ["upper", "repeat", "wrap"] {
         let key = liquers_core::command_metadata::CommandKey::new("", "demo", name);
         let icon = theme.theme.icon_for(&key, name, None, None);
-        let first = icon
-            .variants
-            .first()
-            .and_then(|v| v.short_form())
-            .unwrap_or_default();
-        println!(
-            "icon demo/{name}: {first} ({}), hue {:?}",
-            icon.unicode, icon.hue
-        );
+        let first = icon.variants.first().and_then(|v| v.short_form()).unwrap_or_default();
+        println!("icon demo/{name}: {first} ({}), hue {:?}", icon.unicode, icon.hue);
     }
     Ok(())
 }
@@ -331,11 +285,5 @@ fn main() -> Result<(), Error> {
     let mut options = WindowOptions::new("Recipe editors");
     options.inner_size = [900.0, 800.0];
     let options = options.with_ui(ui);
-    run_window(
-        options,
-        &mut driver,
-        runtime.handle(),
-        &WindowCloser::default(),
-        None,
-    )
+    run_window(options, &mut driver, runtime.handle(), &WindowCloser::default(), None)
 }

@@ -112,15 +112,13 @@ pub fn editor_keymap() -> &'static [(KeyboardShortcut, EditorKey, KeyScope)] {
     MAP.get_or_init(|| {
         TABLE
             .iter()
-            .filter_map(
-                |(text, key, scope)| match text.parse::<KeyboardShortcut>() {
-                    Ok(shortcut) => Some((shortcut, *key, *scope)),
-                    Err(e) => {
-                        eprintln!("editor keymap: '{text}' does not parse: {e}");
-                        None
-                    }
-                },
-            )
+            .filter_map(|(text, key, scope)| match text.parse::<KeyboardShortcut>() {
+                Ok(shortcut) => Some((shortcut, *key, *scope)),
+                Err(e) => {
+                    eprintln!("editor keymap: '{text}' does not parse: {e}");
+                    None
+                }
+            })
             .collect()
     })
 }

@@ -22,8 +22,8 @@ use liquers_lib::ui::editor::EditorBinding;
 use liquers_lib::ui::payload::SimpleUIPayload;
 use liquers_lib::ui::recipes::{FormCommand, RecipeElement, RecipesCommand, RecipesElement};
 use liquers_lib::ui::{
-    app_message_channel, AppMessageSender, AppRunner, AppState, DirectAppState, ElementSource,
-    UIContext, UIElement, UIHandle,
+    app_message_channel, AppMessageSender, AppRunner, AppState, DirectAppState, ElementSource, UIContext, UIElement,
+    UIHandle,
 };
 use liquers_lib::value::Value;
 
@@ -45,11 +45,7 @@ static CLICKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new()
 
 /// An open command: records the key it gets as its input.
 fn clicked(state: &State<Value>) -> Result<Value, Error> {
-    let key = state
-        .data_unchecked()
-        .try_into_key()
-        .map(|k| k.encode())
-        .unwrap_or_else(|_| "?".to_owned());
+    let key = state.data_unchecked().try_into_key().map(|k| k.encode()).unwrap_or_else(|_| "?".to_owned());
     CLICKED.lock().expect("lock").push(key);
     Ok(Value::from("clicked"))
 }
@@ -99,10 +95,7 @@ async fn environment() -> EnvRef<CommandEnvironment> {
         ),
     ];
     for (k, text) in files {
-        manager
-            .set_binary(&key(k), text.as_bytes(), text_record())
-            .await
-            .expect(k);
+        manager.set_binary(&key(k), text.as_bytes(), text_record()).await.expect(k);
     }
     envref
 }
@@ -121,20 +114,11 @@ impl Harness {
         let mut direct = DirectAppState::new();
         let handle = direct.add_node(None, 0, ElementSource::None).expect("node");
         direct.set_element(handle, element).expect("element");
-        let app_state: Arc<tokio::sync::Mutex<dyn AppState>> =
-            Arc::new(tokio::sync::Mutex::new(direct));
+        let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(direct));
         let (tx, rx) = app_message_channel();
         let runner = AppRunner::new(envref.clone(), rx, tx.clone());
-        let mut harness = Harness {
-            envref,
-            app_state,
-            runner,
-            sender: tx,
-            handle,
-        };
-        harness
-            .with(|e, ctx| e.init(handle, ctx).expect("init"))
-            .await;
+        let mut harness = Harness { envref, app_state, runner, sender: tx, handle };
+        harness.with(|e, ctx| e.init(handle, ctx).expect("init")).await;
         harness.settle().await;
         harness
     }
@@ -156,11 +140,7 @@ impl Harness {
 
     async fn panel(&mut self, commands: Vec<RecipesCommand>) {
         self.with(|e, ctx| {
-            let mut panel = e
-                .as_any()
-                .and_then(|a| a.downcast_ref::<RecipesElement>())
-                .cloned()
-                .expect("panel");
+            let mut panel = e.as_any().and_then(|a| a.downcast_ref::<RecipesElement>()).cloned().expect("panel");
             panel.apply_commands(commands, ctx);
             *e = Box::new(panel);
         })
@@ -168,12 +148,7 @@ impl Harness {
     }
 
     async fn panel_state<R>(&mut self, f: impl FnOnce(&RecipesElement) -> R) -> R {
-        self.with(|e, _| {
-            f(e.as_any()
-                .and_then(|a| a.downcast_ref::<RecipesElement>())
-                .expect("panel"))
-        })
-        .await
+        self.with(|e, _| f(e.as_any().and_then(|a| a.downcast_ref::<RecipesElement>()).expect("panel"))).await
     }
 
     async fn settle(&mut self) {
@@ -187,21 +162,13 @@ impl Harness {
     }
 
     async fn text(&self, k: &str) -> Option<String> {
-        let bytes = self
-            .envref
-            .get_async_store()
-            .get_bytes(&key(k))
-            .await
-            .ok()?;
+        let bytes = self.envref.get_async_store().get_bytes(&key(k)).await.ok()?;
         Some(String::from_utf8(bytes).expect("utf-8"))
     }
 }
 
 fn panel(address: &str) -> Box<dyn UIElement> {
-    Box::new(RecipesElement::new(
-        "Recipes",
-        EditorBinding::Accessor(address.to_owned()),
-    ))
+    Box::new(RecipesElement::new("Recipes", EditorBinding::Accessor(address.to_owned())))
 }
 
 /// AC-1, AC-7, AC-13: the panel reads the file, and a new recipe is written to it.
@@ -209,31 +176,16 @@ fn panel(address: &str) -> Box<dyn UIElement> {
 async fn recipes_editor_writes_through_the_runner() {
     let mut h = Harness::new(panel(PANEL)).await;
     let names = h
-        .panel_state(|p| {
-            p.state()
-                .expect("state")
-                .rows()
-                .iter()
-                .map(|r| r.name.clone())
-                .collect::<Vec<_>>()
-        })
+        .panel_state(|p| p.state().expect("state").rows().iter().map(|r| r.name.clone()).collect::<Vec<_>>())
         .await;
     assert_eq!(names, vec!["loud.txt"]);
-    h.panel(vec![RecipesCommand::New {
-        title: "Quiet note".into(),
-        extension: "txt".into(),
-    }])
-    .await;
+    h.panel(vec![RecipesCommand::New { title: "Quiet note".into(), extension: "txt".into() }]).await;
     h.settle().await;
     let stored = h.text("reports/recipes.yaml").await.expect("stored");
-    let message = h
-        .panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned)))
-        .await;
+    let message = h.panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned))).await;
     assert!(stored.contains("Quiet note"), "{stored} {message:?}");
     assert!(stored.contains("Loud"), "{stored}");
-    let message = h
-        .panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned)))
-        .await;
+    let message = h.panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned))).await;
     assert!(message.is_none(), "{message:?}");
 }
 
@@ -244,11 +196,7 @@ async fn recipe_editor_edits_one_recipe_by_filename() {
     let element = RecipeElement::new("Recipe", EditorBinding::Accessor(address));
     let mut h = Harness::new(Box::new(element)).await;
     h.with(|e, ctx| {
-        let mut form = e
-            .as_any()
-            .and_then(|a| a.downcast_ref::<RecipeElement>())
-            .cloned()
-            .expect("form");
+        let mut form = e.as_any().and_then(|a| a.downcast_ref::<RecipeElement>()).cloned().expect("form");
         assert_eq!(form.form().expect("read").recipe().title, "Loud");
         form.apply_commands(vec![FormCommand::SetTitle("Very loud".into())], ctx);
         *e = Box::new(form);
@@ -263,28 +211,14 @@ async fn recipe_editor_edits_one_recipe_by_filename() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rename_with_stored_data_through_the_runner() {
     let mut h = Harness::new(panel(SCENES)).await;
-    h.panel(vec![RecipesCommand::Rename {
-        from: "tyre".into(),
-        to: "tire".into(),
-    }])
-    .await;
+    h.panel(vec![RecipesCommand::Rename { from: "tyre".into(), to: "tire".into() }]).await;
     h.settle().await;
     let stored = h.text("scenes/recipes.yaml").await.expect("stored");
-    assert!(
-        stored.contains("tire.txt") && !stored.contains("tyre.txt"),
-        "{stored}"
-    );
+    assert!(stored.contains("tire.txt") && !stored.contains("tyre.txt"), "{stored}");
     assert_eq!(h.text("scenes/tire.txt").await.as_deref(), Some("round"));
     assert!(h.text("scenes/tyre.txt").await.is_none());
     let names = h
-        .panel_state(|p| {
-            p.state()
-                .expect("state")
-                .rows()
-                .iter()
-                .map(|r| r.name.clone())
-                .collect::<Vec<_>>()
-        })
+        .panel_state(|p| p.state().expect("state").rows().iter().map(|r| r.name.clone()).collect::<Vec<_>>())
         .await;
     assert_eq!(names, vec!["tire", "wheel"]);
 }
@@ -304,9 +238,7 @@ async fn save_as_writes_a_file() {
     .await;
     h.settle().await;
     assert_eq!(std::fs::read_to_string(&path).expect("written"), "hello!");
-    let message = h
-        .panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned)))
-        .await;
+    let message = h.panel_state(|p| p.state().and_then(|s| s.message().map(str::to_owned))).await;
     assert!(message.expect("notice").starts_with("Saved"));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -324,26 +256,10 @@ async fn recipes_editor_takes_an_open_command() {
         .get()
         .await
         .expect("panel");
-    let element = state
-        .value()
-        .expect("value")
-        .as_ui_element()
-        .expect("element")
-        .clone_boxed();
-    let panel = element
-        .as_any()
-        .and_then(|a| a.downcast_ref::<RecipesElement>())
-        .expect("panel");
-    assert_eq!(
-        panel.open_command(),
-        Some(&liquers_lib::ui::recipes::OpenCommand::new(
-            "test", "clicked"
-        ))
-    );
-    for query in [
-        "ns-lui/recipes_editor-test-missing",
-        "ns-lui/recipes_editor-test",
-    ] {
+    let element = state.value().expect("value").as_ui_element().expect("element").clone_boxed();
+    let panel = element.as_any().and_then(|a| a.downcast_ref::<RecipesElement>()).expect("panel");
+    assert_eq!(panel.open_command(), Some(&liquers_lib::ui::recipes::OpenCommand::new("test", "clicked")));
+    for query in ["ns-lui/recipes_editor-test-missing", "ns-lui/recipes_editor-test"] {
         let result = match envref.evaluate(&format!("{PANEL}/{query}")).await {
             Ok(asset) => asset.get().await.and_then(|s| s.value().map(|_| ())),
             Err(e) => Err(e),
@@ -356,21 +272,16 @@ async fn recipes_editor_takes_an_open_command() {
 /// node's key and opens no recipe window.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn click_runs_the_open_command_through_the_runner() {
-    let element = RecipesElement::new("Recipes", EditorBinding::Accessor(PANEL.to_owned()))
-        .with_open_command("test", "clicked");
+    let element = RecipesElement::new("Recipes", EditorBinding::Accessor(PANEL.to_owned())).with_open_command("test", "clicked");
     let mut h = Harness::new(Box::new(element)).await;
     h.panel(vec![RecipesCommand::Open("loud.txt".into())]).await;
     h.settle().await;
     let clicked = CLICKED.lock().expect("lock").clone();
-    assert!(
-        clicked.iter().any(|k| k.contains("reports/loud.txt")),
-        "{clicked:?}"
-    );
-    let forms = h
-        .panel_state(|p| p.state().expect("state").forms().len())
-        .await;
+    assert!(clicked.iter().any(|k| k.contains("reports/loud.txt")), "{clicked:?}");
+    let forms = h.panel_state(|p| p.state().expect("state").forms().len()).await;
     assert_eq!(forms, 0);
 }
+
 
 /// `editor-query-form` AC-8, AC-1: `lui/recipes_editor---<form>-<limit>` sets the stored form; an
 /// unknown form or a limit below 1 is refused. Through the runner, the panel writes an edited
@@ -380,60 +291,20 @@ async fn recipes_editor_command_takes_a_stored_form() {
     use liquers_lib::ui::editor::{EditorCommand, EditorElement, StoredForm};
     use liquers_lib::value::ExtValueInterface;
     let envref = environment().await;
-    let element_of = |state: State<Value>| {
-        state
-            .value()
-            .expect("value")
-            .as_ui_element()
-            .expect("element")
-            .clone_boxed()
-    };
-    let state = envref
-        .evaluate(&format!("{PANEL}/ns-lui/recipes_editor---auto-60"))
-        .await
-        .expect("evaluate")
-        .get()
-        .await
-        .expect("panel");
+    let element_of = |state: State<Value>| state.value().expect("value").as_ui_element().expect("element").clone_boxed();
+    let state = envref.evaluate(&format!("{PANEL}/ns-lui/recipes_editor---auto-60")).await.expect("evaluate").get().await.expect("panel");
     let element = element_of(state);
-    let panel = element
-        .as_any()
-        .and_then(|a| a.downcast_ref::<RecipesElement>())
-        .expect("panel");
+    let panel = element.as_any().and_then(|a| a.downcast_ref::<RecipesElement>()).expect("panel");
     assert_eq!(panel.stored_form(), StoredForm::Auto { max_length: 60 });
-    let state = envref
-        .evaluate(&format!("{PANEL}/ns-lui/query_editor-preview-pipeline"))
-        .await
-        .expect("evaluate")
-        .get()
-        .await
-        .expect("editor");
+    let state = envref.evaluate(&format!("{PANEL}/ns-lui/query_editor-preview-pipeline")).await.expect("evaluate").get().await.expect("editor");
     let element = element_of(state);
-    let editor = element
-        .as_any()
-        .and_then(|a| a.downcast_ref::<EditorElement>())
-        .expect("editor");
+    let editor = element.as_any().and_then(|a| a.downcast_ref::<EditorElement>()).expect("editor");
     assert_eq!(editor.stored_form(), StoredForm::Pipeline);
-    let state = envref
-        .evaluate(&format!(
-            "{PANEL}/recipe_file-loud.txt/ns-lui/recipe_editor-pipeline"
-        ))
-        .await
-        .expect("evaluate")
-        .get()
-        .await
-        .expect("form");
+    let state = envref.evaluate(&format!("{PANEL}/recipe_file-loud.txt/ns-lui/recipe_editor-pipeline")).await.expect("evaluate").get().await.expect("form");
     let element = element_of(state);
-    let form = element
-        .as_any()
-        .and_then(|a| a.downcast_ref::<RecipeElement>())
-        .expect("form");
+    let form = element.as_any().and_then(|a| a.downcast_ref::<RecipeElement>()).expect("form");
     assert_eq!(form.stored_form(), StoredForm::Pipeline);
-    for query in [
-        "ns-lui/recipes_editor---yaml",
-        "ns-lui/recipes_editor---auto-0",
-        "ns-lui/query_editor-preview-auto-0",
-    ] {
+    for query in ["ns-lui/recipes_editor---yaml", "ns-lui/recipes_editor---auto-0", "ns-lui/query_editor-preview-auto-0"] {
         let result = match envref.evaluate(&format!("{PANEL}/{query}")).await {
             Ok(asset) => asset.get().await.and_then(|s| s.value().map(|_| ())),
             Err(e) => Err(e),
@@ -441,32 +312,17 @@ async fn recipes_editor_command_takes_a_stored_form() {
         assert!(result.is_err(), "{query} should be refused");
     }
 
-    let element = RecipesElement::new("Recipes", EditorBinding::Accessor(PANEL.to_owned()))
-        .with_stored_form(StoredForm::Pipeline);
+    let element = RecipesElement::new("Recipes", EditorBinding::Accessor(PANEL.to_owned())).with_stored_form(StoredForm::Pipeline);
     let mut h = Harness::new(Box::new(element)).await;
     h.panel(vec![RecipesCommand::Edit("loud.txt".into())]).await;
     h.panel(vec![RecipesCommand::Form {
         id: "loud.txt".into(),
-        command: FormCommand::Editor(EditorCommand::SetText(
-            "-R/data/hello.txt/-/shout/shout".into(),
-        )),
+        command: FormCommand::Editor(EditorCommand::SetText("-R/data/hello.txt/-/shout/shout".into())),
     }])
     .await;
     h.settle().await;
     let stored = h.text("reports/recipes.yaml").await.expect("stored");
-    assert!(
-        stored.contains("pipeline:")
-            && stored.contains("filename: loud.txt")
-            && !stored.contains("pos"),
-        "{stored}"
-    );
-    let value = h
-        .envref
-        .evaluate("-R/reports/loud.txt")
-        .await
-        .expect("evaluate")
-        .get()
-        .await
-        .expect("loud");
+    assert!(stored.contains("pipeline:") && stored.contains("filename: loud.txt") && !stored.contains("pos"), "{stored}");
+    let value = h.envref.evaluate("-R/reports/loud.txt").await.expect("evaluate").get().await.expect("loud");
     assert_eq!(value.try_into_string().expect("text"), "hello!!");
 }

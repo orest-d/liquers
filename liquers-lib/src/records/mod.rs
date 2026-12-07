@@ -18,9 +18,9 @@ use crate::value::{ExtValueInterface, Value};
 pub mod accessor;
 pub mod commands;
 pub mod convert;
+pub mod table_ops;
 #[cfg(feature = "polars")]
 pub mod polars;
-pub mod table_ops;
 
 pub use convert::{to_record, to_record_source, ToRecordOptions};
 
@@ -32,10 +32,7 @@ pub use convert::{to_record, to_record_source, ToRecordOptions};
 /// `convert::to_record`'s byte path, so both go through the same rule. The schema rules (a declared
 /// schema is strict; `liquers.schema` is restored on `Infer`) are documented on
 /// [`polars::read_parquet_record_batch`].
-pub fn read_parquet_record_batch(
-    bytes: &[u8],
-    schema: ReadSchema<'_>,
-) -> Result<RecordBatch, Error> {
+pub fn read_parquet_record_batch(bytes: &[u8], schema: ReadSchema<'_>) -> Result<RecordBatch, Error> {
     #[cfg(feature = "polars")]
     {
         self::polars::read_parquet_record_batch(bytes, schema)

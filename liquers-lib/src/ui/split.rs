@@ -100,10 +100,7 @@ pub struct SplitLayout {
 
 impl Default for SplitLayout {
     fn default() -> Self {
-        SplitLayout {
-            side: SplitSide::Left,
-            size: DEFAULT_EDITOR_SIZE,
-        }
+        SplitLayout { side: SplitSide::Left, size: DEFAULT_EDITOR_SIZE }
     }
 }
 
@@ -117,10 +114,7 @@ pub struct Panes {
 impl SplitLayout {
     /// The editor on `side`, at the default size.
     pub fn new(side: SplitSide) -> Self {
-        SplitLayout {
-            side,
-            size: DEFAULT_EDITOR_SIZE,
-        }
+        SplitLayout { side, size: DEFAULT_EDITOR_SIZE }
     }
 
     /// At `size` (builder style), at least [`MIN_EDITOR`].
@@ -151,10 +145,7 @@ impl SplitLayout {
     /// is always shown.
     pub fn panes(editor_on: bool, preview_on: bool, preview_present: bool) -> Panes {
         let preview = preview_on && preview_present;
-        Panes {
-            editor: editor_on || !preview,
-            preview,
-        }
+        Panes { editor: editor_on || !preview, preview }
     }
 
     /// A [`SPLIT_EVENT`] with a numeric `size` field sets the size; false for any other event.
@@ -170,10 +161,7 @@ impl SplitLayout {
         };
         let size = match value.try_into_f64() {
             Ok(size) => Some(size),
-            Err(_) => value
-                .try_into_string()
-                .ok()
-                .and_then(|text| text.trim().parse::<f64>().ok()),
+            Err(_) => value.try_into_string().ok().and_then(|text| text.trim().parse::<f64>().ok()),
         };
         match size {
             Some(size) if size.is_finite() => {
@@ -191,57 +179,20 @@ mod tests {
     use crate::value::Value;
 
     fn drag(size: &str) -> UIEvent {
-        UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into()))
-            .with_field("size", Value::from(size.to_string()))
+        UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from(size.to_string()))
     }
 
     /// AC-3, AC-8: never neither pane; no preview pane without a preview.
     #[test]
     fn panes_never_hides_both() {
-        assert_eq!(
-            SplitLayout::panes(true, true, true),
-            Panes {
-                editor: true,
-                preview: true
-            }
-        );
-        assert_eq!(
-            SplitLayout::panes(false, true, true),
-            Panes {
-                editor: false,
-                preview: true
-            }
-        );
-        assert_eq!(
-            SplitLayout::panes(true, false, true),
-            Panes {
-                editor: true,
-                preview: false
-            }
-        );
+        assert_eq!(SplitLayout::panes(true, true, true), Panes { editor: true, preview: true });
+        assert_eq!(SplitLayout::panes(false, true, true), Panes { editor: false, preview: true });
+        assert_eq!(SplitLayout::panes(true, false, true), Panes { editor: true, preview: false });
         // Both off: the editor stays.
-        assert_eq!(
-            SplitLayout::panes(false, false, true),
-            Panes {
-                editor: true,
-                preview: false
-            }
-        );
+        assert_eq!(SplitLayout::panes(false, false, true), Panes { editor: true, preview: false });
         // No preview: the editor takes the area whatever its flag.
-        assert_eq!(
-            SplitLayout::panes(false, true, false),
-            Panes {
-                editor: true,
-                preview: false
-            }
-        );
-        assert_eq!(
-            SplitLayout::panes(true, true, false),
-            Panes {
-                editor: true,
-                preview: false
-            }
-        );
+        assert_eq!(SplitLayout::panes(false, true, false), Panes { editor: true, preview: false });
+        assert_eq!(SplitLayout::panes(true, true, false), Panes { editor: true, preview: false });
     }
 
     /// AC-2, AC-6: a drag's size is taken, clamped; anything else is ignored.
@@ -255,12 +206,10 @@ mod tests {
         assert!(!layout.on_event(&drag("wide")));
         assert!(!layout.on_event(&drag("NaN")));
         assert_eq!(layout.size, MIN_EDITOR);
-        let other = UIEvent::new(UIEventKind::Named("qc:params".into()))
-            .with_field("size", Value::from("300".to_string()));
+        let other = UIEvent::new(UIEventKind::Named("qc:params".into())).with_field("size", Value::from("300".to_string()));
         assert!(!layout.on_event(&other));
         assert!(!layout.on_event(&UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into()))));
-        let numeric = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into()))
-            .with_field("size", Value::from(300.0));
+        let numeric = UIEvent::new(UIEventKind::Named(SPLIT_EVENT.into())).with_field("size", Value::from(300.0));
         assert!(layout.on_event(&numeric));
         assert_eq!(layout.size, 300.0);
     }

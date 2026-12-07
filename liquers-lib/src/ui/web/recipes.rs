@@ -39,10 +39,7 @@
 
 use super::html::escape_html;
 use crate::ui::editor::StoredForm;
-use crate::ui::recipes::{
-    menu_items, yaml_spans, MenuAction, RecipeForm, RecipeLabel, RecipeRow, RecipesState,
-    RecipesView, RowStatus,
-};
+use crate::ui::recipes::{menu_items, yaml_spans, MenuAction, RecipeForm, RecipeLabel, RecipeRow, RecipesState, RecipesView, RowStatus};
 use crate::ui::theme::SyntaxRole;
 
 /// The panel's stylesheet.
@@ -85,11 +82,7 @@ fn role_class(role: SyntaxRole) -> &'static str {
 
 fn button(event: &str, label: &str, title: &str, disabled: Option<&str>) -> String {
     let title = disabled.unwrap_or(title);
-    let title = if title.is_empty() {
-        String::new()
-    } else {
-        format!(" title=\"{}\"", escape_html(title))
-    };
+    let title = if title.is_empty() { String::new() } else { format!(" title=\"{}\"", escape_html(title)) };
     let disabled = if disabled.is_some() { " disabled" } else { "" };
     format!(
         "<button type=\"button\" data-lq-event=\"{}\"{title}{disabled}>{}</button>",
@@ -101,14 +94,9 @@ fn button(event: &str, label: &str, title: &str, disabled: Option<&str>) -> Stri
 fn status_html(status: &RowStatus) -> String {
     let tip = escape_html(&status.tooltip());
     match status {
-        RowStatus::Progress { percent, .. } => {
-            format!("<span class=\"lq-percent\" title=\"{tip}\">{percent}%</span>")
-        }
+        RowStatus::Progress { percent, .. } => format!("<span class=\"lq-percent\" title=\"{tip}\">{percent}%</span>"),
         RowStatus::None | RowStatus::Status(_) | RowStatus::Error(_) => {
-            format!(
-                "<span class=\"lq-status lq-status-{}\" title=\"{tip}\"></span>",
-                status.tone()
-            )
+            format!("<span class=\"lq-status lq-status-{}\" title=\"{tip}\"></span>", status.tone())
         }
     }
 }
@@ -126,17 +114,9 @@ fn row_html(row: &RecipeRow, state: &RecipesState) -> String {
         row.depth as f32 * 0.75
     );
     if let Some(expanded) = row.expandable {
-        html.push_str(&button(
-            &format!("rc:toggle:{}", row.id),
-            if expanded { "▾" } else { "▸" },
-            "",
-            None,
-        ));
+        html.push_str(&button(&format!("rc:toggle:{}", row.id), if expanded { "▾" } else { "▸" }, "", None));
     }
-    html.push_str(&format!(
-        "<span class=\"lq-recipe-icon\">{}</span>",
-        escape_html(&row.icon)
-    ));
+    html.push_str(&format!("<span class=\"lq-recipe-icon\">{}</span>", escape_html(&row.icon)));
     let mut classes = String::from("lq-recipe-label");
     if row.is_result {
         classes.push_str(" lq-result");
@@ -175,56 +155,28 @@ fn row_html(row: &RecipeRow, state: &RecipesState) -> String {
             MenuAction::Rename => {
                 html.push_str(&format!(
                     "<input data-lq-field=\"rename:{f}\" value=\"{n}\" size=\"10\"{d}>{}",
-                    button(
-                        &item.action.event(&file),
-                        "Rename",
-                        "",
-                        item.disabled.as_deref()
-                    ),
+                    button(&item.action.event(&file), "Rename", "", item.disabled.as_deref()),
                     f = escape_html(&file),
                     n = escape_html(&row.name),
-                    d = if item.disabled.is_some() {
-                        " disabled"
-                    } else {
-                        ""
-                    }
+                    d = if item.disabled.is_some() { " disabled" } else { "" }
                 ));
             }
             MenuAction::AddChild => {
                 let slots = state.child_slots(&file);
                 if slots.is_empty() {
-                    html.push_str(&button(
-                        "",
-                        &item.action.label(),
-                        "",
-                        Some("The node has no Node argument"),
-                    ));
+                    html.push_str(&button("", &item.action.label(), "", Some("The node has no Node argument")));
                     continue;
                 }
-                html.push_str(&format!(
-                    "<input data-lq-field=\"child_title:{}\" placeholder=\"title\" size=\"10\">",
-                    escape_html(&file)
-                ));
-                html.push_str(&format!(
-                    "<select data-lq-field=\"child_slot:{}\">",
-                    escape_html(&file)
-                ));
+                html.push_str(&format!("<input data-lq-field=\"child_title:{}\" placeholder=\"title\" size=\"10\">", escape_html(&file)));
+                html.push_str(&format!("<select data-lq-field=\"child_slot:{}\">", escape_html(&file)));
                 for (i, slot) in slots.iter().enumerate() {
                     html.push_str(&format!(
                         "<option value=\"{i}\">{}</option>",
-                        escape_html(&format!(
-                            "{} · {} (.{})",
-                            slot.command, slot.arg, slot.extension
-                        ))
+                        escape_html(&format!("{} · {} (.{})", slot.command, slot.arg, slot.extension))
                     ));
                 }
                 html.push_str("</select>");
-                html.push_str(&button(
-                    &item.action.event(&file),
-                    &item.action.label(),
-                    "",
-                    item.disabled.as_deref(),
-                ));
+                html.push_str(&button(&item.action.event(&file), &item.action.label(), "", item.disabled.as_deref()));
             }
             MenuAction::View
             | MenuAction::Metadata
@@ -235,12 +187,7 @@ fn row_html(row: &RecipeRow, state: &RecipesState) -> String {
             | MenuAction::SaveAs
             | MenuAction::Export(_)
             | MenuAction::Delete => {
-                html.push_str(&button(
-                    &item.action.event(&file),
-                    &item.action.label(),
-                    "",
-                    item.disabled.as_deref(),
-                ));
+                html.push_str(&button(&item.action.event(&file), &item.action.label(), "", item.disabled.as_deref()));
             }
         }
     }
@@ -252,21 +199,14 @@ fn row_html(row: &RecipeRow, state: &RecipesState) -> String {
 fn yaml_html(text: &str) -> String {
     let mut out = String::new();
     for (range, role) in yaml_spans(text) {
-        out.push_str(&format!(
-            "<span class=\"{}\">{}</span>",
-            role_class(role),
-            escape_html(&text[range])
-        ));
+        out.push_str(&format!("<span class=\"{}\">{}</span>", role_class(role), escape_html(&text[range])));
     }
     out
 }
 
 /// The panel (AC-1 to AC-19).
 pub fn recipes_html(state: &RecipesState, title: &str) -> String {
-    let mut html = format!(
-        "<div class=\"lq-recipes\"><div class=\"lq-recipes-head\"><strong>{}</strong></div>",
-        escape_html(title)
-    );
+    let mut html = format!("<div class=\"lq-recipes\"><div class=\"lq-recipes-head\"><strong>{}</strong></div>", escape_html(title));
     let outline = state.view() == RecipesView::Outline;
     let pressed = |on: bool| if on { "true" } else { "false" };
     html.push_str("<div class=\"lq-recipes-toolbar\">");
@@ -281,39 +221,22 @@ pub fn recipes_html(state: &RecipesState, title: &str) -> String {
     html.push_str(&button("rc:yaml", "{}", "Edit as YAML", None));
     html.push_str("<select data-lq-field=\"label\" data-lq-event=\"change:label\" title=\"Show\">");
     for label in [RecipeLabel::Name, RecipeLabel::Title, RecipeLabel::Both] {
-        let selected = if state.label() == label {
-            " selected"
-        } else {
-            ""
-        };
-        html.push_str(&format!(
-            "<option value=\"{0}\"{selected}>{0}</option>",
-            label.as_str()
-        ));
+        let selected = if state.label() == label { " selected" } else { "" };
+        html.push_str(&format!("<option value=\"{0}\"{selected}>{0}</option>", label.as_str()));
     }
     html.push_str("</select>");
     // The form recipes are written in (design `editor-query-form`); the limit of `auto` comes
     // from the element.
     html.push_str("<select data-lq-field=\"query_form\" data-lq-event=\"change:query_form\" title=\"Write queries as\">");
     for name in StoredForm::NAMES {
-        let selected = if state.stored_form().as_str() == name {
-            " selected"
-        } else {
-            ""
-        };
-        html.push_str(&format!(
-            "<option value=\"{name}\"{selected}>{name}</option>"
-        ));
+        let selected = if state.stored_form().as_str() == name { " selected" } else { "" };
+        html.push_str(&format!("<option value=\"{name}\"{selected}>{name}</option>"));
     }
     html.push_str("</select>");
     let checked = if state.continuous() { "off" } else { "on" };
     html.push_str(&button(
         &format!("rc:continuous:{checked}"),
-        if state.continuous() {
-            "Immediate"
-        } else {
-            "On demand"
-        },
+        if state.continuous() { "Immediate" } else { "On demand" },
         "Apply edits immediately or on Update",
         None,
     ));
@@ -332,17 +255,11 @@ pub fn recipes_html(state: &RecipesState, title: &str) -> String {
         html.push_str(&button("rc:revert", "Revert", "", None));
     }
     if let Some(reason) = state.read_only() {
-        html.push_str(&format!(
-            "<div class=\"lq-warning\">{}</div>",
-            escape_html(reason)
-        ));
+        html.push_str(&format!("<div class=\"lq-warning\">{}</div>", escape_html(reason)));
     }
     // AC-9: an invalid tree is used as plain recipes, and says so.
     if let Some(notice) = state.tree_notice() {
-        html.push_str(&format!(
-            "<div class=\"lq-warning lq-tree-notice\">{}</div>",
-            escape_html(&notice)
-        ));
+        html.push_str(&format!("<div class=\"lq-warning lq-tree-notice\">{}</div>", escape_html(&notice)));
     }
     // AC-4: edits a failed write left in memory only.
     if let Some(error) = state.unsaved() {
@@ -352,10 +269,7 @@ pub fn recipes_html(state: &RecipesState, title: &str) -> String {
         ));
     }
     if let Some(message) = state.message() {
-        html.push_str(&format!(
-            "<div class=\"lq-message\">{}</div>",
-            escape_html(message)
-        ));
+        html.push_str(&format!("<div class=\"lq-message\">{}</div>", escape_html(message)));
     }
     html.push_str("<div class=\"lq-recipe-rows\">");
     for row in state.rows() {
@@ -372,20 +286,14 @@ pub fn recipes_html(state: &RecipesState, title: &str) -> String {
     }
     if let Some(buffer) = state.yaml() {
         html.push_str("<div class=\"lq-yaml\"><div class=\"lq-window-head\">recipes.yaml</div>");
-        html.push_str(&format!(
-            "<pre class=\"lq-yaml-preview\">{}</pre>",
-            yaml_html(&buffer.text)
-        ));
+        html.push_str(&format!("<pre class=\"lq-yaml-preview\">{}</pre>", yaml_html(&buffer.text)));
         html.push_str(&format!(
             "<textarea data-lq-field=\"yaml\" rows=\"12\" cols=\"48\" spellcheck=\"false\">{}</textarea>",
             escape_html(&buffer.text)
         ));
         if let Some((line, message)) = &buffer.error {
             let at = line.map(|l| format!("line {l}: ")).unwrap_or_default();
-            html.push_str(&format!(
-                "<div class=\"lq-error\">{}</div>",
-                escape_html(&format!("{at}{message}"))
-            ));
+            html.push_str(&format!("<div class=\"lq-error\">{}</div>", escape_html(&format!("{at}{message}"))));
         }
         html.push_str(&button("rc:yaml-apply", "Apply", "", None));
         html.push_str(&button("rc:yaml-close", "Close", "", None));
@@ -414,54 +322,28 @@ pub fn form_html(form: &RecipeForm, message: Option<&str>, read_only: bool) -> S
         "<label>Description<textarea data-lq-field=\"description\" rows=\"2\"{disabled}>{}</textarea></label>",
         escape_html(&recipe.description)
     ));
-    html.push_str(&input(
-        "filename",
-        "Filename",
-        &form.filename().unwrap_or_default(),
-    ));
+    html.push_str(&input("filename", "Filename", &form.filename().unwrap_or_default()));
     html.push_str(&input("query", "Query", &form.query_editor().tree().text));
     if let Some(note) = form.form_note() {
-        html.push_str(&format!(
-            "<small class=\"lq-recipe-note\">{}</small>",
-            escape_html(note)
-        ));
+        html.push_str(&format!("<small class=\"lq-recipe-note\">{}</small>", escape_html(note)));
     }
     html.push_str(&button(
         &format!("rf:options:{}", form.id),
-        if form.options_open {
-            "▾ Options"
-        } else {
-            "▸ Options"
-        },
+        if form.options_open { "▾ Options" } else { "▸ Options" },
         "",
         None,
     ));
     if form.options_open {
-        html.push_str(&input(
-            "cwd",
-            "Working folder",
-            recipe.cwd.as_deref().unwrap_or(""),
-        ));
-        html.push_str(&input(
-            "volatile",
-            "Volatile",
-            if recipe.volatile { "true" } else { "false" },
-        ));
+        html.push_str(&input("cwd", "Working folder", recipe.cwd.as_deref().unwrap_or("")));
+        html.push_str(&input("volatile", "Volatile", if recipe.volatile { "true" } else { "false" }));
         html.push_str(&input("expires", "Expires", &recipe.expires.to_string()));
-        html.push_str(&input(
-            "stored",
-            "Stored",
-            &recipe.stored.map(|s| s.to_string()).unwrap_or_default(),
-        ));
+        html.push_str(&input("stored", "Stored", &recipe.stored.map(|s| s.to_string()).unwrap_or_default()));
     }
     if !read_only {
         html.push_str(&button(&format!("rf:save:{}", form.id), "Save", "", None));
     }
     if let Some(message) = message.or(form.message.as_deref()) {
-        html.push_str(&format!(
-            "<div class=\"lq-error\">{}</div>",
-            escape_html(message)
-        ));
+        html.push_str(&format!("<div class=\"lq-error\">{}</div>", escape_html(message)));
     }
     html.push_str("</div>");
     html
@@ -477,9 +359,7 @@ mod tests {
         let mut state = RecipesState::new(Default::default()).with_folder(Some("data".into()));
         state
             .on_snapshot(
-                &Value::from(
-                    "recipes:\n- {query: -R/x.csv/-/head/a.csv, title: A, description: First}\n",
-                ),
+                &Value::from("recipes:\n- {query: -R/x.csv/-/head/a.csv, title: A, description: First}\n"),
                 None,
             )
             .expect("snapshot");
@@ -493,15 +373,10 @@ mod tests {
             .with_folder(Some("data".into()))
             .with_open_command(Some(crate::ui::recipes::OpenCommand::new("lui", "submit")));
         state
-            .on_snapshot(
-                &Value::from("recipes:\n- {query: -R/x.csv/-/head/a.csv, title: A}\n"),
-                None,
-            )
+            .on_snapshot(&Value::from("recipes:\n- {query: -R/x.csv/-/head/a.csv, title: A}\n"), None)
             .expect("snapshot");
         assert!(!recipes_html(&state, "Recipes").contains("lq-open"));
-        state
-            .apply(RecipesCommand::Open("a.csv".into()))
-            .expect("open");
+        state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
         let html = recipes_html(&state, "Recipes");
         assert!(html.contains("lq-recipe-label lq-open"), "{html}");
         assert!(html.contains("data-lq-event=\"rc:edit:a.csv\""), "{html}");
@@ -525,15 +400,10 @@ mod tests {
     #[test]
     fn recipe_form_html_has_fields() {
         let mut state = state();
-        state
-            .apply(RecipesCommand::Open("a.csv".into()))
-            .expect("open");
+        state.apply(RecipesCommand::Open("a.csv".into())).expect("open");
         let html = form_html(&state.forms()[0], None, false);
         for field in ["title", "description", "filename", "query"] {
-            assert!(
-                html.contains(&format!("data-lq-field=\"{field}\"")),
-                "{field}"
-            );
+            assert!(html.contains(&format!("data-lq-field=\"{field}\"")), "{field}");
         }
         assert!(html.contains("data-lq-event=\"rf:save:a.csv\""));
         assert!(recipes_html(&state, "R").contains("lq-recipe-window"));
@@ -561,9 +431,7 @@ mod tests {
         assert!(html.contains("Not a valid recipe tree: plain recipes."));
         assert!(!recipes_html(&super::tests::state(), "R").contains("lq-tree-notice"));
         state.apply(RecipesCommand::Duplicate("a.csv".into())).ok();
-        state.on_write_failed(&liquers_core::error::Error::general_error(
-            "disk full".to_owned(),
-        ));
+        state.on_write_failed(&liquers_core::error::Error::general_error("disk full".to_owned()));
         assert!(recipes_html(&state, "Recipes").contains("lq-unsaved"));
     }
 }

@@ -106,16 +106,12 @@ mod view;
 
 pub use catalog::command_catalog;
 pub use command::{EditorCommand, EditorEffect, NewElement};
-pub use element::{
-    recipe_folder, EditorBinding, EditorElement, PREVIEW_END_EVENT, SPLIT_EDITOR_EVENT,
-    SPLIT_PREVIEW_EVENT,
-};
+pub use element::{recipe_folder, EditorBinding, EditorElement, PREVIEW_END_EVENT, SPLIT_EDITOR_EVENT, SPLIT_PREVIEW_EVENT};
 pub use form::{StoredForm, DEFAULT_MAX_QUERY_LENGTH};
 pub use keys::{editor_keymap, keymap_table, shortcut_text, EditorKey, KeyScope};
 pub use layout::{
-    card_marks, command_id, editor_layout, form_rows, header_parts, node_label, offers_key,
-    simple_card, toolbar_items, Card, CardGroup, CardGroupKind, CardMarks, EditorLayout,
-    EditorMode, FormRow, HeaderPart, StepChip, ToolItem,
+    card_marks, command_id, editor_layout, form_rows, header_parts, node_label, offers_key, simple_card, toolbar_items, Card,
+    CardGroup, CardGroupKind, CardMarks, EditorLayout, EditorMode, FormRow, HeaderPart, StepChip, ToolItem,
 };
 pub use state::{EditorKind, EditorState, UpdateMode};
 pub use tree::{

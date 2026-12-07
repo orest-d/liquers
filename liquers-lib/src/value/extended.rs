@@ -135,9 +135,7 @@ pub trait ValueExtension:
     }
     /// The accessor this value holds, type-erased, so `CombinedValue` can return it as an
     /// accessor of itself. Default: none.
-    fn erased_accessor(
-        &self,
-    ) -> Option<std::sync::Arc<dyn liquers_core::accessor::ErasedAccessor>> {
+    fn erased_accessor(&self) -> Option<std::sync::Arc<dyn liquers_core::accessor::ErasedAccessor>> {
         None
     }
     /// A value holding the erased accessor, when it is an accessor of the value type this
@@ -488,9 +486,7 @@ impl<BaseValue: ValueInterface + Default, Ext: ValueExtension> ValueInterface
     fn try_into_pipeline(&self) -> Result<liquers_core::pipeline::Pipeline, Error> {
         match self {
             CombinedValue::Base(base) => base.try_into_pipeline(),
-            CombinedValue::Extended(_) => {
-                Err(Error::conversion_error(self.type_name(), "Pipeline"))
-            }
+            CombinedValue::Extended(_) => Err(Error::conversion_error(self.type_name(), "Pipeline")),
         }
     }
 
@@ -881,10 +877,7 @@ mod tests {
             type_identifier: &str,
             _fmt: &str,
         ) -> Result<Self, Error> {
-            Err(Error::conversion_error(
-                type_identifier,
-                "RefusingExtension",
-            ))
+            Err(Error::conversion_error(type_identifier, "RefusingExtension"))
         }
     }
 
@@ -927,9 +920,7 @@ mod tests {
                     .trim()
                     .parse::<i64>()
                     .map(ScalarExtension)
-                    .map_err(|e| {
-                        Error::conversion_error_with_message("csv", "i64", &e.to_string())
-                    }),
+                    .map_err(|e| Error::conversion_error_with_message("csv", "i64", &e.to_string())),
                 _ => Err(Error::conversion_error(type_identifier, "ScalarExtension")),
             }
         }
@@ -1079,20 +1070,11 @@ mod tests {
         use crate::value::SimpleValue;
 
         let untyped = DeclaringValue::deserialize_from_bytes(b"[1, 2, 3]", "", "json")?;
-        assert!(matches!(
-            untyped,
-            CombinedValue::Base(SimpleValue::Array { .. })
-        ));
+        assert!(matches!(untyped, CombinedValue::Base(SimpleValue::Array { .. })));
         let text = DeclaringValue::deserialize_from_bytes(b"[1, 2, 3]", "Text", "txt")?;
-        assert!(matches!(
-            text,
-            CombinedValue::Base(SimpleValue::Text { .. })
-        ));
+        assert!(matches!(text, CombinedValue::Base(SimpleValue::Text { .. })));
         let csv = DeclaringValue::deserialize_from_bytes(b"a,b", "", "csv")?;
-        assert!(matches!(
-            csv,
-            CombinedValue::Base(SimpleValue::Bytes { .. })
-        ));
+        assert!(matches!(csv, CombinedValue::Base(SimpleValue::Bytes { .. })));
         Ok(())
     }
 

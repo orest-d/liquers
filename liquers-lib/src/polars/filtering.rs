@@ -31,12 +31,14 @@
 //! ```
 
 use crate::value::{ExtValueInterface, Value};
-use liquers_core::{context::Context, error::Error, state::State};
+use liquers_core::{
+    context::Context, error::Error, state::State,
+};
 use polars::prelude::*;
 
 use super::util::{
-    check_column_exists, parse_boolean, parse_date, parse_datetime, try_to_polars_dataframe,
     CollectOnAnyRuntime,
+    check_column_exists, parse_boolean, parse_date, parse_datetime, try_to_polars_dataframe,
 };
 
 /// A UTC instant from RFC 3339 (`2026-10-02T14:00:00Z`), a zone-less ISO date-time (read as UTC),
@@ -562,7 +564,9 @@ macro_rules! register_polars_filtering_commands {
 
 /// Backward-compatible wrapper calling the `register_polars_filtering_commands!` macro.
 pub fn register_commands(
-    cr: &mut liquers_core::commands::CommandRegistry<crate::environment::DefaultEnvironment<Value>>,
+    cr: &mut liquers_core::commands::CommandRegistry<
+        crate::environment::DefaultEnvironment<Value>,
+    >,
 ) -> Result<(), Error> {
     type CommandEnvironment = crate::environment::DefaultEnvironment<Value>;
     register_polars_filtering_commands!(cr)?;

@@ -435,9 +435,7 @@ impl ValueInterface for SimpleValue {
     }
 
     fn from_metadata(metadata: liquers_core::metadata::MetadataRecord) -> Self {
-        SimpleValue::Metadata {
-            value: Arc::new(metadata),
-        }
+        SimpleValue::Metadata { value: Arc::new(metadata) }
     }
 
     fn from_asset_info(asset_info: Vec<AssetInfo>) -> Self {
@@ -445,17 +443,13 @@ impl ValueInterface for SimpleValue {
     }
 
     fn from_recipe(recipe: liquers_core::recipes::Recipe) -> Self {
-        SimpleValue::Recipe {
-            value: Arc::new(recipe),
-        }
+        SimpleValue::Recipe { value: Arc::new(recipe) }
     }
 
     fn try_into_pipeline(&self) -> Result<liquers_core::pipeline::Pipeline, Error> {
         match self {
             SimpleValue::Pipeline { value } => Ok(value.as_ref().clone()),
-            SimpleValue::Query { value } => {
-                liquers_core::pipeline::Pipeline::try_from(value.as_ref())
-            }
+            SimpleValue::Query { value } => liquers_core::pipeline::Pipeline::try_from(value.as_ref()),
             SimpleValue::Array { .. } | SimpleValue::Object { .. } => {
                 liquers_core::pipeline::Pipeline::from_json(&self.try_into_json_value()?)
             }
@@ -479,16 +473,12 @@ impl ValueInterface for SimpleValue {
             | SimpleValue::AssetInfo { .. }
             | SimpleValue::Recipe { .. }
             | SimpleValue::CommandMetadata { .. }
-            | SimpleValue::Key { .. } => {
-                Err(Error::conversion_error(self.identifier(), "Pipeline"))
-            }
+            | SimpleValue::Key { .. } => Err(Error::conversion_error(self.identifier(), "Pipeline")),
         }
     }
 
     fn from_pipeline(pipeline: liquers_core::pipeline::Pipeline) -> Self {
-        SimpleValue::Pipeline {
-            value: Arc::new(pipeline),
-        }
+        SimpleValue::Pipeline { value: Arc::new(pipeline) }
     }
 
     fn from_command_metadata(command_metadata: CommandMetadata) -> Self {
@@ -676,7 +666,9 @@ impl DefaultValueSerializer for SimpleValue {
                 SimpleValue::Bytes { value: x } => Ok(x.clone()),
                 SimpleValue::Query { value: x } => Ok(x.encode().into_bytes()),
                 SimpleValue::Key { value: x } => Ok(x.encode().into_bytes()),
-                SimpleValue::Pipeline { value: p } => p.to_query_text().map(String::into_bytes),
+                SimpleValue::Pipeline { value: p } => p
+                    .to_query_text()
+                    .map(String::into_bytes),
                 // The final refusal is kept where core has one, so the two matches stay
                 // structurally identical: the structured variants have no text form.
                 _ => Err(Error::from_error(
@@ -693,10 +685,7 @@ impl DefaultValueSerializer for SimpleValue {
                 SimpleValue::Text { value: x } => Ok(x.as_bytes().to_vec()),
                 _ => Err(Error::from_error(
                     ErrorType::SerializationError,
-                    format!(
-                        "Serialization to bytes not supported by {}",
-                        self.type_name()
-                    ),
+                    format!("Serialization to bytes not supported by {}", self.type_name()),
                 )),
             },
             "yaml" | "yml" => match self {
@@ -705,10 +694,7 @@ impl DefaultValueSerializer for SimpleValue {
                     .map_err(|e| Error::from_error(ErrorType::SerializationError, e)),
                 _ => Err(Error::from_error(
                     ErrorType::SerializationError,
-                    format!(
-                        "Serialization to yaml not supported by {}",
-                        self.type_name()
-                    ),
+                    format!("Serialization to yaml not supported by {}", self.type_name()),
                 )),
             },
             // A separate arm: only `Text` is markdown, as in `liquers_core::value::Value`.
@@ -804,45 +790,26 @@ impl DefaultValueSerializer for SimpleValue {
                 let s = String::from_utf8_lossy(b).to_string();
                 match type_identifier {
                     // Written as their encoded form, read back as themselves, as core does.
-                    "Query" => {
-                        liquers_core::parse::parse_query(&s).map(|value| SimpleValue::Query {
-                            value: Arc::new(value),
-                        })
-                    }
-                    "Key" => {
-                        liquers_core::parse::parse_key(&s).map(|value| SimpleValue::Key { value })
-                    }
-                    "Pipeline" => {
-                        liquers_core::pipeline::Pipeline::from_query_text(&s).map(|value| {
-                            SimpleValue::Pipeline {
-                                value: Arc::new(value),
-                            }
-                        })
-                    }
+                    "Query" => liquers_core::parse::parse_query(&s)
+                        .map(|value| SimpleValue::Query { value: Arc::new(value) }),
+                    "Key" => liquers_core::parse::parse_key(&s).map(|value| SimpleValue::Key { value }),
+                    "Pipeline" => liquers_core::pipeline::Pipeline::from_query_text(&s)
+                        .map(|value| SimpleValue::Pipeline { value: Arc::new(value) }),
                     // Written raw; reading it as text would lose every byte that is not UTF-8.
                     "Bytes" => Ok(SimpleValue::Bytes { value: b.to_vec() }),
                     // Scalars are parsed as core `Value` parses them; text that does not parse
                     // is a conversion error, as in core. Core has no `toml` rule, so under `toml`
                     // they keep reading as text.
                     "Bool" if fmt != "toml" => SimpleValue::from_bool_str(&s),
-                    "I32" if fmt != "toml" => s
-                        .parse::<i32>()
-                        .map(|value| SimpleValue::I32 { value })
-                        .map_err(|e| {
-                            Error::conversion_error_with_message(&s, "i32", &e.to_string())
-                        }),
-                    "I64" if fmt != "toml" => s
-                        .parse::<i64>()
-                        .map(|value| SimpleValue::I64 { value })
-                        .map_err(|e| {
-                            Error::conversion_error_with_message(&s, "i64", &e.to_string())
-                        }),
-                    "F64" if fmt != "toml" => s
-                        .parse::<f64>()
-                        .map(|value| SimpleValue::F64 { value })
-                        .map_err(|e| {
-                            Error::conversion_error_with_message(&s, "f64", &e.to_string())
-                        }),
+                    "I32" if fmt != "toml" => s.parse::<i32>().map(|value| SimpleValue::I32 { value }).map_err(|e| {
+                        Error::conversion_error_with_message(&s, "i32", &e.to_string())
+                    }),
+                    "I64" if fmt != "toml" => s.parse::<i64>().map(|value| SimpleValue::I64 { value }).map_err(|e| {
+                        Error::conversion_error_with_message(&s, "i64", &e.to_string())
+                    }),
+                    "F64" if fmt != "toml" => s.parse::<f64>().map(|value| SimpleValue::F64 { value }).map_err(|e| {
+                        Error::conversion_error_with_message(&s, "f64", &e.to_string())
+                    }),
                     // Core has no textual read rule for `None` either.
                     "" | "None" | "Text" | "Bool" | "I32" | "I64" | "F64" => {
                         Ok(SimpleValue::Text { value: s })
@@ -852,15 +819,10 @@ impl DefaultValueSerializer for SimpleValue {
                     // `CombinedValue` an identifier the extension declares never reaches this arm
                     // (`specs/design/combined-value-identifier-dispatch/`), so the lenient read is
                     // left to identifiers nobody declares.
-                    _ if matches!(fmt, "txt" | "html" | "toml") => {
-                        Ok(SimpleValue::Text { value: s })
-                    }
+                    _ if matches!(fmt, "txt" | "html" | "toml") => Ok(SimpleValue::Text { value: s }),
                     other => Err(Error::from_error(
                         ErrorType::SerializationError,
-                        format!(
-                            "Type identifier {} is not read as {} by the base value",
-                            other, fmt
-                        ),
+                        format!("Type identifier {} is not read as {} by the base value", other, fmt),
                     )),
                 }
             }
@@ -871,10 +833,7 @@ impl DefaultValueSerializer for SimpleValue {
                 }),
                 other => Err(Error::from_error(
                     ErrorType::SerializationError,
-                    format!(
-                        "Type identifier {} is not read as {} by the base value",
-                        other, fmt
-                    ),
+                    format!("Type identifier {} is not read as {} by the base value", other, fmt),
                 )),
             },
             // Only `Text` is markdown among the base types; any other identifier is refused.
@@ -884,10 +843,7 @@ impl DefaultValueSerializer for SimpleValue {
                 }),
                 other => Err(Error::from_error(
                     ErrorType::SerializationError,
-                    format!(
-                        "Type identifier {} is not read as md by the base value",
-                        other
-                    ),
+                    format!("Type identifier {} is not read as md by the base value", other),
                 )),
             },
             // JSON alone does not say which variant it came from, so the declared type identifier
@@ -911,27 +867,19 @@ impl DefaultValueSerializer for SimpleValue {
                     .and_then(|v| liquers_core::value::json_f64::from_json(&v))
                     .map(|value| SimpleValue::F64 { value }),
                 "Metadata" => serde_json::from_slice::<MetadataRecord>(b)
-                    .map(|value| SimpleValue::Metadata {
-                        value: Arc::new(value),
-                    })
+                    .map(|value| SimpleValue::Metadata { value: Arc::new(value) })
                     .map_err(|e| Error::from_error(ErrorType::ParseError, e)),
                 "AssetInfo" => serde_json::from_slice::<Vec<AssetInfo>>(b)
                     .map(|value| SimpleValue::AssetInfo { value })
                     .map_err(|e| Error::from_error(ErrorType::ParseError, e)),
                 "Recipe" => serde_json::from_slice::<Recipe>(b)
-                    .map(|value| SimpleValue::Recipe {
-                        value: Arc::new(value),
-                    })
+                    .map(|value| SimpleValue::Recipe { value: Arc::new(value) })
                     .map_err(|e| Error::from_error(ErrorType::ParseError, e)),
                 "Pipeline" => serde_json::from_slice::<liquers_core::pipeline::Pipeline>(b)
-                    .map(|value| SimpleValue::Pipeline {
-                        value: Arc::new(value),
-                    })
+                    .map(|value| SimpleValue::Pipeline { value: Arc::new(value) })
                     .map_err(|e| Error::from_error(ErrorType::ParseError, e)),
                 "CommandMetadata" => serde_json::from_slice::<CommandMetadata>(b)
-                    .map(|value| SimpleValue::CommandMetadata {
-                        value: Arc::new(value),
-                    })
+                    .map(|value| SimpleValue::CommandMetadata { value: Arc::new(value) })
                     .map_err(|e| Error::from_error(ErrorType::ParseError, e)),
                 "Array" | "Object" | "Bytes" | "Query" | "Key" => {
                     match serde_json::from_slice::<SimpleValue>(b) {
@@ -942,9 +890,7 @@ impl DefaultValueSerializer for SimpleValue {
                 _ => Self::from_plain_json(b),
             },
             "yaml" | "yml" if type_identifier == "Pipeline" => serde_yaml::from_slice(b)
-                .map(|value| SimpleValue::Pipeline {
-                    value: Arc::new(value),
-                })
+                .map(|value| SimpleValue::Pipeline { value: Arc::new(value) })
                 .map_err(|e| Error::from_error(ErrorType::SerializationError, e)),
             "yaml" | "yml" => {
                 let json_value: serde_json::Value = serde_yaml::from_slice(b)
@@ -1031,14 +977,9 @@ impl_try_from_simple_value_option!(
 mod tests {
     #[test]
     fn utf8_bytes_convert_to_string() {
-        let text = SimpleValue::Bytes {
-            value: b"fields: []".to_vec(),
-        };
+        let text = SimpleValue::Bytes { value: b"fields: []".to_vec() };
         assert_eq!(String::try_from(text).ok(), Some("fields: []".to_string()));
-        assert!(String::try_from(SimpleValue::Bytes {
-            value: vec![0xff, 0xfe]
-        })
-        .is_err());
+        assert!(String::try_from(SimpleValue::Bytes { value: vec![0xff, 0xfe] }).is_err());
     }
 
     use super::*;
@@ -1049,7 +990,8 @@ mod tests {
     fn test_json_roundtrip_bool() -> Result<(), Box<dyn std::error::Error>> {
         let value = SimpleValue::Bool { value: true };
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "Bool", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "Bool", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1058,7 +1000,8 @@ mod tests {
     fn test_json_roundtrip_i32() -> Result<(), Box<dyn std::error::Error>> {
         let value = SimpleValue::I32 { value: 42 };
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "I32", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "I32", "json")?;
         assert_eq!(deserialized, value);
         let negative = SimpleValue::I32 { value: -7 };
         let back = SimpleValue::deserialize_from_bytes(&negative.as_bytes("json")?, "I32", "json")?;
@@ -1095,7 +1038,8 @@ mod tests {
     fn test_json_roundtrip_i64() -> Result<(), Box<dyn std::error::Error>> {
         let value = SimpleValue::I64 { value: 123456789 };
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "I64", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "I64", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1104,7 +1048,8 @@ mod tests {
     fn test_json_roundtrip_f64() -> Result<(), Box<dyn std::error::Error>> {
         let value = SimpleValue::F64 { value: 3.14159 };
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "F64", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "F64", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1115,7 +1060,8 @@ mod tests {
             value: "hello world".to_string(),
         };
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "Text", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "Text", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1124,7 +1070,8 @@ mod tests {
     fn test_json_roundtrip_none() -> Result<(), Box<dyn std::error::Error>> {
         let value = SimpleValue::None {};
         let bytes = value.as_bytes("json")?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "None", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "None", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1143,7 +1090,8 @@ mod tests {
         // Plain JSON, as a hand-written file holds it (as_bytes writes the tagged form).
         let json_value = value.try_into_json_value()?;
         let bytes = serde_json::to_vec(&json_value)?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "Array", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "Array", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1151,19 +1099,17 @@ mod tests {
     #[test]
     fn test_json_roundtrip_object() -> Result<(), Box<dyn std::error::Error>> {
         let mut obj = BTreeMap::new();
-        obj.insert(
-            "name".to_string(),
-            SimpleValue::Text {
-                value: "Alice".to_string(),
-            },
-        );
+        obj.insert("name".to_string(), SimpleValue::Text {
+            value: "Alice".to_string(),
+        });
         obj.insert("age".to_string(), SimpleValue::I64 { value: 30 });
         let value = SimpleValue::Object { value: obj };
 
         // Plain JSON, as a hand-written file holds it (as_bytes writes the tagged form).
         let json_value = value.try_into_json_value()?;
         let bytes = serde_json::to_vec(&json_value)?;
-        let deserialized = SimpleValue::deserialize_from_bytes(&bytes, "Object", "json")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&bytes, "Object", "json")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1175,7 +1121,8 @@ mod tests {
         let json_val = value.try_into_json_value()?;
         let yaml_str = serde_yaml::to_string(&json_val)?;
         let yaml_bytes = yaml_str.into_bytes();
-        let deserialized = SimpleValue::deserialize_from_bytes(&yaml_bytes, "Bool", "yaml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "Bool", "yaml")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1187,7 +1134,8 @@ mod tests {
         let json_val = value.try_into_json_value()?;
         let yaml_str = serde_yaml::to_string(&json_val)?;
         let yaml_bytes = yaml_str.into_bytes();
-        let deserialized = SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yaml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yaml")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1201,7 +1149,8 @@ mod tests {
         let json_val = value.try_into_json_value()?;
         let yaml_str = serde_yaml::to_string(&json_val)?;
         let yaml_bytes = yaml_str.into_bytes();
-        let deserialized = SimpleValue::deserialize_from_bytes(&yaml_bytes, "Text", "yaml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "Text", "yaml")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1218,7 +1167,8 @@ mod tests {
         let json_val = value.try_into_json_value()?;
         let yaml_str = serde_yaml::to_string(&json_val)?;
         let yaml_bytes = yaml_str.into_bytes();
-        let deserialized = SimpleValue::deserialize_from_bytes(&yaml_bytes, "Array", "yaml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "Array", "yaml")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1226,12 +1176,9 @@ mod tests {
     #[test]
     fn test_yaml_roundtrip_object() -> Result<(), Box<dyn std::error::Error>> {
         let mut obj = BTreeMap::new();
-        obj.insert(
-            "key1".to_string(),
-            SimpleValue::Text {
-                value: "value1".to_string(),
-            },
-        );
+        obj.insert("key1".to_string(), SimpleValue::Text {
+            value: "value1".to_string(),
+        });
         obj.insert("key2".to_string(), SimpleValue::I64 { value: 42 });
         let value = SimpleValue::Object { value: obj };
 
@@ -1239,7 +1186,8 @@ mod tests {
         let json_val = value.try_into_json_value()?;
         let yaml_str = serde_yaml::to_string(&json_val)?;
         let yaml_bytes = yaml_str.into_bytes();
-        let deserialized = SimpleValue::deserialize_from_bytes(&yaml_bytes, "Object", "yaml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "Object", "yaml")?;
         assert_eq!(value, deserialized);
         Ok(())
     }
@@ -1253,8 +1201,10 @@ mod tests {
         let yaml_bytes = yaml_str.into_bytes();
 
         // Both "yaml" and "yml" should work
-        let deserialized_yaml = SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yaml")?;
-        let deserialized_yml = SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yml")?;
+        let deserialized_yaml =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yaml")?;
+        let deserialized_yml =
+            SimpleValue::deserialize_from_bytes(&yaml_bytes, "I64", "yml")?;
 
         assert_eq!(value, deserialized_yaml);
         assert_eq!(value, deserialized_yml);
@@ -1286,7 +1236,8 @@ mod tests {
     #[test]
     fn test_txt_format_still_works() -> Result<(), Box<dyn std::error::Error>> {
         let input_bytes = b"hello from txt";
-        let deserialized = SimpleValue::deserialize_from_bytes(input_bytes, "Text", "txt")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(input_bytes, "Text", "txt")?;
         match deserialized {
             SimpleValue::Text { value } => {
                 assert_eq!(value, "hello from txt");
@@ -1299,7 +1250,8 @@ mod tests {
     #[test]
     fn test_html_format_still_works() -> Result<(), Box<dyn std::error::Error>> {
         let input_bytes = b"<html>content</html>";
-        let deserialized = SimpleValue::deserialize_from_bytes(input_bytes, "Text", "html")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(input_bytes, "Text", "html")?;
         match deserialized {
             SimpleValue::Text { value } => {
                 assert_eq!(value, "<html>content</html>");
@@ -1312,7 +1264,8 @@ mod tests {
     #[test]
     fn test_toml_format_still_works() -> Result<(), Box<dyn std::error::Error>> {
         let input_bytes = b"key = value";
-        let deserialized = SimpleValue::deserialize_from_bytes(input_bytes, "Text", "toml")?;
+        let deserialized =
+            SimpleValue::deserialize_from_bytes(input_bytes, "Text", "toml")?;
         match deserialized {
             SimpleValue::Text { value } => {
                 assert_eq!(value, "key = value");
@@ -1330,48 +1283,25 @@ mod tests {
             "I32" => SimpleValue::I32 { value: 7 },
             "I64" => SimpleValue::I64 { value: 1 << 40 },
             "F64" => SimpleValue::F64 { value: 1.5 },
-            "Text" => SimpleValue::Text {
-                value: "hello".to_string(),
-            },
+            "Text" => SimpleValue::Text { value: "hello".to_string() },
             "Array" => SimpleValue::Array {
-                value: vec![
-                    SimpleValue::I64 { value: 1 },
-                    SimpleValue::Text {
-                        value: "two".to_string(),
-                    },
-                ],
+                value: vec![SimpleValue::I64 { value: 1 }, SimpleValue::Text { value: "two".to_string() }],
             },
             "Object" => {
                 let mut map = BTreeMap::new();
                 map.insert("a".to_string(), SimpleValue::Bool { value: false });
                 SimpleValue::Object { value: map }
             }
-            "Bytes" => SimpleValue::Bytes {
-                value: vec![0, 1, 254],
-            },
-            "Metadata" => SimpleValue::Metadata {
-                value: Arc::new(MetadataRecord::new()),
-            },
-            "AssetInfo" => SimpleValue::AssetInfo {
-                value: vec![AssetInfo::new()],
-            },
-            "Recipe" => SimpleValue::Recipe {
-                value: Arc::new(Recipe::default()),
-            },
+            "Bytes" => SimpleValue::Bytes { value: vec![0, 1, 254] },
+            "Metadata" => SimpleValue::Metadata { value: Arc::new(MetadataRecord::new()) },
+            "AssetInfo" => SimpleValue::AssetInfo { value: vec![AssetInfo::new()] },
+            "Recipe" => SimpleValue::Recipe { value: Arc::new(Recipe::default()) },
             "Pipeline" => SimpleValue::Pipeline {
-                value: Arc::new(
-                    liquers_core::pipeline::Pipeline::from_query_text("-R/a/b.csv/-/x-1/y").ok()?,
-                ),
+                value: Arc::new(liquers_core::pipeline::Pipeline::from_query_text("-R/a/b.csv/-/x-1/y").ok()?),
             },
-            "CommandMetadata" => SimpleValue::CommandMetadata {
-                value: Arc::new(CommandMetadata::default()),
-            },
-            "Query" => SimpleValue::Query {
-                value: Arc::new(liquers_core::parse::parse_query("a/b").ok()?),
-            },
-            "Key" => SimpleValue::Key {
-                value: liquers_core::parse::parse_key("a/b").ok()?,
-            },
+            "CommandMetadata" => SimpleValue::CommandMetadata { value: Arc::new(CommandMetadata::default()) },
+            "Query" => SimpleValue::Query { value: Arc::new(liquers_core::parse::parse_query("a/b").ok()?) },
+            "Key" => SimpleValue::Key { value: liquers_core::parse::parse_key("a/b").ok()? },
             _ => return None,
         };
         Some(value)
@@ -1392,9 +1322,7 @@ mod tests {
                 let back = SimpleValue::deserialize_from_bytes(&bytes, &id, format)?;
                 let expected = match (format.as_ref(), &value) {
                     ("txt" | "html" | "md" | "rs" | "py" | "css" | "js", SimpleValue::None {}) => {
-                        SimpleValue::Text {
-                            value: String::from_utf8(bytes.clone())?,
-                        }
+                        SimpleValue::Text { value: String::from_utf8(bytes.clone())? }
                     }
                     _ => value.clone(),
                 };
@@ -1410,13 +1338,7 @@ mod tests {
         let bytes = b"a,b\n1,2\n\x89PNG\xff";
         for format in ["csv", "png", "parquet"] {
             let back = SimpleValue::deserialize_from_bytes(bytes, "Bytes", format)?;
-            assert_eq!(
-                back,
-                SimpleValue::Bytes {
-                    value: bytes.to_vec()
-                },
-                "Bytes as {format}"
-            );
+            assert_eq!(back, SimpleValue::Bytes { value: bytes.to_vec() }, "Bytes as {format}");
         }
         Ok(())
     }
@@ -1453,9 +1375,7 @@ mod tests {
             for id in ["", "None", "Text"] {
                 assert_eq!(
                     SimpleValue::deserialize_from_bytes(b"7", id, format)?,
-                    SimpleValue::Text {
-                        value: "7".to_string()
-                    }
+                    SimpleValue::Text { value: "7".to_string() }
                 );
             }
             let error = SimpleValue::deserialize_from_bytes(b"abc", "I32", format)
@@ -1470,18 +1390,10 @@ mod tests {
     /// `Text`.
     #[test]
     fn toml_scalars_still_read_as_text() -> Result<(), Box<dyn std::error::Error>> {
-        for (id, text) in [
-            ("Bool", "true"),
-            ("I32", "7"),
-            ("I64", "7"),
-            ("F64", "1.5"),
-            ("I32", "abc"),
-        ] {
+        for (id, text) in [("Bool", "true"), ("I32", "7"), ("I64", "7"), ("F64", "1.5"), ("I32", "abc")] {
             assert_eq!(
                 SimpleValue::deserialize_from_bytes(text.as_bytes(), id, "toml")?,
-                SimpleValue::Text {
-                    value: text.to_string()
-                },
+                SimpleValue::Text { value: text.to_string() },
                 "{id} as toml"
             );
         }
@@ -1517,11 +1429,7 @@ mod tests {
             let (Some(simple), Some(core)) = (sample(&id), core_sample(&id)) else {
                 continue;
             };
-            for format in info
-                .supported_data_formats
-                .iter()
-                .filter(|f| f.as_ref() != "json")
-            {
+            for format in info.supported_data_formats.iter().filter(|f| f.as_ref() != "json") {
                 assert_eq!(
                     simple.as_bytes(format)?,
                     core.as_bytes(format)?,
@@ -1536,14 +1444,9 @@ mod tests {
 
     #[test]
     fn bytes_are_written_raw_as_bin() -> Result<(), Box<dyn std::error::Error>> {
-        let bytes = SimpleValue::Bytes {
-            value: vec![0, 159],
-        };
+        let bytes = SimpleValue::Bytes { value: vec![0, 159] };
         assert_eq!(bytes.as_bytes("bin")?, vec![0, 159]);
-        assert_eq!(
-            SimpleValue::deserialize_from_bytes(&[0, 159], "Bytes", "bin")?,
-            bytes
-        );
+        assert_eq!(SimpleValue::deserialize_from_bytes(&[0, 159], "Bytes", "bin")?, bytes);
         Ok(())
     }
 
@@ -1578,10 +1481,9 @@ mod tests {
                 (SimpleValue::Recipe { value: a }, SimpleValue::Recipe { value: b }) => {
                     (serde_json::to_value(a.as_ref())?, Arc::ptr_eq(a, b))
                 }
-                (
-                    SimpleValue::CommandMetadata { value: a },
-                    SimpleValue::CommandMetadata { value: b },
-                ) => (serde_json::to_value(a.as_ref())?, Arc::ptr_eq(a, b)),
+                (SimpleValue::CommandMetadata { value: a }, SimpleValue::CommandMetadata { value: b }) => {
+                    (serde_json::to_value(a.as_ref())?, Arc::ptr_eq(a, b))
+                }
                 (SimpleValue::Query { value: a }, SimpleValue::Query { value: b }) => {
                     (serde_json::to_value(a.as_ref())?, Arc::ptr_eq(a, b))
                 }
@@ -1606,9 +1508,7 @@ mod tests {
     #[test]
     fn query_as_txt_matches_core() -> Result<(), Box<dyn std::error::Error>> {
         let query = liquers_core::parse::parse_query("-R/a/b.txt")?;
-        let simple = SimpleValue::Query {
-            value: Arc::new(query.clone()),
-        };
+        let simple = SimpleValue::Query { value: Arc::new(query.clone()) };
         let core = liquers_core::value::Value::Query(Arc::new(query));
         assert_eq!(simple.as_bytes("txt")?, core.as_bytes("txt")?);
         assert_eq!(
@@ -1621,15 +1521,10 @@ mod tests {
     /// `md` is written for `Text` only and reads back as the same `Text`.
     #[test]
     fn simple_value_text_round_trips_as_markdown() -> Result<(), Box<dyn std::error::Error>> {
-        let text = SimpleValue::Text {
-            value: "# Notes\n- one\n".to_string(),
-        };
+        let text = SimpleValue::Text { value: "# Notes\n- one\n".to_string() };
         let bytes = text.as_bytes("md")?;
         assert_eq!(bytes, b"# Notes\n- one\n");
-        assert_eq!(
-            SimpleValue::deserialize_from_bytes(&bytes, "Text", "md")?,
-            text
-        );
+        assert_eq!(SimpleValue::deserialize_from_bytes(&bytes, "Text", "md")?, text);
         assert!(SimpleValue::I32 { value: 7 }.as_bytes("md").is_err());
         Ok(())
     }
@@ -1709,8 +1604,7 @@ mod tests {
 
     /// AC-11: the form written before the fix reads as the array it was, not as its tag structure.
     #[test]
-    fn simple_value_json_reads_legacy_null_float_in_array() -> Result<(), Box<dyn std::error::Error>>
-    {
+    fn simple_value_json_reads_legacy_null_float_in_array() -> Result<(), Box<dyn std::error::Error>> {
         let legacy = br#"{"Array":{"value":[{"F64":{"value":1.0}},{"F64":{"value":null}}]}}"#;
         let back = SimpleValue::deserialize_from_bytes(legacy, "Array", "json")?;
         let expected = SimpleValue::Array {
@@ -1725,8 +1619,7 @@ mod tests {
 
     /// AC-9
     #[test]
-    fn simple_value_json_f64_reader_accepts_every_encoding(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn simple_value_json_f64_reader_accepts_every_encoding() -> Result<(), Box<dyn std::error::Error>> {
         use liquers_core::error::ErrorType;
         let read = |b: &[u8]| SimpleValue::deserialize_from_bytes(b, "F64", "json");
         for (bytes, expected) in [

@@ -66,11 +66,7 @@ pub fn show_split<A, B>(
         (false, false) => return (None, None),
     }
     let horizontal = layout.side.is_horizontal();
-    let available = if horizontal {
-        ui.available_width()
-    } else {
-        ui.available_height()
-    };
+    let available = if horizontal { ui.available_width() } else { ui.available_height() };
     // Room for both minimums when there is any; otherwise the editor keeps its minimum (AC-2).
     let max = (available - MIN_PREVIEW).max(MIN_EDITOR);
     let size = layout.effective_size().clamp(MIN_EDITOR, max);
@@ -82,30 +78,10 @@ pub fn show_split<A, B>(
         SplitSide::Bottom => egui::Panel::bottom(panel_id),
     };
     let margin = match layout.side {
-        SplitSide::Left => egui::Margin {
-            left: 0,
-            right: 6,
-            top: 0,
-            bottom: 0,
-        },
-        SplitSide::Right => egui::Margin {
-            left: 6,
-            right: 0,
-            top: 0,
-            bottom: 0,
-        },
-        SplitSide::Top => egui::Margin {
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 6,
-        },
-        SplitSide::Bottom => egui::Margin {
-            left: 0,
-            right: 0,
-            top: 6,
-            bottom: 0,
-        },
+        SplitSide::Left => egui::Margin { left: 0, right: 6, top: 0, bottom: 0 },
+        SplitSide::Right => egui::Margin { left: 6, right: 0, top: 0, bottom: 0 },
+        SplitSide::Top => egui::Margin { left: 0, right: 0, top: 0, bottom: 6 },
+        SplitSide::Bottom => egui::Margin { left: 0, right: 0, top: 6, bottom: 0 },
     };
     let shown = panel
         .resizable(true)
@@ -113,11 +89,7 @@ pub fn show_split<A, B>(
         .size_range(MIN_EDITOR..=max)
         .frame(egui::Frame::new().inner_margin(margin))
         .show(ui, |ui| scrolled(ui, id.with("editor-scroll"), editor));
-    let drawn = if horizontal {
-        shown.response.rect.width()
-    } else {
-        shown.response.rect.height()
-    };
+    let drawn = if horizontal { shown.response.rect.width() } else { shown.response.rect.height() };
     if drawn.is_finite() && drawn >= MIN_EDITOR && (drawn - layout.size).abs() > 0.5 {
         layout.set_size(drawn);
     }
@@ -128,34 +100,20 @@ pub fn show_split<A, B>(
 }
 
 fn scrolled<R>(ui: &mut Ui, id: Id, add: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::ScrollArea::both()
-        .id_salt(id)
-        .auto_shrink([false, false])
-        .show(ui, add)
-        .inner
+    egui::ScrollArea::both().id_salt(id).auto_shrink([false, false]).show(ui, add).inner
 }
 
 /// The editor (pencil) and preview (monitor) toggles. A toggle that would leave nothing shown is
 /// disabled, and the preview's too while there is no preview. Returns true when one changed.
-pub fn split_toggles(
-    ui: &mut Ui,
-    editor_on: &mut bool,
-    preview_on: &mut bool,
-    preview_present: bool,
-) -> bool {
+pub fn split_toggles(ui: &mut Ui, editor_on: &mut bool, preview_on: &mut bool, preview_present: bool) -> bool {
     crate::egui::theme::ensure_icon_font(ui.ctx());
-    let glyph = |name: &str, fallback: &'static str| {
-        crate::egui::theme::phosphor_glyph(name).unwrap_or(fallback)
-    };
+    let glyph = |name: &str, fallback: &'static str| crate::egui::theme::phosphor_glyph(name).unwrap_or(fallback);
     let panes = SplitLayout::panes(*editor_on, *preview_on, preview_present);
     let mut changed = false;
     // Hiding the editor is allowed only while the preview is drawn.
     let editor_enabled = !(panes.editor && !panes.preview);
     if ui
-        .add_enabled(
-            editor_enabled,
-            egui::Button::selectable(panes.editor, glyph("pencil-simple", "\u{270E}")),
-        )
+        .add_enabled(editor_enabled, egui::Button::selectable(panes.editor, glyph("pencil-simple", "\u{270E}")))
         .on_hover_text("Show or hide the editor")
         .clicked()
     {
@@ -165,15 +123,8 @@ pub fn split_toggles(
     // Hiding the preview is allowed only while the editor is shown too (the editor comes back
     // on its own when the preview goes, so this only needs a preview).
     if ui
-        .add_enabled(
-            preview_present,
-            egui::Button::selectable(*preview_on && preview_present, glyph("monitor", "\u{25A3}")),
-        )
-        .on_hover_text(if preview_present {
-            "Show or hide the preview"
-        } else {
-            "No preview yet"
-        })
+        .add_enabled(preview_present, egui::Button::selectable(*preview_on && preview_present, glyph("monitor", "\u{25A3}")))
+        .on_hover_text(if preview_present { "Show or hide the preview" } else { "No preview yet" })
         .clicked()
     {
         *preview_on = !*preview_on;
@@ -193,10 +144,7 @@ mod tests {
     fn frame<R>(width: f32, height: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
         let ctx = egui::Context::default();
         let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(width, height),
-            )),
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height))),
             ..Default::default()
         };
         let mut out = None;
@@ -215,39 +163,18 @@ mod tests {
     fn show_split_draws_two_panes_side_by_side() {
         let mut layout = SplitLayout::new(SplitSide::Left).with_size(300.0);
         let (editor, preview) = frame(1000.0, 600.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t"),
-                &mut layout,
-                Panes {
-                    editor: true,
-                    preview: true,
-                },
-                |ui| ui.max_rect(),
-                |ui| ui.max_rect(),
-            )
+            show_split(ui, Id::new("t"), &mut layout, Panes { editor: true, preview: true },
+                |ui| ui.max_rect(), |ui| ui.max_rect())
         });
         let (editor, preview) = (editor.expect("editor"), preview.expect("preview"));
-        assert!(
-            editor.max.x <= preview.min.x + 1.0,
-            "{editor:?} {preview:?}"
-        );
+        assert!(editor.max.x <= preview.min.x + 1.0, "{editor:?} {preview:?}");
         assert!((editor.width() - 300.0).abs() < 20.0, "{editor:?}");
         assert!(preview.width() > 500.0, "{preview:?}");
 
         let mut top = SplitLayout::new(SplitSide::Top).with_size(250.0);
         let (editor, preview) = frame(800.0, 800.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t2"),
-                &mut top,
-                Panes {
-                    editor: true,
-                    preview: true,
-                },
-                |ui| ui.max_rect(),
-                |ui| ui.max_rect(),
-            )
+            show_split(ui, Id::new("t2"), &mut top, Panes { editor: true, preview: true },
+                |ui| ui.max_rect(), |ui| ui.max_rect())
         });
         assert!(editor.expect("editor").max.y <= preview.expect("preview").min.y + 1.0);
     }
@@ -257,32 +184,14 @@ mod tests {
     fn show_split_one_pane_takes_the_area() {
         let mut layout = SplitLayout::default();
         let (editor, preview) = frame(1000.0, 600.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t"),
-                &mut layout,
-                Panes {
-                    editor: false,
-                    preview: true,
-                },
-                |ui| ui.max_rect(),
-                |ui| ui.max_rect(),
-            )
+            show_split(ui, Id::new("t"), &mut layout, Panes { editor: false, preview: true },
+                |ui| ui.max_rect(), |ui| ui.max_rect())
         });
         assert!(editor.is_none());
         assert!(preview.expect("preview").width() > 900.0);
         let (editor, preview) = frame(1000.0, 600.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t"),
-                &mut layout,
-                Panes {
-                    editor: true,
-                    preview: false,
-                },
-                |ui| ui.max_rect(),
-                |_ui: &mut Ui| -> egui::Rect { panic!("hidden pane drawn") },
-            )
+            show_split(ui, Id::new("t"), &mut layout, Panes { editor: true, preview: false },
+                |ui| ui.max_rect(), |_ui: &mut Ui| -> egui::Rect { panic!("hidden pane drawn") })
         });
         assert!(preview.is_none());
         assert!(editor.expect("editor").width() > 900.0);
@@ -294,33 +203,15 @@ mod tests {
     fn show_split_keeps_minimums() {
         let mut layout = SplitLayout::new(SplitSide::Left).with_size(2000.0);
         let (editor, preview) = frame(800.0, 600.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t"),
-                &mut layout,
-                Panes {
-                    editor: true,
-                    preview: true,
-                },
-                |ui| ui.max_rect(),
-                |ui| ui.max_rect(),
-            )
+            show_split(ui, Id::new("t"), &mut layout, Panes { editor: true, preview: true },
+                |ui| ui.max_rect(), |ui| ui.max_rect())
         });
         assert!(editor.expect("editor").width() <= 800.0 - MIN_PREVIEW + 20.0);
         assert!(preview.expect("preview").width() >= MIN_PREVIEW - 20.0);
         let mut small = SplitLayout::default();
         let (editor, _) = frame(300.0, 300.0, |ui| {
-            show_split(
-                ui,
-                Id::new("t"),
-                &mut small,
-                Panes {
-                    editor: true,
-                    preview: true,
-                },
-                |ui| ui.max_rect(),
-                |ui| ui.max_rect(),
-            )
+            show_split(ui, Id::new("t"), &mut small, Panes { editor: true, preview: true },
+                |ui| ui.max_rect(), |ui| ui.max_rect())
         });
         assert!(editor.expect("editor").width() >= MIN_EDITOR - 20.0);
     }
@@ -333,32 +224,19 @@ mod tests {
         let mut layout = SplitLayout::new(SplitSide::Left).with_size(MIN_EDITOR);
         for _ in 0..3 {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(1000.0, 600.0),
-                )),
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 600.0))),
                 ..Default::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
-                show_split(
-                    ui,
-                    Id::new("narrow"),
-                    &mut layout,
-                    Panes {
-                        editor: true,
-                        preview: true,
-                    },
+                show_split(ui, Id::new("narrow"), &mut layout, Panes { editor: true, preview: true },
                     |ui| {
                         ui.add_sized([600.0, 20.0], egui::Label::new("a very wide editor row"));
                     },
-                    |ui| ui.label("preview"),
-                );
+                    |ui| ui.label("preview"));
             });
             output.textures_delta.clear();
         }
-        let panel =
-            egui::containers::panel::PanelState::load(&ctx, Id::new("narrow").with("editor-pane"))
-                .expect("panel");
+        let panel = egui::containers::panel::PanelState::load(&ctx, Id::new("narrow").with("editor-pane")).expect("panel");
         assert!(panel.size().x < MIN_EDITOR + 20.0, "{:?}", panel.size());
         assert!(layout.size < MIN_EDITOR + 20.0, "{}", layout.size);
     }
@@ -367,9 +245,7 @@ mod tests {
     #[test]
     fn split_toggles_keep_one_pane() {
         let (mut editor_on, mut preview_on) = (true, true);
-        let _ = frame(400.0, 100.0, |ui| {
-            split_toggles(ui, &mut editor_on, &mut preview_on, true)
-        });
+        let _ = frame(400.0, 100.0, |ui| split_toggles(ui, &mut editor_on, &mut preview_on, true));
         assert!(editor_on && preview_on);
     }
 }

@@ -42,12 +42,7 @@ fn record_view_formats() -> Vec<String> {
     <ExtValue as ValueExtension>::type_descriptions()
         .into_iter()
         .find(|i| i.type_identifier == "RecordView")
-        .map(|i| {
-            i.supported_data_formats
-                .iter()
-                .map(|f| f.to_string())
-                .collect()
-        })
+        .map(|i| i.supported_data_formats.iter().map(|f| f.to_string()).collect())
         .unwrap_or_default()
 }
 
@@ -59,16 +54,7 @@ fn record_view_type_info_declares_every_table_format_alias() {
     let declared = record_view_formats();
     #[allow(unused_mut)] // extended only with records-ipc / records-parquet
     let mut expected = vec![
-        "csv",
-        "csv:comma",
-        "tsv",
-        "csv:tab",
-        "ndjson",
-        "jsonl",
-        "json",
-        "md",
-        "markdown",
-        "html",
+        "csv", "csv:comma", "tsv", "csv:tab", "ndjson", "jsonl", "json", "md", "markdown", "html",
     ];
     #[cfg(feature = "records-ipc")]
     expected.extend(["ipc", "feather", "arrow_ipc", "arrow"]);
@@ -92,10 +78,7 @@ fn every_declared_record_view_format_round_trips_or_is_recorded_as_write_only(
     use liquers_records::{Buffer, Column, FieldSchema, FieldType, RecordBatch, RecordSchema};
     use std::sync::Arc;
 
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
-        "n",
-        FieldType::Int,
-    )])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("n", FieldType::Int)])?);
     let column = Column::Int {
         validity: None,
         values: Buffer::from_slice(&[1i64, 2, 3]),
@@ -118,10 +101,7 @@ fn every_declared_record_view_format_round_trips_or_is_recorded_as_write_only(
     let mut recorded = vec!["html".to_string()];
     #[cfg(all(feature = "records-parquet", not(feature = "polars")))]
     recorded.push("parquet".to_string());
-    assert_eq!(
-        write_only, recorded,
-        "write-only RecordView formats changed"
-    );
+    assert_eq!(write_only, recorded, "write-only RecordView formats changed");
     Ok(())
 }
 
@@ -136,10 +116,7 @@ fn record_view_markdown_reads_back_as_a_table_through_the_combined_value(
     use liquers_records::{Buffer, Column, FieldSchema, FieldType, RecordBatch, RecordSchema};
     use std::sync::Arc;
 
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
-        "n",
-        FieldType::Int,
-    )])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("n", FieldType::Int)])?);
     let column = Column::Int {
         validity: None,
         values: Buffer::from_slice(&[1i64, 2, 3]),
@@ -162,10 +139,7 @@ fn three_row_view() -> Result<liquers_lib::value::Value, Box<dyn std::error::Err
     use liquers_records::{Buffer, Column, FieldSchema, FieldType, RecordBatch, RecordSchema};
     use std::sync::Arc;
 
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
-        "n",
-        FieldType::Int,
-    )])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("n", FieldType::Int)])?);
     let column = Column::Int {
         validity: None,
         values: Buffer::from_slice(&[1i64, 2, 3]),
@@ -203,11 +177,7 @@ fn record_source_manifest_reads_back_as_a_record_source() -> Result<(), Box<dyn 
     for format in ["yaml", "json"] {
         let bytes = value.as_bytes(format)?;
         let back = Value::deserialize_from_bytes(&bytes, "RecordSource", format)?;
-        assert_eq!(
-            back.identifier(),
-            "RecordSource",
-            "RecordSource as {format}"
-        );
+        assert_eq!(back.identifier(), "RecordSource", "RecordSource as {format}");
         back.as_record_source()?;
     }
     Ok(())

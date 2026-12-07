@@ -397,18 +397,11 @@ pub fn styled_query_to_layout_job(styled_query: &StyledQuery, theme: &ThemeState
             | StyledQueryToken::Header(t)
             | StyledQueryToken::Highlight(t) => t,
         };
-        let mut rich = RichText::new(text)
-            .color(theme_color(theme.theme.syntax(theme.mode, role)))
-            .monospace();
+        let mut rich = RichText::new(text).color(theme_color(theme.theme.syntax(theme.mode, role))).monospace();
         if matches!(token, StyledQueryToken::Highlight(_)) {
             rich = rich.underline();
         }
-        rich.append_to(
-            &mut layout_job,
-            &style,
-            FontSelection::default(),
-            Align::LEFT,
-        );
+        rich.append_to(&mut layout_job, &style, FontSelection::default(), Align::LEFT);
     }
     layout_job
 }
@@ -446,9 +439,7 @@ pub fn query_to_layout_job_themed<Q: TryToQuery + Display + Clone>(
     } else {
         let mut layout_job = LayoutJob::default();
         RichText::new(format!("{}", &q))
-            .color(theme_color(
-                theme.theme.syntax(theme.mode, SyntaxRole::Plain),
-            ))
+            .color(theme_color(theme.theme.syntax(theme.mode, SyntaxRole::Plain)))
             .monospace()
             .append_to(
                 &mut layout_job,
@@ -485,10 +476,7 @@ mod tests {
     #[test]
     fn layout_job_colours_follow_the_theme() {
         let dark = ThemeState::default();
-        let light = ThemeState {
-            mode: ThemeMode::Light,
-            ..ThemeState::default()
-        };
+        let light = ThemeState { mode: ThemeMode::Light, ..ThemeState::default() };
         let q = "-R/data/sales.csv/-/head-20";
         let colours = |state: &ThemeState| {
             query_to_layout_job_themed(q, None, state)
@@ -1296,27 +1284,24 @@ pub(crate) fn display_record_view(
                 String::new()
             }
         ));
-        egui::Grid::new(format!(
-            "record_view_preview_{:p}",
-            std::sync::Arc::as_ptr(value)
-        ))
-        .striped(true)
-        .show(ui, |ui| {
-            for field in &schema.fields {
-                ui.strong(&field.label);
-            }
-            ui.end_row();
-            for row in 0..preview_len {
-                for col in 0..schema.fields.len() {
-                    let text = match value.value(row, col) {
-                        Ok(field_value) => record_field_value_to_text(&field_value),
-                        Err(err) => format!("<{}>", err),
-                    };
-                    ui.label(text);
+        egui::Grid::new(format!("record_view_preview_{:p}", std::sync::Arc::as_ptr(value)))
+            .striped(true)
+            .show(ui, |ui| {
+                for field in &schema.fields {
+                    ui.strong(&field.label);
                 }
                 ui.end_row();
-            }
-        });
+                for row in 0..preview_len {
+                    for col in 0..schema.fields.len() {
+                        let text = match value.value(row, col) {
+                            Ok(field_value) => record_field_value_to_text(&field_value),
+                            Err(err) => format!("<{}>", err),
+                        };
+                        ui.label(text);
+                    }
+                    ui.end_row();
+                }
+            });
     })
     .response
 }

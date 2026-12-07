@@ -127,26 +127,12 @@ impl Theme {
     }
 }
 
-const OPEN_MAPS: [&str; 5] = [
-    "hues",
-    "icons.library",
-    "icons.namespaces",
-    "icons.commands",
-    "icons.defaults",
-];
+const OPEN_MAPS: [&str; 5] =
+    ["hues", "icons.library", "icons.namespaces", "icons.commands", "icons.defaults"];
 
-fn unknown_in(
-    dict: &Map<String, Json>,
-    known: &Map<String, Json>,
-    prefix: &str,
-    out: &mut Vec<String>,
-) {
+fn unknown_in(dict: &Map<String, Json>, known: &Map<String, Json>, prefix: &str, out: &mut Vec<String>) {
     for (key, value) in dict {
-        let path = if prefix.is_empty() {
-            key.clone()
-        } else {
-            format!("{prefix}.{key}")
-        };
+        let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
         match known.get(key) {
             None => out.push(path),
             Some(k) => {

@@ -68,9 +68,7 @@ impl Theme {
         palette_vars(&mut out, &self.dark, self, ThemeMode::Dark);
         out.push_str("}\n[data-lq-theme=\"light\"]{");
         palette_vars(&mut out, &self.light, self, ThemeMode::Light);
-        out.push_str(
-            "}\n@media (prefers-color-scheme: light){:root:not([data-lq-theme=\"dark\"]){",
-        );
+        out.push_str("}\n@media (prefers-color-scheme: light){:root:not([data-lq-theme=\"dark\"]){");
         palette_vars(&mut out, &self.light, self, ThemeMode::Light);
         out.push_str("}}\n:root,[data-lq-density=\"comfortable\"]{");
         spacing_vars(&mut out, self.spacing(Density::Comfortable));
@@ -83,11 +81,7 @@ impl Theme {
             ty.font_ui, ty.font_mono, ty.size_body, ty.size_small, ty.size_title
         );
         for role in SyntaxRole::ALL {
-            let _ = writeln!(
-                out,
-                ".lq-tok-{0}{{color:var(--lq-syntax-{0})}}",
-                role.name()
-            );
+            let _ = writeln!(out, ".lq-tok-{0}{{color:var(--lq-syntax-{0})}}", role.name());
         }
         out
     }

@@ -67,11 +67,7 @@ impl TryFrom<String> for ThemeSource {
         }
         Err(Error::configuration_error(format!(
             "ui.theme '{text}' is neither a built-in theme ({}) nor a key or query",
-            BuiltinTheme::ALL
-                .iter()
-                .map(|(n, _)| *n)
-                .collect::<Vec<_>>()
-                .join(", ")
+            BuiltinTheme::ALL.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
         )))
     }
 }
@@ -80,11 +76,7 @@ impl fmt::Display for ThemeSource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ThemeSource::Builtin(b) => {
-                let name = BuiltinTheme::ALL
-                    .iter()
-                    .find(|(_, x)| x == b)
-                    .map(|(n, _)| *n)
-                    .unwrap_or("default");
+                let name = BuiltinTheme::ALL.iter().find(|(_, x)| x == b).map(|(n, _)| *n).unwrap_or("default");
                 f.write_str(name)
             }
             ThemeSource::Query(q) => f.write_str(q),

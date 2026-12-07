@@ -34,26 +34,16 @@ pub(crate) fn spans_of(
         match segment {
             QuerySegment::Resource(r) => {
                 let start = r.position().offset;
-                let Some(range) = matching(text, start, &[r.encode(), r.encode_with_header()])
-                else {
+                let Some(range) = matching(text, start, &[r.encode(), r.encode_with_header()]) else {
                     return vec![];
                 };
                 if !matches!(
                     elements.get(i).map(|e| &e.item),
-                    Some(
-                        ElementKind::Resource { .. }
-                            | ElementKind::KeyValue(_)
-                            | ElementKind::Cwd(_)
-                    )
+                    Some(ElementKind::Resource { .. } | ElementKind::KeyValue(_) | ElementKind::Cwd(_))
                 ) {
                     return vec![];
                 }
-                out.push(span(
-                    prefix.then(PathStep::Element(i)),
-                    SpanTarget::Element,
-                    range,
-                    base,
-                ));
+                out.push(span(prefix.then(PathStep::Element(i)), SpanTarget::Element, range, base));
                 i += 1;
             }
             QuerySegment::Transform(t) => {
@@ -63,26 +53,18 @@ pub(crate) fn spans_of(
                     }
                 }
                 for action in t.query.iter() {
-                    let Some(range) = matching(text, action.position.offset, &[action.encode()])
-                    else {
+                    let Some(range) = matching(text, action.position.offset, &[action.encode()]) else {
                         return vec![];
                     };
                     if action.name == NS {
-                        out.push(span(
-                            prefix.then(PathStep::Element(i)),
-                            SpanTarget::Namespaces,
-                            range,
-                            base,
-                        ));
+                        out.push(span(prefix.then(PathStep::Element(i)), SpanTarget::Namespaces, range, base));
                         continue;
                     }
                     let path = prefix.then(PathStep::Element(i));
                     match elements.get(i).map(|e| &e.item) {
                         Some(ElementKind::Action(_)) => {
                             out.push(span(path.clone(), SpanTarget::Element, range, base));
-                            argument_spans(
-                                text, editor, i, action, &path, base, registry, &mut out,
-                            );
+                            argument_spans(text, editor, i, action, &path, base, registry, &mut out);
                         }
                         Some(ElementKind::Quote | ElementKind::Volatile) => {
                             out.push(span(path, SpanTarget::Element, range, base));
@@ -100,17 +82,8 @@ pub(crate) fn spans_of(
     out
 }
 
-fn span(
-    path: NodePath,
-    target: SpanTarget,
-    range: std::ops::Range<usize>,
-    base: usize,
-) -> TextSpan {
-    TextSpan {
-        path,
-        target,
-        range: range.start + base..range.end + base,
-    }
+fn span(path: NodePath, target: SpanTarget, range: std::ops::Range<usize>, base: usize) -> TextSpan {
+    TextSpan { path, target, range: range.start + base..range.end + base }
 }
 
 /// The range starting at `start` whose text is one of `encoded`.
@@ -151,33 +124,16 @@ fn argument_spans(
         let Some(range) = matching(text, start, &[parameter.encode()]) else {
             continue;
         };
-        out.push(span(
-            path.clone(),
-            SpanTarget::Argument {
-                arg: arg.clone(),
-                item,
-            },
-            range.clone(),
-            base,
-        ));
+        out.push(span(path.clone(), SpanTarget::Argument { arg: arg.clone(), item }, range.clone(), base));
         if let ActionParameter::Link(link, _) = parameter {
             // The link's own tree hangs under the argument (`field_value`).
             let inner_text = link.encode();
             let inner_start = range.start + "~X~".len();
-            if text
-                .get(inner_start..)
-                .is_some_and(|t| t.starts_with(&inner_text))
-            {
+            if text.get(inner_start..).is_some_and(|t| t.starts_with(&inner_text)) {
                 if let Ok(q) = parse_query(&inner_text) {
                     if let Ok(inner) = QueryEditor::from_query(&q, registry.clone()) {
                         let arg_path = path.then(PathStep::Argument(arg));
-                        out.extend(spans_of(
-                            &inner_text,
-                            inner.editor(),
-                            &arg_path,
-                            base + inner_start,
-                            registry,
-                        ));
+                        out.extend(spans_of(&inner_text, inner.editor(), &arg_path, base + inner_start, registry));
                     }
                 }
             }

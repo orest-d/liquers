@@ -167,9 +167,7 @@ pub fn render_top_level<E: Environment<Value = Value>>(
         }
         TemplateSource::Link(_) => {}
     }
-    let closure = envref
-        .get_asset_manager()
-        .closure_asset("template render")?;
+    let closure = envref.get_asset_manager().closure_asset("template render")?;
     Ok(TopLevelRender { closure, request })
 }
 

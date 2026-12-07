@@ -77,9 +77,7 @@ async fn materialize_source<E: Environment<Value = Value>>(
     context: &Context<E>,
 ) -> Result<Arc<dyn RecordView>, Error> {
     let resolver: Arc<dyn ChunkResolver> = Arc::new(ContextResolver::new(context.clone()));
-    let batch = source
-        .materialize(resolver, DEFAULT_MATERIALIZE_MAX_ROWS)
-        .await?;
+    let batch = source.materialize(resolver, DEFAULT_MATERIALIZE_MAX_ROWS).await?;
     Ok(batch as Arc<dyn RecordView>)
 }
 
@@ -112,10 +110,7 @@ async fn run_filter<E: Environment<Value = Value>>(
     context: Context<E>,
 ) -> Result<Value, Error> {
     let predicate: Arc<dyn Predicate> = match column {
-        Some(column) => Arc::new(StrictPredicate::new(
-            Arc::new(expr),
-            vec![column.to_string()],
-        )),
+        Some(column) => Arc::new(StrictPredicate::new(Arc::new(expr), vec![column.to_string()])),
         None => Arc::new(expr),
     };
     let options = SearchOptions {
@@ -299,9 +294,7 @@ pub async fn filter<E: Environment<Value = Value>>(
 ) -> Result<Value, Error> {
     let (expr, parse_error) = SearchExpr::parse_lenient(&query);
     if let Some(error) = parse_error {
-        context.warning(&format!(
-            "{error}; searching the words of the expression instead"
-        ))?;
+        context.warning(&format!("{error}; searching the words of the expression instead"))?;
     }
     run_filter(state, expr, None, false, context).await
 }
@@ -377,9 +370,9 @@ pub async fn drop_columns<E: Environment<Value = Value>>(
     let map = drop_map(columns);
     match table_input(&state, &context).await? {
         TableInput::View(view) => Ok(Value::from_record_view(map(view)?)),
-        TableInput::Source(source) => Ok(Value::from_record_source(Arc::new(MappedSource::new(
-            source, map,
-        )?))),
+        TableInput::Source(source) => {
+            Ok(Value::from_record_source(Arc::new(MappedSource::new(source, map)?)))
+        }
     }
 }
 
@@ -425,11 +418,7 @@ fn check_same_columns(expected: &RecordSchema, actual: &RecordSchema) -> Result<
     }
     let at = differing.unwrap_or(expected.fields.len().min(actual.fields.len()));
     let name = |schema: &RecordSchema| {
-        schema
-            .fields
-            .get(at)
-            .map(|f| f.name.clone())
-            .unwrap_or_else(|| "(none)".to_string())
+        schema.fields.get(at).map(|f| f.name.clone()).unwrap_or_else(|| "(none)".to_string())
     };
     Err(Error::general_error(format!(
         "the input's chunks differ in schema at field {at} ('{}' vs '{}'); column counts need one \
@@ -491,9 +480,7 @@ pub async fn nrows<E: Environment<Value = Value>>(
     state: State<Value>,
     context: Context<E>,
 ) -> Result<Value, Error> {
-    Ok(Value::Base(SimpleValue::from(count_i64(
-        tally(&state, &context, TallyMode::Rows).await?.rows,
-    )?)))
+    Ok(Value::Base(SimpleValue::from(count_i64(tally(&state, &context, TallyMode::Rows).await?.rows)?)))
 }
 
 pub async fn ncols<E: Environment<Value = Value>>(
@@ -513,10 +500,7 @@ pub async fn shape<E: Environment<Value = Value>>(
     let tally = tally(&state, &context, TallyMode::Columns).await?;
     let ncols = tally.schema.map(|schema| schema.fields.len()).unwrap_or(0);
     let mut map = std::collections::BTreeMap::new();
-    map.insert(
-        "nrows".to_string(),
-        SimpleValue::from(count_i64(tally.rows)?),
-    );
+    map.insert("nrows".to_string(), SimpleValue::from(count_i64(tally.rows)?));
     map.insert("ncols".to_string(), SimpleValue::from(count_i64(ncols)?));
     Ok(Value::Base(SimpleValue::Object { value: map }))
 }
@@ -529,9 +513,7 @@ pub async fn count<E: Environment<Value = Value>>(
 ) -> Result<Value, Error> {
     let tally = tally(&state, &context, TallyMode::Columns).await?;
     let schema = tally.schema.ok_or_else(|| {
-        Error::general_error(
-            "ns-rec/count: the input declares no schema and has no rows".to_string(),
-        )
+        Error::general_error("ns-rec/count: the input declares no schema and has no rows".to_string())
     })?;
     let fields = schema
         .fields
@@ -548,16 +530,8 @@ pub async fn count<E: Environment<Value = Value>>(
             })
         })
         .collect::<Result<Vec<Column>, Error>>()?;
-    let batch = RecordBatch::new(
-        Arc::new(RecordSchema::new(fields)?),
-        columns,
-        None,
-        None,
-        vec![],
-    )?;
-    Ok(Value::from_record_view(
-        Arc::new(batch) as Arc<dyn RecordView>
-    ))
+    let batch = RecordBatch::new(Arc::new(RecordSchema::new(fields)?), columns, None, None, vec![])?;
+    Ok(Value::from_record_view(Arc::new(batch) as Arc<dyn RecordView>))
 }
 
 /// The schema as JSON text — what a `schema` argument and a manifest's `uniform_schema` accept,
@@ -587,8 +561,7 @@ pub async fn schema<E: Environment<Value = Value>>(
             }
         },
     };
-    let text = serde_json::to_string_pretty(schema.as_ref()).map_err(|error| {
-        Error::from_error(liquers_core::error::ErrorType::SerializationError, error)
-    })?;
+    let text = serde_json::to_string_pretty(schema.as_ref())
+        .map_err(|error| Error::from_error(liquers_core::error::ErrorType::SerializationError, error))?;
     Ok(Value::from_string(text))
 }

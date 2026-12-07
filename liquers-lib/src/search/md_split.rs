@@ -21,33 +21,17 @@ use super::extract::{document_rows, document_text, documents};
 /// One section: `(heading path, level, first line, last line)`, lines 1-based; a section runs to
 /// its last subsection. Section 0, the text before the first heading, has no heading and level
 /// 0; with `skip_front_matter` the front matter does not count as such text.
-pub(crate) fn sections(
-    text: &str,
-    skip_front_matter: bool,
-) -> Vec<(Option<String>, usize, usize, usize)> {
+pub(crate) fn sections(text: &str, skip_front_matter: bool) -> Vec<(Option<String>, usize, usize, usize)> {
     let doc = Document::parse(text);
     let mut out = Vec::new();
-    let first = doc
-        .sections()
-        .first()
-        .map(|s| s.span.start)
-        .unwrap_or(text.len());
-    let from = if skip_front_matter {
-        doc.front_matter_end()
-    } else {
-        0
-    };
+    let first = doc.sections().first().map(|s| s.span.start).unwrap_or(text.len());
+    let from = if skip_front_matter { doc.front_matter_end() } else { 0 };
     if first > from && !text[from..first].trim().is_empty() {
         let last_line = text[..first].lines().count();
         out.push((None, 0, 1, last_line));
     }
     for s in doc.sections() {
-        out.push((
-            Some(s.path.join(" > ")),
-            usize::from(s.level),
-            s.span.line,
-            s.span.end_line,
-        ));
+        out.push((Some(s.path.join(" > ")), usize::from(s.level), s.span.line, s.span.end_line));
     }
     out
 }
@@ -120,14 +104,11 @@ pub async fn md_split<E: Environment<Value = Value>>(
         if by_section && !document.filename.ends_with(".md") {
             continue;
         }
-        let Some(body) = document_text(&view, &document, &context).await? else {
-            continue;
-        };
+        let Some(body) = document_text(&view, &document, &context).await? else { continue };
         let key = &document.key;
         if by_section {
             let lines: Vec<&str> = body.lines().collect();
-            for (n, (heading, level, start, end)) in sections(&body, false).into_iter().enumerate()
-            {
+            for (n, (heading, level, start, end)) in sections(&body, false).into_iter().enumerate() {
                 batch.append_row(&[
                     text(&format!("{key}#{n}")),
                     text(key),
@@ -136,11 +117,7 @@ pub async fn md_split<E: Environment<Value = Value>>(
                     int(start),
                     int(end),
                     heading.as_deref().map(text).unwrap_or(FieldValue::Null),
-                    if level == 0 {
-                        FieldValue::Null
-                    } else {
-                        int(level)
-                    },
+                    if level == 0 { FieldValue::Null } else { int(level) },
                     text(&lines[start - 1..end].join("\n")),
                 ])?;
             }
@@ -174,14 +151,8 @@ mod tests {
         let text = "---\n# yaml comment\ntitle: t\n---\n<!-- note -->\n# Title\n\n```\ncode\n```\nFirst line\nsecond.\n\n## Problem\n\n| a |\nThe problem.\n";
         assert_eq!(first_heading(text).as_deref(), Some("Title"));
         assert_eq!(first_paragraph(text).as_deref(), Some("First line second."));
-        assert_eq!(
-            section_paragraph(text, "problem").as_deref(),
-            Some("The problem.")
-        );
-        assert_eq!(
-            section_paragraph(text, "Title > Problem").as_deref(),
-            Some("The problem.")
-        );
+        assert_eq!(section_paragraph(text, "problem").as_deref(), Some("The problem."));
+        assert_eq!(section_paragraph(text, "Title > Problem").as_deref(), Some("The problem."));
         assert!(section_paragraph(text, "Missing").is_none());
     }
 
@@ -206,10 +177,7 @@ mod tests {
         let got = sections(text, false);
         assert_eq!(
             got,
-            vec![
-                (Some("Title".to_string()), 1, 1, 12),
-                (Some("Title > Sub".to_string()), 2, 10, 12)
-            ]
+            vec![(Some("Title".to_string()), 1, 1, 12), (Some("Title > Sub".to_string()), 2, 10, 12)]
         );
     }
 

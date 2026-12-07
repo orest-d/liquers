@@ -57,11 +57,9 @@ pub enum CardMenu {
 /// own argument field.
 fn simple_target(path: &NodePath, target: FocusTarget) -> FocusTarget {
     match (path.0.first(), path.0.get(1)) {
-        (Some(first), Some(PathStep::Argument(arg))) => FocusTarget::Field {
-            path: NodePath(vec![first.clone()]),
-            arg: arg.clone(),
-            item: None,
-        },
+        (Some(first), Some(PathStep::Argument(arg))) => {
+            FocusTarget::Field { path: NodePath(vec![first.clone()]), arg: arg.clone(), item: None }
+        }
         (Some(_), Some(_)) | (Some(_), None) | (None, _) => target,
     }
 }
@@ -71,15 +69,9 @@ fn simple_target(path: &NodePath, target: FocusTarget) -> FocusTarget {
 pub fn open_card(tree: &EditorTree, focus: Option<&FocusTarget>) -> Option<NodePath> {
     let focused = focus.and_then(|f| match f {
         FocusTarget::Text => None,
-        FocusTarget::Node(path) | FocusTarget::Field { path, .. } => {
-            path.0.first().cloned().map(|s| NodePath(vec![s]))
-        }
+        FocusTarget::Node(path) | FocusTarget::Field { path, .. } => path.0.first().cloned().map(|s| NodePath(vec![s])),
     });
-    focused.or_else(|| {
-        simple_card(tree)
-            .and_then(|i| tree.nodes.get(i))
-            .map(|n| n.path().clone())
-    })
+    focused.or_else(|| simple_card(tree).and_then(|i| tree.nodes.get(i)).map(|n| n.path().clone()))
 }
 
 /// What has keyboard focus in an editor (AC-9).
@@ -90,11 +82,7 @@ pub enum FocusTarget {
     /// A card header.
     Node(NodePath),
     /// A field of a card; `item` is a variadic item.
-    Field {
-        path: NodePath,
-        arg: String,
-        item: Option<usize>,
-    },
+    Field { path: NodePath, arg: String, item: Option<usize> },
 }
 
 impl EditorView {
@@ -104,12 +92,7 @@ impl EditorView {
     /// focus moves to the field under the cursor; for a node Simple mode does not show,
     /// [`EditorView::mode_request`] asks for Advanced mode, with that step the one open card.
     /// Returns the command to apply, if any.
-    pub fn jump_from_text(
-        &mut self,
-        tree: &EditorTree,
-        mode: EditorMode,
-        offset: usize,
-    ) -> Option<EditorCommand> {
+    pub fn jump_from_text(&mut self, tree: &EditorTree, mode: EditorMode, offset: usize) -> Option<EditorCommand> {
         if let Some((typed, _)) = &self.text {
             if typed != &tree.text {
                 self.pending_jump = Some(offset);
@@ -126,11 +109,7 @@ impl EditorView {
         let Some(offset) = self.pending_jump else {
             return;
         };
-        if self
-            .text
-            .as_ref()
-            .is_some_and(|(typed, _)| typed != &tree.text)
-        {
+        if self.text.as_ref().is_some_and(|(typed, _)| typed != &tree.text) {
             return; // not rebuilt yet
         }
         self.pending_jump = None;
@@ -143,31 +122,19 @@ impl EditorView {
         };
         let target = match &span.target {
             SpanTarget::Element | SpanTarget::Namespaces => FocusTarget::Node(span.path.clone()),
-            SpanTarget::Argument { arg, item } => FocusTarget::Field {
-                path: span.path.clone(),
-                arg: arg.clone(),
-                item: *item,
-            },
+            SpanTarget::Argument { arg, item } => {
+                FocusTarget::Field { path: span.path.clone(), arg: arg.clone(), item: *item }
+            }
         };
-        let top = span
-            .path
-            .0
-            .first()
-            .cloned()
-            .map(|s| NodePath(vec![s]))
-            .unwrap_or_default();
+        let top = span.path.0.first().cloned().map(|s| NodePath(vec![s])).unwrap_or_default();
         let target = match mode {
             EditorMode::Advanced => {
                 self.collapsed.remove(&top.id());
                 target
             }
             EditorMode::Simple => {
-                let card = simple_card(tree)
-                    .and_then(|i| tree.nodes.get(i))
-                    .map(|n| n.path().clone());
-                let shown = card
-                    .as_ref()
-                    .is_some_and(|c| span.path.0.first() == c.0.first())
+                let card = simple_card(tree).and_then(|i| tree.nodes.get(i)).map(|n| n.path().clone());
+                let shown = card.as_ref().is_some_and(|c| span.path.0.first() == c.0.first())
                     && span.target != SpanTarget::Namespaces;
                 if shown {
                     simple_target(&span.path, target)
@@ -190,8 +157,7 @@ impl EditorView {
         if self.mode_request == Some(mode) {
             self.mode_request = None;
         }
-        let entering =
-            mode == EditorMode::Advanced && self.shown_mode != Some(EditorMode::Advanced);
+        let entering = mode == EditorMode::Advanced && self.shown_mode != Some(EditorMode::Advanced);
         self.shown_mode = Some(mode);
         if !entering {
             return;
@@ -211,17 +177,11 @@ impl EditorView {
         let (path, target) = match self.focus.as_ref()? {
             FocusTarget::Text => return None,
             FocusTarget::Node(path) => (path.clone(), SpanTarget::Element),
-            FocusTarget::Field { path, arg, item } => (
-                path.clone(),
-                SpanTarget::Argument {
-                    arg: arg.clone(),
-                    item: *item,
-                },
-            ),
+            FocusTarget::Field { path, arg, item } => {
+                (path.clone(), SpanTarget::Argument { arg: arg.clone(), item: *item })
+            }
         };
-        let range = tree
-            .span_of(&path, &target)
-            .or_else(|| self.jump_back.clone())?;
+        let range = tree.span_of(&path, &target).or_else(|| self.jump_back.clone())?;
         self.jump_back = None;
         self.focus = Some(FocusTarget::Text);
         self.focus_pending = true;
@@ -354,56 +314,26 @@ fn decode_named(name: &str, field_text: &dyn Fn(&str) -> Option<String>) -> Opti
     let extra = parts.next().unwrap_or("");
     let two = || {
         let mut it = extra.splitn(2, ':');
-        (
-            it.next().unwrap_or("").to_string(),
-            it.next().unwrap_or("").to_string(),
-        )
+        (it.next().unwrap_or("").to_string(), it.next().unwrap_or("").to_string())
     };
     let index = |s: &str| s.parse::<usize>().ok();
     Some(match verb {
-        "reset" => EditorCommand::Reset {
-            path,
-            arg: extra.to_string(),
-        },
-        "tolink" => EditorCommand::ToLink {
-            path,
-            arg: extra.to_string(),
-        },
-        "tovalue" => EditorCommand::ToValue {
-            path,
-            arg: extra.to_string(),
-        },
+        "reset" => EditorCommand::Reset { path, arg: extra.to_string() },
+        "tolink" => EditorCommand::ToLink { path, arg: extra.to_string() },
+        "tovalue" => EditorCommand::ToValue { path, arg: extra.to_string() },
         "additem" => {
             let (arg, at) = two();
-            EditorCommand::InsertItem {
-                path,
-                arg,
-                at: index(&at)?,
-                text: String::new(),
-            }
+            EditorCommand::InsertItem { path, arg, at: index(&at)?, text: String::new() }
         }
         "delitem" => {
             let (arg, at) = two();
-            EditorCommand::RemoveItem {
-                path,
-                arg,
-                at: index(&at)?,
-            }
+            EditorCommand::RemoveItem { path, arg, at: index(&at)? }
         }
         "itemup" | "itemdown" => {
             let (arg, at) = two();
             let at = index(&at)?;
-            let to = if verb == "itemup" {
-                at.checked_sub(1)?
-            } else {
-                at + 1
-            };
-            EditorCommand::MoveItem {
-                path,
-                arg,
-                from: at,
-                to,
-            }
+            let to = if verb == "itemup" { at.checked_sub(1)? } else { at + 1 };
+            EditorCommand::MoveItem { path, arg, from: at, to }
         }
         // Rows of a shaped argument (tuples, a dictionary). The new row's texts are the fields
         // `n:<path>:<arg>:<component>` of the add form.
@@ -413,86 +343,44 @@ fn decode_named(name: &str, field_text: &dyn Fn(&str) -> Option<String>) -> Opti
             while let Some(text) = field_text(&format!("n:{}:{arg}:{}", path.id(), texts.len())) {
                 texts.push(text);
             }
-            EditorCommand::InsertRow {
-                path,
-                arg,
-                at: index(&at)?,
-                texts,
-            }
+            EditorCommand::InsertRow { path, arg, at: index(&at)?, texts }
         }
         "delrow" => {
             let (arg, at) = two();
-            EditorCommand::RemoveRow {
-                path,
-                arg,
-                at: index(&at)?,
-            }
+            EditorCommand::RemoveRow { path, arg, at: index(&at)? }
         }
         "rowup" | "rowdown" => {
             let (arg, at) = two();
             let at = index(&at)?;
-            let to = if verb == "rowup" {
-                at.checked_sub(1)?
-            } else {
-                at + 1
-            };
-            EditorCommand::MoveRow {
-                path,
-                arg,
-                from: at,
-                to,
-            }
+            let to = if verb == "rowup" { at.checked_sub(1)? } else { at + 1 };
+            EditorCommand::MoveRow { path, arg, from: at, to }
         }
         // An entry appended to the list form of a JSON value, from the field `n:<path>:<arg>:0`.
         "addentry" => {
             let (arg, at) = two();
             let text = field_text(&format!("n:{}:{arg}:0", path.id())).unwrap_or_default();
-            EditorCommand::InsertItem {
-                path,
-                arg,
-                at: index(&at)?,
-                text,
-            }
+            EditorCommand::InsertItem { path, arg, at: index(&at)?, text }
         }
         "remove" => EditorCommand::Remove { path },
         "up" => {
             let at = path.last_element()?;
-            EditorCommand::Move {
-                path,
-                to: at.checked_sub(1)?,
-            }
+            EditorCommand::Move { path, to: at.checked_sub(1)? }
         }
         "down" => {
             let at = path.last_element()?;
             EditorCommand::Move { path, to: at + 1 }
         }
-        "preset" => EditorCommand::ApplyPreset {
-            path,
-            index: index(extra)?,
-        },
-        "next" => EditorCommand::ApplyNext {
-            path,
-            index: index(extra)?,
-        },
+        "preset" => EditorCommand::ApplyPreset { path, index: index(extra)? },
+        "next" => EditorCommand::ApplyNext { path, index: index(extra)? },
         "argpreset" => {
             let (arg, i) = two();
-            EditorCommand::ApplyArgumentPreset {
-                path,
-                arg,
-                index: index(&i)?,
-            }
+            EditorCommand::ApplyArgumentPreset { path, arg, index: index(&i)? }
         }
         "filenamefrom" => EditorCommand::FilenameFrom { path },
         "defaultfilename" => EditorCommand::DefaultFilename,
-        "browse" => EditorCommand::Browse {
-            path,
-            folder: extra.to_string(),
-        },
+        "browse" => EditorCommand::Browse { path, folder: extra.to_string() },
         "closebrowser" => EditorCommand::CloseBrowser,
-        "pick" => EditorCommand::SetKey {
-            path,
-            key: extra.to_string(),
-        },
+        "pick" => EditorCommand::SetKey { path, key: extra.to_string() },
         "picker" => EditorCommand::SearchCommands {
             insert_at: if path.0.is_empty() { None } else { Some(path) },
             filter: field_text("picker").unwrap_or_default(),
@@ -527,16 +415,10 @@ fn decode_named(name: &str, field_text: &dyn Fn(&str) -> Option<String>) -> Opti
                     }
                 }
             }
-            EditorCommand::SetNamespaces {
-                path,
-                namespaces: list,
-            }
+            EditorCommand::SetNamespaces { path, namespaces: list }
         }
         // "Add key…": a resource with an empty key, first in the query (AC: an empty query).
-        "addkey" => EditorCommand::Insert {
-            path: NodePath::element(0),
-            element: NewElement::Resource(String::new()),
-        },
+        "addkey" => EditorCommand::Insert { path: NodePath::element(0), element: NewElement::Resource(String::new()) },
         "confirm" => EditorCommand::ConfirmNamespaces,
         "cancel" => EditorCommand::CancelNamespaces,
         "append" => match extra {
@@ -585,10 +467,8 @@ fn decode_field(name: &str, value: &str, tree: &EditorTree) -> Option<EditorComm
             | EditorNode::Nested { .. }
             | EditorNode::Opaque { .. } => None,
         });
-        return (current.as_deref() != Some(value)).then(|| EditorCommand::SetKey {
-            path,
-            key: value.to_string(),
-        });
+        return (current.as_deref() != Some(value))
+            .then(|| EditorCommand::SetKey { path, key: value.to_string() });
     }
     if let Some(rest) = name.strip_prefix("header:") {
         let path = NodePath::from_id(rest).ok()?;
@@ -601,19 +481,14 @@ fn decode_field(name: &str, value: &str, tree: &EditorTree) -> Option<EditorComm
             | EditorNode::Nested { .. }
             | EditorNode::Opaque { .. } => None,
         });
-        return (current.as_deref() != Some(value)).then(|| EditorCommand::SetHeader {
-            path,
-            header: value.to_string(),
-        });
+        return (current.as_deref() != Some(value))
+            .then(|| EditorCommand::SetHeader { path, header: value.to_string() });
     }
     // The form chooser of a JSON value argument: `jf:<path>:<arg>`.
     if let Some(rest) = name.strip_prefix("jf:") {
         let (path, arg) = rest.split_once(':')?;
         let path = NodePath::from_id(path).ok()?;
-        let field = find_node(&tree.nodes, &path)?
-            .fields()
-            .iter()
-            .find(|f| f.name == arg)?;
+        let field = find_node(&tree.nodes, &path)?.fields().iter().find(|f| f.name == arg)?;
         let form = super::tree::JsonForm::from_label(value)?;
         let texts: Vec<String> = field.item_texts().into_iter().flatten().collect();
         return (form != super::tree::JsonForm::of(&texts)).then(|| EditorCommand::SetItems {
@@ -626,11 +501,7 @@ fn decode_field(name: &str, value: &str, tree: &EditorTree) -> Option<EditorComm
     let parts: Vec<&str> = rest.split(':').collect();
     let (path, arg, item) = match parts.as_slice() {
         [path, arg] => (NodePath::from_id(path).ok()?, arg.to_string(), None),
-        [path, arg, item] => (
-            NodePath::from_id(path).ok()?,
-            arg.to_string(),
-            item.parse::<usize>().ok(),
-        ),
+        [path, arg, item] => (NodePath::from_id(path).ok()?, arg.to_string(), item.parse::<usize>().ok()),
         _ => return None,
     };
     let node = find_node(&tree.nodes, &path)?;
@@ -638,28 +509,15 @@ fn decode_field(name: &str, value: &str, tree: &EditorTree) -> Option<EditorComm
     match (item, &field.value) {
         (Some(k), FieldValue::Items(items)) => match items.get(k) {
             Some(FieldValue::Text(t)) if t == value => None,
-            Some(_) | None => Some(EditorCommand::SetItem {
-                path,
-                arg,
-                at: k,
-                text: value.to_string(),
-            }),
+            Some(_) | None => Some(EditorCommand::SetItem { path, arg, at: k, text: value.to_string() }),
         },
         (Some(_), _) => None,
         (None, FieldValue::Text(t)) if t == value => None,
         (None, FieldValue::Unset) if value.is_empty() => None,
         (None, FieldValue::Link { query, .. }) => {
-            (query != value).then(|| EditorCommand::SetLink {
-                path,
-                arg,
-                query: value.to_string(),
-            })
+            (query != value).then(|| EditorCommand::SetLink { path, arg, query: value.to_string() })
         }
-        (None, _) => Some(EditorCommand::SetField {
-            path,
-            arg,
-            text: value.to_string(),
-        }),
+        (None, _) => Some(EditorCommand::SetField { path, arg, text: value.to_string() }),
     }
 }
 

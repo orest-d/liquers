@@ -54,9 +54,9 @@ impl DataNode for SimpleValue {
     }
     fn get(&self, name: &str) -> Option<NodeRef<'_>> {
         match self {
-            SimpleValue::Object { value } => value
-                .get(name)
-                .map(|v| NodeRef::Borrowed(v as &dyn DataNode)),
+            SimpleValue::Object { value } => {
+                value.get(name).map(|v| NodeRef::Borrowed(v as &dyn DataNode))
+            }
             SimpleValue::Metadata { value } => value.get(name),
             SimpleValue::Recipe { value } => snapshot_field(value, name),
             SimpleValue::Pipeline { value } => snapshot_field(value, name),
@@ -208,10 +208,7 @@ mod tests {
         let value = SimpleValue::Object { value: map };
         assert_eq!(value.kind(), NodeKind::Map);
         let title = value.get("title").expect("title");
-        assert_eq!(
-            title.node().scalar().map(|s| s.to_text().into_owned()),
-            Some("T".to_string())
-        );
+        assert_eq!(title.node().scalar().map(|s| s.to_text().into_owned()), Some("T".to_string()));
         let tags = value.get("tags").expect("tags");
         assert_eq!(tags.node().len(), Some(2));
         let second = tags.node().index(1).expect("item");

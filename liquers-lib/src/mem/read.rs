@@ -9,9 +9,7 @@ use liquers_core::error::Error;
 use liquers_core::metadata::{AssetInfo, Status, Version};
 use liquers_core::query::{Key, Position};
 
-use crate::records::search::{
-    search_view, Node, Predicate, SearchExpr, SearchOptions, SearchReport,
-};
+use crate::records::search::{search_view, Node, Predicate, SearchExpr, SearchOptions, SearchReport};
 use crate::records::{
     FieldRole, FieldSchema, FieldType, FieldValue, KeyRole, RecordBatchMut, RecordSchema,
     RecordView, RecordViewMut,
@@ -23,7 +21,8 @@ use crate::value::Value;
 
 use super::front_matter::{value_text, FrontMatterDoc};
 use super::layout::{
-    join_path, read_bytes, relative_path, CollectionSchema, MemoryLayout, TierSource, TierSources,
+    join_path, read_bytes, relative_path, CollectionSchema, MemoryLayout, TierSource,
+    TierSources,
 };
 use super::tiers;
 use super::write::log_key;
@@ -38,11 +37,7 @@ fn text(value: &str) -> FieldValue {
 }
 
 fn optional_text(value: &str) -> FieldValue {
-    if value.is_empty() {
-        FieldValue::Null
-    } else {
-        text(value)
-    }
+    if value.is_empty() { FieldValue::Null } else { text(value) }
 }
 
 /// One listed entry, with its document text when it is a stored Markdown file.
@@ -55,9 +50,7 @@ pub(crate) struct Entry {
 
 impl Entry {
     pub fn doc(&self) -> Option<FrontMatterDoc> {
-        self.text
-            .as_deref()
-            .and_then(|t| FrontMatterDoc::parse(t).ok())
+        self.text.as_deref().and_then(|t| FrontMatterDoc::parse(t).ok())
     }
 
     pub fn field(&self, name: &str) -> String {
@@ -163,22 +156,13 @@ async fn folder_tiers<E: Environment<Value = Value>>(
     folder: &Key,
     context: &Context<E>,
 ) -> Result<(String, String), Error> {
-    let readme_name = layout
-        .readme
-        .rsplit('/')
-        .next()
-        .unwrap_or("README.md")
-        .to_string();
+    let readme_name = layout.readme.rsplit('/').next().unwrap_or("README.md").to_string();
     let readme = folder.join(&readme_name);
     let am = context.get_envref().get_asset_manager();
     match liquers_core::assets::AssetManager::get_asset_info(am.as_ref(), &readme).await {
         Ok(info) => {
             let text = read_text(&readme, &info, 0, context).await;
-            let entry = Entry {
-                key: readme,
-                info,
-                text,
-            };
+            let entry = Entry { key: readme, info, text };
             let (l0, l1) = tiers_of(layout, root, &entry);
             Ok((l0, l1))
         }
@@ -244,17 +228,11 @@ pub(crate) async fn list_view<E: Environment<Value = Value>>(
     for row in rows.into_iter().take(shown) {
         batch.append_row(&row)?;
     }
-    Ok((
-        Arc::new(batch.freeze()?) as Arc<dyn RecordView>,
-        shown,
-        total,
-    ))
+    Ok((Arc::new(batch.freeze()?) as Arc<dyn RecordView>, shown, total))
 }
 
 /// Front-matter fields that do not become search columns: they would shadow the fixed ones.
-const RESERVED: [&str; 9] = [
-    "key", "l0", "l1", "heading", "line", "content", "score", "matched", "excerpt",
-];
+const RESERVED: [&str; 9] = ["key", "l0", "l1", "heading", "line", "content", "score", "matched", "excerpt"];
 
 /// `-mem-search`: documents (or sections) under `folder` ranked against `text`, restricted by
 /// `filter`. Superseded memories are dropped before ranking, so the report never counts them.
@@ -322,20 +300,14 @@ pub(crate) async fn search_memories<E: Environment<Value = Value>>(
                 .into_iter()
                 .enumerate()
                 .map(|(i, (heading, _, start, end))| {
-                    let own_end = starts
-                        .get(i + 1)
-                        .map(|next| next - 1)
-                        .unwrap_or(end)
-                        .min(end);
+                    let own_end = starts.get(i + 1).map(|next| next - 1).unwrap_or(end).min(end);
                     let body = lines[start.saturating_sub(1)..own_end.min(lines.len())].join("\n");
                     (heading.unwrap_or_default(), start, body)
                 })
                 .filter(|(_, _, body)| !body.trim().is_empty())
                 .collect()
         } else {
-            let body = FrontMatterDoc::parse(&full)
-                .map(|d| d.body().to_string())
-                .unwrap_or(full);
+            let body = FrontMatterDoc::parse(&full).map(|d| d.body().to_string()).unwrap_or(full);
             vec![(String::new(), 1, body)]
         };
         for (heading, line, body) in parts {
@@ -348,9 +320,7 @@ pub(crate) async fn search_memories<E: Environment<Value = Value>>(
                 text(&body),
             ];
             for name in &field_names {
-                row.push(optional_text(
-                    fields.get(name).map(String::as_str).unwrap_or(""),
-                ));
+                row.push(optional_text(fields.get(name).map(String::as_str).unwrap_or("")));
             }
             batch.append_row(&row)?;
         }
@@ -368,11 +338,7 @@ pub(crate) async fn search_memories<E: Environment<Value = Value>>(
         parts.push(SearchExpr::try_from(filter)?);
     }
     let expr = SearchExpr {
-        node: if parts.is_empty() {
-            Node::Always
-        } else {
-            Node::All(parts)
-        },
+        node: if parts.is_empty() { Node::Always } else { Node::All(parts) },
         position: Position::unknown(),
     };
     let options = SearchOptions {
@@ -381,31 +347,17 @@ pub(crate) async fn search_memories<E: Environment<Value = Value>>(
         limit: (limit > 0).then_some(limit),
     };
     let (ranked, report) = search_view(&view, &expr as &dyn Predicate, &options, true)?;
-    Ok((
-        project(
-            &ranked,
-            &[
-                "key", "l0", "l1", "excerpt", "score", "matched", "heading", "line",
-            ],
-        )?,
-        report,
-    ))
+    Ok((project(&ranked, &["key", "l0", "l1", "excerpt", "score", "matched", "heading", "line"])?, report))
 }
 
 /// The named columns of `view`, in that order; a name it lacks is skipped.
-pub(crate) fn project(
-    view: &Arc<dyn RecordView>,
-    names: &[&str],
-) -> Result<Arc<dyn RecordView>, Error> {
+pub(crate) fn project(view: &Arc<dyn RecordView>, names: &[&str]) -> Result<Arc<dyn RecordView>, Error> {
     let schema = view.schema();
     let picked: Vec<usize> = names.iter().filter_map(|n| schema.index_of(n)).collect();
     let fields: Vec<FieldSchema> = picked.iter().map(|&i| schema.fields[i].clone()).collect();
     let mut batch = RecordBatchMut::with_capacity(Arc::new(RecordSchema::new(fields)?), view.len());
     for row in 0..view.len() {
-        let values = picked
-            .iter()
-            .map(|&col| view.value(row, col))
-            .collect::<Result<Vec<_>, _>>()?;
+        let values = picked.iter().map(|&col| view.value(row, col)).collect::<Result<Vec<_>, _>>()?;
         batch.append_row(&values)?;
     }
     Ok(Arc::new(batch.freeze()?))
@@ -451,10 +403,7 @@ pub(crate) async fn similar_view<E: Environment<Value = Value>>(
     for doc in &docs {
         let (l0, l1) = tiers_of(layout, root, doc);
         let haystack = format!("{l0} {l1}").to_lowercase();
-        let shared = words
-            .iter()
-            .filter(|w| haystack.contains(w.as_str()))
-            .count();
+        let shared = words.iter().filter(|w| haystack.contains(w.as_str())).count();
         if words.is_empty() || shared * 2 < words.len() {
             continue;
         }
@@ -469,18 +418,11 @@ pub(crate) async fn similar_view<E: Environment<Value = Value>>(
     let mut terms: Vec<SearchExpr> = words
         .iter()
         .chain(significant_words(description).iter())
-        .map(|w| SearchExpr {
-            node: Node::Term(w.clone()),
-            position: Position::unknown(),
-        })
+        .map(|w| SearchExpr { node: Node::Term(w.clone()), position: Position::unknown() })
         .collect();
     terms.dedup();
     let expr = SearchExpr {
-        node: if terms.is_empty() {
-            Node::Always
-        } else {
-            Node::Any(terms)
-        },
+        node: if terms.is_empty() { Node::Always } else { Node::Any(terms) },
         position: Position::unknown(),
     };
     let options = SearchOptions {
@@ -506,25 +448,14 @@ pub(crate) async fn overview_text<E: Environment<Value = Value>>(
         Some(bytes) => {
             let text = String::from_utf8_lossy(&bytes).into_owned();
             let readme_tiers = TierSources {
-                l0: vec![
-                    TierSource::Field("l0".into()),
-                    TierSource::Field("title".into()),
-                    TierSource::Heading,
-                ],
-                l1: vec![
-                    TierSource::Field("l1".into()),
-                    TierSource::Field("description".into()),
-                    TierSource::Paragraph,
-                ],
+                l0: vec![TierSource::Field("l0".into()), TierSource::Field("title".into()), TierSource::Heading],
+                l1: vec![TierSource::Field("l1".into()), TierSource::Field("description".into()), TierSource::Paragraph],
             };
             tiers::resolve(&readme_tiers, &|_| None, Some(&text))
         }
         None => (String::new(), String::new()),
     };
-    out.push_str(&format!(
-        "# {}\n\n",
-        if l0.is_empty() { "Memory" } else { l0.as_str() }
-    ));
+    out.push_str(&format!("# {}\n\n", if l0.is_empty() { "Memory" } else { l0.as_str() }));
     if !l1.is_empty() {
         out.push_str(&format!("{l1}\n\n"));
     }
@@ -575,12 +506,7 @@ pub(crate) async fn latest_log_lines<E: Environment>(
             None => Vec::new(),
         });
     }
-    let mut names: Vec<String> = store
-        .listdir(&log)
-        .await?
-        .into_iter()
-        .filter(|n| n.ends_with(".md"))
-        .collect();
+    let mut names: Vec<String> = store.listdir(&log).await?.into_iter().filter(|n| n.ends_with(".md")).collect();
     names.sort();
     let mut lines: Vec<String> = Vec::new();
     for name in names.iter().rev() {
@@ -599,10 +525,7 @@ pub(crate) async fn latest_log_lines<E: Environment>(
 
 /// The log's list items.
 pub(crate) fn log_entries(text: &str) -> Vec<String> {
-    text.lines()
-        .filter(|l| l.starts_with("- "))
-        .map(str::to_string)
-        .collect()
+    text.lines().filter(|l| l.starts_with("- ")).map(str::to_string).collect()
 }
 
 fn tail(text: &str, n: usize) -> Vec<String> {
@@ -637,25 +560,13 @@ pub(crate) async fn describe_text<E: Environment<Value = Value>>(
         }
         let place = match (&c.file, &c.entry) {
             (Some(file), _) => format!("one document, `{}/{file}`", c.folder),
-            (None, Some(entry)) => format!(
-                "one folder per memory under `{}/`, document `<id>/{entry}`",
-                c.folder
-            ),
+            (None, Some(entry)) => format!("one folder per memory under `{}/`, document `<id>/{entry}`", c.folder),
             (None, None) => format!("`{}/{}`", c.folder, c.filename),
         };
         out.push_str(&format!("- Location: {place}\n"));
-        out.push_str(&format!(
-            "- Writable: {}\n",
-            if c.writable { "yes" } else { "no" }
-        ));
-        out.push_str(&format!(
-            "- Id: from {:?}, {:?}{}\n",
-            c.id.from,
-            c.id.case,
-            c.id.max_len
-                .map(|m| format!(", at most {m} characters"))
-                .unwrap_or_default()
-        ));
+        out.push_str(&format!("- Writable: {}\n", if c.writable { "yes" } else { "no" }));
+        out.push_str(&format!("- Id: from {:?}, {:?}{}\n", c.id.from, c.id.case,
+            c.id.max_len.map(|m| format!(", at most {m} characters")).unwrap_or_default()));
         if let Some(template) = &c.template {
             out.push_str(&format!("- Template: `{template}`\n"));
         }
@@ -669,17 +580,8 @@ pub(crate) async fn describe_text<E: Environment<Value = Value>>(
             ));
         }
         let sources = layout.tiers_for(Some(c));
-        let show = |list: &[TierSource]| {
-            list.iter()
-                .map(|s| s.to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        out.push_str(&format!(
-            "- L0 from: {}; L1 from: {}\n",
-            show(&sources.l0),
-            show(&sources.l1)
-        ));
+        let show = |list: &[TierSource]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
+        out.push_str(&format!("- L0 from: {}; L1 from: {}\n", show(&sources.l0), show(&sources.l1)));
         if !c.fields.is_empty() {
             let vocabularies = super::rules::Vocabularies::load(&envref, root, c).await?;
             out.push_str("\n| field | required | values | default | list | type |\n|---|---|---|---|---|---|\n");
@@ -695,10 +597,7 @@ pub(crate) async fn describe_text<E: Environment<Value = Value>>(
                     "| {name} | {} | {} | {} | {} | {:?} |\n",
                     if rule.required { "yes" } else { "" },
                     cell(&values),
-                    rule.default
-                        .as_ref()
-                        .map(|d| value_text(Some(d)))
-                        .unwrap_or_default(),
+                    rule.default.as_ref().map(|d| value_text(Some(d))).unwrap_or_default(),
                     if rule.list { "yes" } else { "" },
                     rule.field_type
                 ));
@@ -718,11 +617,7 @@ pub(crate) fn read_part(
     lines: &str,
 ) -> Result<String, Error> {
     let read_tiers = TierSources {
-        l0: vec![
-            TierSource::Meta("title".into()),
-            TierSource::Field("title".into()),
-            TierSource::Heading,
-        ],
+        l0: vec![TierSource::Meta("title".into()), TierSource::Field("title".into()), TierSource::Heading],
         l1: vec![
             TierSource::Meta("description".into()),
             TierSource::Field("description".into()),
@@ -735,9 +630,8 @@ pub(crate) fn read_part(
         _ => None,
     };
     if !section.is_empty() {
-        let (_, start, end) = find_section(text, section).ok_or_else(|| {
-            Error::general_error(format!("no section '{section}' in the document"))
-        })?;
+        let (_, start, end) = find_section(text, section)
+            .ok_or_else(|| Error::general_error(format!("no section '{section}' in the document")))?;
         return Ok(line_range(text, start, end));
     }
     if !lines.is_empty() {
@@ -751,9 +645,7 @@ pub(crate) fn read_part(
             Ok(format!("{l0}\n\n{l1}"))
         }
         "full" | "" => Ok(text.to_string()),
-        other => Err(Error::general_error(format!(
-            "tier '{other}' is not one of l0, l1, full"
-        ))),
+        other => Err(Error::general_error(format!("tier '{other}' is not one of l0, l1, full"))),
     }
 }
 
@@ -822,10 +714,7 @@ mod tests {
     fn read_part_selects_tiers_sections_and_lines() -> Result<(), Error> {
         assert_eq!(read_part(DOC, "", "", "l0", "", "")?, "T");
         assert_eq!(read_part(DOC, "", "", "l1", "", "")?, "T\n\nIntro.");
-        assert_eq!(
-            read_part(DOC, "", "", "full", "Problem", "")?,
-            "## Problem\n\nBroken.\nStill.\n\n"
-        );
+        assert_eq!(read_part(DOC, "", "", "full", "Problem", "")?, "## Problem\n\nBroken.\nStill.\n\n");
         assert_eq!(read_part(DOC, "", "", "full", "", "4-4")?, "# Head\n");
         assert!(read_part(DOC, "", "", "full", "", "x").is_err());
         assert!(read_part(DOC, "", "", "full", "Nope", "").is_err());
@@ -834,9 +723,6 @@ mod tests {
 
     #[test]
     fn significant_words_drop_short_and_common_words() {
-        assert_eq!(
-            significant_words("The store has no write precondition"),
-            vec!["store", "write", "precondition"]
-        );
+        assert_eq!(significant_words("The store has no write precondition"), vec!["store", "write", "precondition"]);
     }
 }

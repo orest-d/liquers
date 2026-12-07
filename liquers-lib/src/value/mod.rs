@@ -106,17 +106,13 @@ pub enum ExtValue {
     /// serialize — only a source needs that). See
     /// `specs/design/record-streams/phase2-architecture.md` §"Value extension".
     #[cfg(feature = "records")]
-    RecordView {
-        value: Arc<dyn RecordView>,
-    },
+    RecordView { value: Arc<dyn RecordView> },
     /// Something that can be asked, repeatedly, for a stream of views. Shareable, never
     /// consumed by use; serializable only as its manifest (`ManifestSource`'s byte form) — every
     /// other source has none and is refused on write. See phase2-architecture.md §"A source
     /// serializes only as its manifest".
     #[cfg(feature = "records")]
-    RecordSource {
-        value: Arc<dyn RecordSource>,
-    },
+    RecordSource { value: Arc<dyn RecordSource> },
 }
 
 pub trait ExtValueInterface {
@@ -172,13 +168,9 @@ impl ExtValueInterface for ExtValue {
     fn as_polars_dataframe(&self) -> Result<Arc<polars::frame::DataFrame>, Error> {
         match self {
             ExtValue::PolarsDataFrame { value } => Ok(value.clone()),
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "Polars dataframe",
-            )),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => Err(
+                Error::conversion_error(self.identifier().as_ref(), "Polars dataframe"),
+            ),
             #[cfg(feature = "egui")]
             ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => Err(Error::conversion_error(
                 self.identifier().as_ref(),
@@ -196,9 +188,10 @@ impl ExtValueInterface for ExtValue {
     fn as_ui_element(&self) -> Result<Arc<dyn crate::ui::element::UIElement>, Error> {
         match self {
             ExtValue::UIElement { value } => Ok(value.clone()),
-            ExtValue::Image { .. } | ExtValue::Foreign { .. } | ExtValue::Accessor { .. } => Err(
-                Error::conversion_error(self.identifier().as_ref(), "UIElement"),
-            ),
+            ExtValue::Image { .. } | ExtValue::Foreign { .. } | ExtValue::Accessor { .. } => Err(Error::conversion_error(
+                self.identifier().as_ref(),
+                "UIElement",
+            )),
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(Error::conversion_error(
                 self.identifier().as_ref(),
@@ -224,23 +217,19 @@ impl ExtValueInterface for ExtValue {
         match self {
             ExtValue::RecordView { value } => Ok(value.clone()),
             ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
+            | ExtValue::UIElement { .. } | ExtValue::Accessor { .. }
             | ExtValue::Foreign { .. }
-            | ExtValue::RecordSource { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordView",
-            )),
+            | ExtValue::RecordSource { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordView"))
+            }
             #[cfg(feature = "polars")]
-            ExtValue::PolarsDataFrame { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordView",
-            )),
+            ExtValue::PolarsDataFrame { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordView"))
+            }
             #[cfg(feature = "egui")]
-            ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordView",
-            )),
+            ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordView"))
+            }
         }
     }
     #[cfg(feature = "records")]
@@ -252,23 +241,19 @@ impl ExtValueInterface for ExtValue {
         match self {
             ExtValue::RecordSource { value } => Ok(value.clone()),
             ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
+            | ExtValue::UIElement { .. } | ExtValue::Accessor { .. }
             | ExtValue::Foreign { .. }
-            | ExtValue::RecordView { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordSource",
-            )),
+            | ExtValue::RecordView { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordSource"))
+            }
             #[cfg(feature = "polars")]
-            ExtValue::PolarsDataFrame { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordSource",
-            )),
+            ExtValue::PolarsDataFrame { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordSource"))
+            }
             #[cfg(feature = "egui")]
-            ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => Err(Error::conversion_error(
-                self.identifier().as_ref(),
-                "RecordSource",
-            )),
+            ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => {
+                Err(Error::conversion_error(self.identifier().as_ref(), "RecordSource"))
+            }
         }
     }
 }
@@ -335,19 +320,13 @@ fn record_view_cell_as_base(cell: &FieldValue) -> Result<SimpleValue, Error> {
                 .map_err(|_| Error::conversion_error(field_value_kind(cell), "i64"))?,
         },
         FieldValue::Float(value) => SimpleValue::F64 { value: *value },
-        FieldValue::Text(value) => SimpleValue::Text {
-            value: value.to_string(),
-        },
-        FieldValue::Bytes(value) => SimpleValue::Bytes {
-            value: value.to_vec(),
-        },
+        FieldValue::Text(value) => SimpleValue::Text { value: value.to_string() },
+        FieldValue::Bytes(value) => SimpleValue::Bytes { value: value.to_vec() },
         // Core has no temporal variant: ISO-8601 text, as the table formats write it.
         FieldValue::Date(days) => {
             let date = chrono::NaiveDate::from_num_days_from_ce_opt(days.saturating_add(719_163))
                 .ok_or_else(|| Error::conversion_error(field_value_kind(cell), "date"))?;
-            SimpleValue::Text {
-                value: date.format("%Y-%m-%d").to_string(),
-            }
+            SimpleValue::Text { value: date.format("%Y-%m-%d").to_string() }
         }
         FieldValue::Timestamp(micros) => {
             let at = chrono::DateTime::<chrono::Utc>::from_timestamp_micros(*micros)
@@ -359,9 +338,7 @@ fn record_view_cell_as_base(cell: &FieldValue) -> Result<SimpleValue, Error> {
         FieldValue::Vector(values) => SimpleValue::Array {
             value: values
                 .iter()
-                .map(|v| SimpleValue::F64 {
-                    value: f64::from(*v),
-                })
+                .map(|v| SimpleValue::F64 { value: f64::from(*v) })
                 .collect(),
         },
     })
@@ -476,10 +453,9 @@ impl ValueExtension for ExtValue {
     /// answers exactly as its `try_into_string` does, wrapped in `Some`.
     fn try_into_string_option(&self) -> Result<Option<String>, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => self.try_into_string().map(Some),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                self.try_into_string().map(Some)
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => self.try_into_string().map(Some),
             #[cfg(feature = "egui")]
@@ -489,16 +465,17 @@ impl ValueExtension for ExtValue {
             #[cfg(feature = "records")]
             ExtValue::RecordSource { .. } => self.try_into_string().map(Some),
             #[cfg(feature = "records")]
-            ExtValue::RecordView { value } => record_view_cell_string_option(&value.single_cell()?),
+            ExtValue::RecordView { value } => {
+                record_view_cell_string_option(&value.single_cell()?)
+            }
         }
     }
 
     fn try_into_i32(&self) -> Result<i32, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "i32")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "i32"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "i32")),
             #[cfg(feature = "egui")]
@@ -514,10 +491,9 @@ impl ValueExtension for ExtValue {
 
     fn try_into_i64(&self) -> Result<i64, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "i64")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "i64"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "i64")),
             #[cfg(feature = "egui")]
@@ -533,10 +509,9 @@ impl ValueExtension for ExtValue {
 
     fn try_into_i64_option(&self) -> Result<Option<i64>, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "i64")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "i64"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "i64")),
             #[cfg(feature = "egui")]
@@ -546,16 +521,17 @@ impl ValueExtension for ExtValue {
             #[cfg(feature = "records")]
             ExtValue::RecordSource { .. } => Err(ext_scalar_refusal(self, "i64")),
             #[cfg(feature = "records")]
-            ExtValue::RecordView { value } => record_view_cell_i64_option(&value.single_cell()?),
+            ExtValue::RecordView { value } => {
+                record_view_cell_i64_option(&value.single_cell()?)
+            }
         }
     }
 
     fn try_into_f64(&self) -> Result<f64, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "f64")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "f64"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "f64")),
             #[cfg(feature = "egui")]
@@ -571,10 +547,9 @@ impl ValueExtension for ExtValue {
 
     fn try_into_f64_option(&self) -> Result<Option<f64>, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "f64")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "f64"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "f64")),
             #[cfg(feature = "egui")]
@@ -584,16 +559,17 @@ impl ValueExtension for ExtValue {
             #[cfg(feature = "records")]
             ExtValue::RecordSource { .. } => Err(ext_scalar_refusal(self, "f64")),
             #[cfg(feature = "records")]
-            ExtValue::RecordView { value } => record_view_cell_f64_option(&value.single_cell()?),
+            ExtValue::RecordView { value } => {
+                record_view_cell_f64_option(&value.single_cell()?)
+            }
         }
     }
 
     fn try_into_bool(&self) -> Result<bool, Error> {
         match self {
-            ExtValue::Image { .. }
-            | ExtValue::UIElement { .. }
-            | ExtValue::Accessor { .. }
-            | ExtValue::Foreign { .. } => Err(ext_scalar_refusal(self, "bool")),
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } | ExtValue::Foreign { .. } => {
+                Err(ext_scalar_refusal(self, "bool"))
+            }
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => Err(ext_scalar_refusal(self, "bool")),
             #[cfg(feature = "egui")]
@@ -646,15 +622,15 @@ impl ValueExtension for ExtValue {
         use liquers_core::data_node::AnyNode;
         match value.as_ref() {
             #[cfg(feature = "records")]
-            ExtValue::RecordView { value } => AnyNode::Sync(Arc::new(
-                liquers_records::RecordViewNode::new(value.clone()),
-            )),
+            ExtValue::RecordView { value } => {
+                AnyNode::Sync(Arc::new(liquers_records::RecordViewNode::new(value.clone())))
+            }
             #[cfg(feature = "records")]
             ExtValue::RecordSource { .. } => AnyNode::opaque(),
             #[cfg(feature = "polars")]
-            ExtValue::PolarsDataFrame { value } => AnyNode::Sync(Arc::new(
-                crate::polars::data_node::DataFrameNode::new(value.clone()),
-            )),
+            ExtValue::PolarsDataFrame { value } => {
+                AnyNode::Sync(Arc::new(crate::polars::data_node::DataFrameNode::new(value.clone())))
+            }
             #[cfg(feature = "egui")]
             ExtValue::UiCommand { .. } | ExtValue::Widget { .. } => AnyNode::opaque(),
             ExtValue::Foreign { value } => value.clone().data_node(),
@@ -683,12 +659,7 @@ impl ValueExtension for ExtValue {
             // A handle to where a value lives; no formats, so it is never stored.
             TypeInfo::new("Accessor")
                 .with_type_name("accessor")
-                .with_defaults(
-                    "accessor",
-                    "accessor",
-                    "application/octet-stream",
-                    "value.accessor",
-                ),
+                .with_defaults("accessor", "accessor", "application/octet-stream", "value.accessor"),
         ];
         #[cfg(feature = "polars")]
         descriptions.push(
@@ -745,15 +716,7 @@ impl ValueExtension for ExtValue {
             // supports and the asset layer refuses.
             #[allow(unused_mut)] // only mutated when records-ipc / records-parquet is enabled
             let mut record_view_formats: Vec<&'static str> = vec![
-                "csv",
-                "csv:comma",
-                "tsv",
-                "csv:tab",
-                "ndjson",
-                "jsonl",
-                "json",
-                "md",
-                "markdown",
+                "csv", "csv:comma", "tsv", "csv:tab", "ndjson", "jsonl", "json", "md", "markdown",
                 "html",
             ];
             #[cfg(feature = "records-ipc")]
@@ -790,9 +753,7 @@ impl ValueExtension for ExtValue {
     fn type_info(&self) -> liquers_core::type_system::TypeInfo {
         match self {
             ExtValue::Foreign { value } => value.type_info(),
-            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } => {
-                default_ext_type_info(self)
-            }
+            ExtValue::Image { .. } | ExtValue::UIElement { .. } | ExtValue::Accessor { .. } => default_ext_type_info(self),
             #[cfg(feature = "polars")]
             ExtValue::PolarsDataFrame { .. } => default_ext_type_info(self),
             #[cfg(feature = "egui")]
@@ -1002,45 +963,25 @@ impl DefaultValueSerializer for ExtValue {
             "RecordView" => {
                 let table_format = TableFormat::from_data_format(fmt)?;
                 let batch = match table_format {
-                    TableFormat::Parquet => {
-                        crate::records::read_parquet_record_batch(b, ReadSchema::Infer)?
+                    TableFormat::Parquet => crate::records::read_parquet_record_batch(b, ReadSchema::Infer)?,
+                    TableFormat::Csv { separator } => {
+                        read_table(b, TableFormat::Csv { separator }, ReadSchema::Infer, &ReadOptions::default())?
                     }
-                    TableFormat::Csv { separator } => read_table(
-                        b,
-                        TableFormat::Csv { separator },
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
-                    TableFormat::NdJson => read_table(
-                        b,
-                        TableFormat::NdJson,
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
-                    TableFormat::Json => read_table(
-                        b,
-                        TableFormat::Json,
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
-                    TableFormat::Markdown => read_table(
-                        b,
-                        TableFormat::Markdown,
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
-                    TableFormat::Html => read_table(
-                        b,
-                        TableFormat::Html,
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
-                    TableFormat::Ipc => read_table(
-                        b,
-                        TableFormat::Ipc,
-                        ReadSchema::Infer,
-                        &ReadOptions::default(),
-                    )?,
+                    TableFormat::NdJson => {
+                        read_table(b, TableFormat::NdJson, ReadSchema::Infer, &ReadOptions::default())?
+                    }
+                    TableFormat::Json => {
+                        read_table(b, TableFormat::Json, ReadSchema::Infer, &ReadOptions::default())?
+                    }
+                    TableFormat::Markdown => {
+                        read_table(b, TableFormat::Markdown, ReadSchema::Infer, &ReadOptions::default())?
+                    }
+                    TableFormat::Html => {
+                        read_table(b, TableFormat::Html, ReadSchema::Infer, &ReadOptions::default())?
+                    }
+                    TableFormat::Ipc => {
+                        read_table(b, TableFormat::Ipc, ReadSchema::Infer, &ReadOptions::default())?
+                    }
                 };
                 Ok(ExtValue::from_record_view(Arc::new(batch)))
             }

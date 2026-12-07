@@ -80,12 +80,12 @@ fn select_columns_keeps_id_field_even_when_unnamed() -> Result<(), Box<dyn std::
 
     let projected = batch.select_columns(&["name", "size"])?;
     assert_eq!(projected.schema().fields.len(), 3); // id kept
-                                                    // CORRECTED from Phase 3 §1.1: `select_columns` (`liquers-records/src/views.rs`, `impl dyn
-                                                    // RecordView`) places named columns first, in the order given, then appends any of Id/Source
-                                                    // not already among them — see its own doc comment and
-                                                    // `views.rs`'s `select_columns_keeps_id_field_even_when_not_named` test, which already pins
-                                                    // this order (`id_field() == Some(1)` there, one field after the one named column). The
-                                                    // Phase 3 draft assumed Id stayed first; for two named columns it lands last instead.
+    // CORRECTED from Phase 3 §1.1: `select_columns` (`liquers-records/src/views.rs`, `impl dyn
+    // RecordView`) places named columns first, in the order given, then appends any of Id/Source
+    // not already among them — see its own doc comment and
+    // `views.rs`'s `select_columns_keeps_id_field_even_when_not_named` test, which already pins
+    // this order (`id_field() == Some(1)` there, one field after the one named column). The
+    // Phase 3 draft assumed Id stayed first; for two named columns it lands last instead.
     assert_eq!(projected.schema().fields[0].name, "name");
     assert_eq!(projected.schema().fields[2].name, "id");
     assert_eq!(projected.schema().id_field(), Some(2));
@@ -116,8 +116,7 @@ fn filter_through_mask_gathers_selected_rows() -> Result<(), Box<dyn std::error:
 }
 
 #[test]
-fn csv_serialization_distinguishes_null_from_empty_string() -> Result<(), Box<dyn std::error::Error>>
-{
+fn csv_serialization_distinguishes_null_from_empty_string() -> Result<(), Box<dyn std::error::Error>> {
     use liquers_records::formats::{write_table, TableFormat, WriteOptions};
 
     let schema = Arc::new(RecordSchema::new(vec![
@@ -126,17 +125,10 @@ fn csv_serialization_distinguishes_null_from_empty_string() -> Result<(), Box<dy
     ])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 2);
     batch.append_row(&[FieldValue::Text(Arc::from("Alice")), FieldValue::Null])?;
-    batch.append_row(&[
-        FieldValue::Text(Arc::from("Bob")),
-        FieldValue::Text(Arc::from("")),
-    ])?;
+    batch.append_row(&[FieldValue::Text(Arc::from("Bob")), FieldValue::Text(Arc::from(""))])?;
     let batch = batch.freeze()?;
 
-    let csv = write_table(
-        &batch,
-        TableFormat::Csv { separator: b',' },
-        &WriteOptions::default(),
-    )?;
+    let csv = write_table(&batch, TableFormat::Csv { separator: b',' }, &WriteOptions::default())?;
     let csv_str = String::from_utf8(csv)?;
 
     assert!(csv_str.contains("Alice,\n") || csv_str.contains("Alice,\r\n")); // null: unquoted empty
@@ -153,10 +145,7 @@ fn markdown_uses_labels_not_names_in_header() -> Result<(), Box<dyn std::error::
         FieldSchema::new("size_bytes", FieldType::Int).with_label("Size (bytes)"),
     ])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 1);
-    batch.append_row(&[
-        FieldValue::Text(Arc::from("data.csv")),
-        FieldValue::Int(2048),
-    ])?;
+    batch.append_row(&[FieldValue::Text(Arc::from("data.csv")), FieldValue::Int(2048)])?;
     let batch = batch.freeze()?;
 
     let md = write_table(&batch, TableFormat::Markdown, &WriteOptions::default())?;
@@ -171,10 +160,7 @@ fn markdown_uses_labels_not_names_in_header() -> Result<(), Box<dyn std::error::
 fn html_escapes_cell_content() -> Result<(), Box<dyn std::error::Error>> {
     use liquers_records::formats::{write_table, TableFormat, WriteOptions};
 
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
-        "content",
-        FieldType::Text,
-    )])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("content", FieldType::Text)])?);
     let mut batch = RecordBatchMut::with_capacity(schema, 1);
     batch.append_row(&[FieldValue::Text(Arc::from("<script>alert('xss')</script>"))])?;
     let batch = batch.freeze()?;

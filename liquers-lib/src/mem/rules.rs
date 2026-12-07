@@ -39,18 +39,10 @@ pub struct Violation {
 
 impl Violation {
     pub fn error(rule: &str, message: String) -> Self {
-        Violation {
-            rule: rule.to_string(),
-            severity: Severity::Error,
-            message,
-        }
+        Violation { rule: rule.to_string(), severity: Severity::Error, message }
     }
     pub fn warning(rule: &str, message: String) -> Self {
-        Violation {
-            rule: rule.to_string(),
-            severity: Severity::Warning,
-            message,
-        }
+        Violation { rule: rule.to_string(), severity: Severity::Warning, message }
     }
 }
 
@@ -87,9 +79,7 @@ impl Vocabularies {
 
     /// The values a field allows; empty means any.
     pub fn allowed(&self, collection: &CollectionSchema, field: &str) -> Vec<String> {
-        let Some(rule) = collection.fields.get(field) else {
-            return Vec::new();
-        };
+        let Some(rule) = collection.fields.get(field) else { return Vec::new() };
         let mut values = rule.values.clone();
         if let Some(list) = rule.enum_from.as_ref().and_then(|rel| self.lists.get(rel)) {
             values.extend(list.iter().cloned());
@@ -106,14 +96,8 @@ impl Vocabularies {
         from: &str,
         to: &str,
     ) -> Result<(), Error> {
-        let Some(rule) = collection.fields.get(field) else {
-            return Ok(());
-        };
-        let Some(table) = rule
-            .transitions
-            .as_ref()
-            .and_then(|rel| self.transitions.get(rel))
-        else {
+        let Some(rule) = collection.fields.get(field) else { return Ok(()) };
+        let Some(table) = rule.transitions.as_ref().and_then(|rel| self.transitions.get(rel)) else {
             return Ok(());
         };
         if from.is_empty() || from == to {
@@ -126,11 +110,7 @@ impl Vocabularies {
             Err(Error::general_error(format!(
                 "{field}: the transition {from} → {to} is not allowed; from {from} the allowed \
                  values are: {}",
-                if allowed.is_empty() {
-                    "none".to_string()
-                } else {
-                    allowed.join(", ")
-                }
+                if allowed.is_empty() { "none".to_string() } else { allowed.join(", ") }
             )))
         }
     }
@@ -142,9 +122,7 @@ pub fn is_date(text: &str) -> bool {
     b.len() == 10
         && b[4] == b'-'
         && b[7] == b'-'
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
 }
 
 /// The longest title the rules accept without a warning.
@@ -177,20 +155,14 @@ pub fn document_violations(
         }
     };
     if !doc.has_front_matter() && !collection.fields.is_empty() {
-        out.push(Violation::error(
-            "front_matter",
-            "no front-matter".to_string(),
-        ));
+        out.push(Violation::error("front_matter", "no front-matter".to_string()));
         return out;
     }
     for (name, rule) in &collection.fields {
         let value = fields.get(name);
         let items = value_items(value);
         if rule.required && items.is_empty() {
-            out.push(Violation::error(
-                "required",
-                format!("required field '{name}' is missing"),
-            ));
+            out.push(Violation::error("required", format!("required field '{name}' is missing")));
             continue;
         }
         let allowed = vocabularies.allowed(collection, name);
@@ -205,10 +177,7 @@ pub fn document_violations(
             }
         }
         if !rule.list && matches!(value, Some(serde_json::Value::Array(_))) {
-            out.push(Violation::error(
-                "list",
-                format!("{name} takes one value, not a list"),
-            ));
+            out.push(Violation::error("list", format!("{name} takes one value, not a list")));
         }
         match rule.field_type {
             FieldType::Text | FieldType::Key => {}
@@ -237,17 +206,11 @@ pub fn document_violations(
             None => {}
         }
     }
-    let title = fields
-        .get("title")
-        .map(|v| value_text(Some(v)))
-        .unwrap_or_default();
+    let title = fields.get("title").map(|v| value_text(Some(v))).unwrap_or_default();
     if title.chars().count() > MAX_TITLE {
         out.push(Violation::warning(
             "title_length",
-            format!(
-                "title is {} characters, over {MAX_TITLE}",
-                title.chars().count()
-            ),
+            format!("title is {} characters, over {MAX_TITLE}", title.chars().count()),
         ));
     }
     if !collection.sections.is_empty() {
@@ -288,11 +251,10 @@ mod tests {
         let good = "---\nid: X\ntitle: T\nstatus: draft\n---\n## Problem\n";
         assert!(document_violations(&collection, &Vocabularies::default(), &key, good).is_empty());
         let bad = "---\nid: Y\nstatus: open\ndate: soon\n---\nno sections\n";
-        let mut rules: Vec<String> =
-            document_violations(&collection, &Vocabularies::default(), &key, bad)
-                .into_iter()
-                .map(|v| v.rule)
-                .collect();
+        let mut rules: Vec<String> = document_violations(&collection, &Vocabularies::default(), &key, bad)
+            .into_iter()
+            .map(|v| v.rule)
+            .collect();
         rules.sort();
         assert_eq!(rules, vec!["date", "enum", "id", "required", "sections"]);
         Ok(())
@@ -310,9 +272,7 @@ mod tests {
         vocabularies.transitions.insert("t.yaml".to_string(), table);
         vocabularies.check_transition(&collection, "status", "draft", "closed")?;
         vocabularies.check_transition(&collection, "status", "", "closed")?;
-        let error = vocabularies
-            .check_transition(&collection, "status", "closed", "draft")
-            .err();
+        let error = vocabularies.check_transition(&collection, "status", "closed", "draft").err();
         assert!(error.is_some_and(|e| e.message.contains("closed → draft")));
         Ok(())
     }

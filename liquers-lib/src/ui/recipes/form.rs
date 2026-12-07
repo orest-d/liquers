@@ -11,10 +11,7 @@ use liquers_core::query::{Query, QuerySegment};
 use liquers_core::recipes::Recipe;
 use liquers_core::value::ValueInterface;
 
-use crate::ui::editor::{
-    EditorCommand, EditorEffect, EditorKind, EditorMode, EditorState, EditorView, NodeContext,
-    StoredForm,
-};
+use crate::ui::editor::{EditorCommand, EditorEffect, EditorKind, EditorMode, EditorState, EditorView, NodeContext, StoredForm};
 use crate::value::Value;
 
 /// An edit of a recipe form.
@@ -80,10 +77,7 @@ pub struct RecipeForm {
 }
 
 fn zero() -> Fingerprint {
-    Fingerprint {
-        anchor: 0,
-        content: Version::new(0),
-    }
+    Fingerprint { anchor: 0, content: Version::new(0) }
 }
 
 /// The query editor's value of a recipe: its query, its pipeline, or both as one pipeline
@@ -113,9 +107,7 @@ fn read_only_reason(recipe: &Recipe) -> Option<String> {
 /// its input (`-R/data/a.csv` → `-R/data/a.csv/-/a1.csv`).
 pub fn query_with_filename(query: &Query, filename: &str) -> String {
     let query = match query.segments.last() {
-        Some(QuerySegment::Transform(t)) if t.filename.is_some() => {
-            query.clone().without_filename()
-        }
+        Some(QuerySegment::Transform(t)) if t.filename.is_some() => query.clone().without_filename(),
         Some(QuerySegment::Transform(_)) | Some(QuerySegment::Resource(_)) | None => query.clone(),
     };
     match query.segments.last() {
@@ -127,11 +119,7 @@ pub fn query_with_filename(query: &Query, filename: &str) -> String {
 
 impl RecipeForm {
     /// A form over `recipe`, known by `id`.
-    pub fn new(
-        id: impl Into<String>,
-        recipe: Recipe,
-        registry: Arc<CommandMetadataRegistry>,
-    ) -> Self {
+    pub fn new(id: impl Into<String>, recipe: Recipe, registry: Arc<CommandMetadataRegistry>) -> Self {
         let mut form = RecipeForm {
             id: id.into(),
             recipe: Recipe::default(),
@@ -239,9 +227,7 @@ impl RecipeForm {
             FormCommand::SetFilename(to) => {
                 let to = to.trim().to_owned();
                 if to.is_empty() {
-                    return Err(Error::general_error(
-                        "a filename cannot be empty".to_owned(),
-                    ));
+                    return Err(Error::general_error("a filename cannot be empty".to_owned()));
                 }
                 return Ok(FormChange::Rename(to));
             }
@@ -249,24 +235,20 @@ impl RecipeForm {
             FormCommand::SetOverride { name, text } => {
                 let name = name.trim().to_owned();
                 if name.is_empty() {
-                    return Err(Error::general_error(
-                        "an override needs an argument name".to_owned(),
-                    ));
+                    return Err(Error::general_error("an override needs an argument name".to_owned()));
                 }
                 let value = serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text));
                 // An override needs a query: a recipe defined by a pipeline alone becomes its
                 // query first, or the override is refused (design `editor-query-form`).
                 if recipe.query.is_empty() {
                     if let Some(pipeline) = recipe.pipeline.take() {
-                        recipe.query = pipeline
-                            .to_query_with(&self.registry)
-                            .map_err(|e| {
-                                Error::general_error(format!(
+                        recipe.query = pipeline.to_query_with(&self.registry).map_err(|e| {
+                            Error::general_error(format!(
                                 "an override needs a query, and the recipe's pipeline has none: {}",
                                 e.message
                             ))
-                            })?
-                            .encode();
+                        })?
+                        .encode();
                         converted = true;
                     }
                 }
@@ -351,11 +333,7 @@ fn set_option(recipe: &mut Recipe, field: &str, text: &str) -> Result<(), Error>
                 text.parse()?
             }
         }
-        other => {
-            return Err(Error::general_error(format!(
-                "a recipe has no option '{other}'"
-            )))
-        }
+        other => return Err(Error::general_error(format!("a recipe has no option '{other}'"))),
     }
     Ok(())
 }
@@ -365,9 +343,7 @@ fn parse_bool(text: &str) -> Result<Option<bool>, Error> {
         "" => Ok(None),
         "true" | "yes" | "on" => Ok(Some(true)),
         "false" | "no" | "off" => Ok(Some(false)),
-        other => Err(Error::general_error(format!(
-            "'{other}' is not true or false"
-        ))),
+        other => Err(Error::general_error(format!("'{other}' is not true or false"))),
     }
 }
 
@@ -379,22 +355,10 @@ mod tests {
     #[test]
     fn query_with_filename_keeps_resource_keys() {
         let q = |text: &str| parse_query(text).expect("query");
-        assert_eq!(
-            query_with_filename(&q("-R/data/a.csv"), "a1.csv"),
-            "-R/data/a.csv/-/a1.csv"
-        );
-        assert_eq!(
-            query_with_filename(&q("-R/data/x.csv/-/head/a.csv"), "b.csv"),
-            "-R/data/x.csv/-/head/b.csv"
-        );
-        assert_eq!(
-            query_with_filename(&q("-R/data/x.csv/-/head"), "1.node"),
-            "-R/data/x.csv/-/head/1.node"
-        );
+        assert_eq!(query_with_filename(&q("-R/data/a.csv"), "a1.csv"), "-R/data/a.csv/-/a1.csv");
+        assert_eq!(query_with_filename(&q("-R/data/x.csv/-/head/a.csv"), "b.csv"), "-R/data/x.csv/-/head/b.csv");
+        assert_eq!(query_with_filename(&q("-R/data/x.csv/-/head"), "1.node"), "-R/data/x.csv/-/head/1.node");
         assert_eq!(query_with_filename(&q("1.node"), "wave.obj"), "wave.obj");
-        assert_eq!(
-            query_with_filename(&q("-R/data/x.csv/-/a.csv"), "b.csv"),
-            "-R/data/x.csv/-/b.csv"
-        );
+        assert_eq!(query_with_filename(&q("-R/data/x.csv/-/a.csv"), "b.csv"), "-R/data/x.csv/-/b.csv");
     }
 }

@@ -61,8 +61,9 @@ use liquers_core::state::State;
 use liquers_core::value::ValueInterface;
 
 use liquers_records::{
-    ChunkResolver, CompareOp, ContextResolver, FieldRole, FieldSchema, FieldType, FieldValue,
-    JsonOrient, ReadSchema, RecordBatchMut, RecordSchema, RecordView, RecordViewMut, RowId,
+    ChunkResolver, CompareOp, ContextResolver,
+    FieldRole, FieldSchema, FieldType, FieldValue, JsonOrient, ReadSchema, RecordBatchMut,
+    RecordSchema, RecordView, RecordViewMut, RowId,
 };
 
 use crate::value::{ExtValueInterface, Value};
@@ -229,13 +230,8 @@ pub async fn rec_id<E: Environment<Value = Value>>(
     context: Context<E>,
 ) -> Result<Value, Error> {
     let options = ToRecordOptions::default();
-    let source = super::convert::to_record_source(
-        state.data_unchecked(),
-        &state.metadata,
-        &options,
-        &context,
-    )
-    .await?;
+    let source = super::convert::to_record_source(state.data_unchecked(), &state.metadata, &options, &context)
+        .await?;
     let schema = source.schema().ok_or_else(|| {
         Error::general_error(
             "ns-rec/rec_id needs a declared schema to know which field is Id; use ns-rec/rowid \
@@ -315,9 +311,9 @@ pub async fn select_columns<E: Environment<Value = Value>>(
     });
     match table_input(&state, &context).await? {
         TableInput::View(view) => Ok(Value::from_record_view(map(view)?)),
-        TableInput::Source(source) => Ok(Value::from_record_source(Arc::new(MappedSource::new(
-            source, map,
-        )?))),
+        TableInput::Source(source) => {
+            Ok(Value::from_record_source(Arc::new(MappedSource::new(source, map)?)))
+        }
     }
 }
 
@@ -497,9 +493,7 @@ pub async fn from_json<E: Environment<Value = Value>>(
         None => ReadSchema::Infer,
     };
     let batch = liquers_records::from_json(&json, orient, read_schema)?;
-    Ok(Value::from_record_view(
-        Arc::new(batch) as Arc<dyn RecordView>
-    ))
+    Ok(Value::from_record_view(Arc::new(batch) as Arc<dyn RecordView>))
 }
 
 /// Any input a table can be made from, turned into a `RecordView` — the command wrapping
@@ -519,9 +513,13 @@ pub async fn to_record<E: Environment<Value = Value>>(
         schema: parsed_schema,
         max_rows: None,
     };
-    let view =
-        super::convert::to_record(state.data_unchecked(), &state.metadata, &options, &context)
-            .await?;
+    let view = super::convert::to_record(
+        state.data_unchecked(),
+        &state.metadata,
+        &options,
+        &context,
+    )
+    .await?;
     Ok(Value::from_record_view(view))
 }
 
@@ -914,11 +912,11 @@ mod tests {
     }
 
     use super::*;
+    use liquers_records::RecordSource;
     use liquers_core::interpreter::evaluate;
     use liquers_core::query::Key;
     use liquers_core::store::{AsyncMemoryStore, AsyncStore};
     use liquers_macro::register_command;
-    use liquers_records::RecordSource;
     use liquers_records::{Buffer, Column, InMemorySource, ManifestSource, ManifestSpec};
 
     use crate::environment::{CommandRegistryAccess, DefaultEnvironment};
@@ -961,14 +959,8 @@ mod tests {
             values: Buffer::from_slice(amounts),
         };
         Arc::new(
-            liquers_records::RecordBatch::new(
-                schema,
-                vec![id_column, amount_column],
-                None,
-                None,
-                Vec::new(),
-            )
-            .expect("batch"),
+            liquers_records::RecordBatch::new(schema, vec![id_column, amount_column], None, None, Vec::new())
+                .expect("batch"),
         )
     }
 
@@ -1018,11 +1010,7 @@ mod tests {
         assert_eq!(view.len(), 2, "a range past the end comes back short");
         assert_eq!(view.value(0, 1)?, FieldValue::Int(20));
         let state = evaluate(envref, "fixture_view/ns-rec/slice-7-5", None).await?;
-        assert_eq!(
-            state.value()?.as_record_view()?.len(),
-            0,
-            "an offset past the end gives no rows"
-        );
+        assert_eq!(state.value()?.as_record_view()?.len(), 0, "an offset past the end gives no rows");
         Ok(())
     }
 
@@ -1037,9 +1025,9 @@ mod tests {
         .await?;
         let view = state.value()?.as_record_view()?;
         assert_eq!(view.schema().fields.len(), 2); // id kept + amount
-                                                   // `select_columns` puts named columns first, then appends Id/Source not already present
-                                                   // (see `views.rs`'s `impl dyn RecordView::select_columns`) — "amount" is named, so it
-                                                   // comes first and "id" is appended after it.
+        // `select_columns` puts named columns first, then appends Id/Source not already present
+        // (see `views.rs`'s `impl dyn RecordView::select_columns`) — "amount" is named, so it
+        // comes first and "id" is appended after it.
         assert_eq!(view.schema().fields[0].name, "amount");
         assert_eq!(view.schema().id_field(), Some(1));
         Ok(())
@@ -1117,9 +1105,7 @@ mod tests {
             };
             let batch =
                 liquers_records::RecordBatch::new(schema, vec![column], None, None, Vec::new())?;
-            Ok(Value::from_record_view(
-                Arc::new(batch) as Arc<dyn RecordView>
-            ))
+            Ok(Value::from_record_view(Arc::new(batch) as Arc<dyn RecordView>))
         }
         let mut env = env_with_records_commands()?;
         {
@@ -1241,7 +1227,12 @@ mod tests {
             let cr = env.get_mut_command_registry();
             register_command!(cr, fn csv_bytes() -> result)?;
         }
-        let state = evaluate(env.to_ref(), "csv_bytes/ns-rec/to_record-csv", None).await?;
+        let state = evaluate(
+            env.to_ref(),
+            "csv_bytes/ns-rec/to_record-csv",
+            None,
+        )
+        .await?;
         let view = state.value()?.as_record_view()?;
         assert_eq!(view.len(), 2);
         Ok(())
@@ -1281,8 +1272,10 @@ mod tests {
         let dir_key = liquers_core::parse::parse_key("data")?;
         let mut metadata = liquers_core::metadata::Metadata::new();
         metadata.with_key(dir_key)?;
-        let state =
-            liquers_core::state::State::from_value_and_metadata(Value::none(), Arc::new(metadata));
+        let state = liquers_core::state::State::from_value_and_metadata(
+            Value::none(),
+            Arc::new(metadata),
+        );
 
         let result = file_records(state, context).await?;
         let view = result.as_record_view()?;

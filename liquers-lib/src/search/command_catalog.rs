@@ -31,9 +31,7 @@ fn default_text(default: &CommandParameterValue) -> Option<String> {
             Some(serde_json::to_string(value).unwrap_or_else(|_| format!("{value:?}")))
         }
         CommandParameterValue::Query(query) => Some(format!("query \"{}\"", query.encode())),
-        CommandParameterValue::Pipeline(pipeline) => {
-            Some(format!("pipeline {}", pipeline.to_json()))
-        }
+        CommandParameterValue::Pipeline(pipeline) => Some(format!("pipeline {}", pipeline.to_json())),
         CommandParameterValue::None => None,
     }
 }
@@ -47,11 +45,7 @@ fn argument_text(argument: &ArgumentInfo) -> String {
             VariadicShape::Tuples(components) => format!(
                 "{}: ({})...",
                 argument.name,
-                components
-                    .iter()
-                    .map(type_name)
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                components.iter().map(type_name).collect::<Vec<_>>().join(", ")
             ),
             VariadicShape::Map => format!(
                 "{}: {{String: {}}}...",
@@ -96,11 +90,7 @@ fn schema() -> Result<Arc<RecordSchema>, Error> {
 }
 
 fn text(value: &str) -> FieldValue {
-    if value.is_empty() {
-        FieldValue::Null
-    } else {
-        FieldValue::Text(Arc::from(value))
-    }
+    if value.is_empty() { FieldValue::Null } else { FieldValue::Text(Arc::from(value)) }
 }
 
 /// `ns-search/commands`. `namespace` selects one namespace (`rec` or `ns-rec`); empty means all.
@@ -108,10 +98,7 @@ pub async fn commands<E: Environment<Value = Value>>(
     namespace: String,
     context: Context<E>,
 ) -> Result<Value, Error> {
-    let wanted = namespace
-        .strip_prefix("ns-")
-        .unwrap_or(&namespace)
-        .to_string();
+    let wanted = namespace.strip_prefix("ns-").unwrap_or(&namespace).to_string();
     let envref = context.get_envref();
     let registry = envref.get_command_metadata_registry();
     // Declared-only realms (`store_config`) are configuration, not commands a query can run.
@@ -119,8 +106,7 @@ pub async fn commands<E: Environment<Value = Value>>(
         .executable_commands()
         .filter(|command| wanted.is_empty() || command.namespace == wanted)
         .collect();
-    selected
-        .sort_by(|a, b| (&a.namespace, &a.name, &a.realm).cmp(&(&b.namespace, &b.name, &b.realm)));
+    selected.sort_by(|a, b| (&a.namespace, &a.name, &a.realm).cmp(&(&b.namespace, &b.name, &b.realm)));
     let mut batch = RecordBatchMut::with_capacity(schema()?, selected.len());
     for command in selected {
         batch.append_row(&[

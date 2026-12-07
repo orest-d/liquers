@@ -36,7 +36,9 @@ macro_rules! register_polars_commands {
 /// an `EnvironmentBuilder`'s `command_registry` field and an environment's own. The two are the
 /// same type, because `DefaultEnvironment` is an alias.
 pub fn register_commands(
-    cr: &mut liquers_core::commands::CommandRegistry<crate::environment::DefaultEnvironment<Value>>,
+    cr: &mut liquers_core::commands::CommandRegistry<
+        crate::environment::DefaultEnvironment<Value>,
+    >,
 ) -> Result<(), Error> {
     // I/O commands
     io::register_commands(cr)?;

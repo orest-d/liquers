@@ -110,9 +110,7 @@ impl UIContext {
     pub fn icon_bytes(&self, key: &str) -> Option<Arc<[u8]>> {
         let (bytes, first) = self.icon_cache.get_or_mark(key);
         if first {
-            let _ = self.sender.send(AppMessage::LoadIcon {
-                key: key.to_string(),
-            });
+            let _ = self.sender.send(AppMessage::LoadIcon { key: key.to_string() });
         }
         bytes
     }

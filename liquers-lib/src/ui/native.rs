@@ -430,9 +430,7 @@ mod tests {
         let mut driver = new_driver(env(false));
         let first = driver.tick().await;
         assert!(first.settled);
-        driver
-            .ui_context()
-            .submit_root_query("ns-lui/query_console/add-child");
+        driver.ui_context().submit_root_query("ns-lui/query_console/add-child");
         // The message is in the channel: a tick computing `settled` now must not report it.
         assert!(driver.runner.has_pending_messages());
         let ticks = tick_until_settled(&mut driver, 200).await;
@@ -446,8 +444,9 @@ mod tests {
         let second = env(true);
         let next: Arc<Mutex<Option<EnvRef<TestEnv>>>> = Arc::new(Mutex::new(None));
         let source = next.clone();
-        let mut driver = new_driver(env(false))
-            .with_current_env(Box::new(move || source.lock().ok().and_then(|n| n.clone())));
+        let mut driver = new_driver(env(false)).with_current_env(Box::new(move || {
+            source.lock().ok().and_then(|n| n.clone())
+        }));
         *next.lock().unwrap() = Some(second.clone());
         let handle = add_root(&driver, "only_in_second").await;
         let ticks = tick_until_settled(&mut driver, 200).await;
@@ -475,9 +474,7 @@ mod tests {
             driver,
             rt.handle(),
             Box::new(move |tick: Tick| {
-                seen.lock()
-                    .unwrap()
-                    .extend(tick.events.iter().map(|e| (e.handle, e.status)));
+                seen.lock().unwrap().extend(tick.events.iter().map(|e| (e.handle, e.status)));
                 *settled.lock().unwrap() = tick.settled.then_some(tick.changes);
             }),
         );
@@ -493,19 +490,13 @@ mod tests {
         handle.waker().notify_one();
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while *settled_at.lock().unwrap() != Some(1) {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the model never settled"
-            );
+            assert!(std::time::Instant::now() < deadline, "the model never settled");
             std::thread::sleep(Duration::from_millis(10));
         }
         let mut driver = rt.block_on(handle.stop()).unwrap();
         assert_eq!(
             events.lock().unwrap().as_slice(),
-            &[
-                (Some(root), Status::Processing),
-                (Some(root), Status::Ready)
-            ]
+            &[(Some(root), Status::Processing), (Some(root), Status::Ready)]
         );
         // The returned driver still works.
         driver.ui_context().request_quit();
@@ -522,10 +513,7 @@ mod tests {
         drop(handle);
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while weak.strong_count() > 0 {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the task kept the driver"
-            );
+            assert!(std::time::Instant::now() < deadline, "the task kept the driver");
             std::thread::sleep(Duration::from_millis(10));
         }
     }

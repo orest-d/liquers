@@ -29,7 +29,9 @@
 //! ```
 
 use crate::value::{ExtValueInterface, Value};
-use liquers_core::{context::Context, error::Error, state::State};
+use liquers_core::{
+    context::Context, error::Error, state::State,
+};
 
 use super::util::{try_to_polars_dataframe, CollectOnAnyRuntime};
 
@@ -293,7 +295,9 @@ macro_rules! register_polars_aggregation_commands {
 
 /// Backward-compatible wrapper calling the `register_polars_aggregation_commands!` macro.
 pub fn register_commands(
-    cr: &mut liquers_core::commands::CommandRegistry<crate::environment::DefaultEnvironment<Value>>,
+    cr: &mut liquers_core::commands::CommandRegistry<
+        crate::environment::DefaultEnvironment<Value>,
+    >,
 ) -> Result<(), Error> {
     type CommandEnvironment = crate::environment::DefaultEnvironment<Value>;
     register_polars_aggregation_commands!(cr)?;

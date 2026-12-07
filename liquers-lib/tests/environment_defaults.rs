@@ -65,10 +65,7 @@ async fn default_environment_builder_matches_the_constructor() -> Result<(), Err
         .get_recipe_provider()
         .recipe(&parse_key("dash.txt")?, envref.clone())
         .await;
-    assert!(
-        recipe.is_ok(),
-        "the library builder must agree with the library constructor"
-    );
+    assert!(recipe.is_ok(), "the library builder must agree with the library constructor");
     Ok(())
 }
 

@@ -108,30 +108,15 @@ pub struct Icon {
 impl Icon {
     /// An icon drawn only as `text`.
     pub fn unicode(text: impl Into<String>) -> Icon {
-        Icon {
-            variants: vec![],
-            unicode: Some(text.into()),
-        }
+        Icon { variants: vec![], unicode: Some(text.into()) }
     }
     /// A Phosphor icon (`ph:<name>`).
     pub fn set(name: &str) -> Icon {
-        Icon {
-            variants: vec![IconVariant::Set {
-                set: Some(PHOSPHOR.to_string()),
-                name: name.to_string(),
-            }],
-            unicode: None,
-        }
+        Icon { variants: vec![IconVariant::Set { set: Some(PHOSPHOR.to_string()), name: name.to_string() }], unicode: None }
     }
     /// An icon of the theme's default set (a bare `<name>`).
     pub fn named(name: &str) -> Icon {
-        Icon {
-            variants: vec![IconVariant::Set {
-                set: None,
-                name: name.to_string(),
-            }],
-            unicode: None,
-        }
+        Icon { variants: vec![IconVariant::Set { set: None, name: name.to_string() }], unicode: None }
     }
     /// An SVG embedded in code.
     pub const fn embedded_svg(bytes: &'static [u8]) -> IconVariant {
@@ -157,16 +142,11 @@ impl Icon {
         let text = text.trim();
         if let Some(u) = text.strip_prefix("u:") {
             if u.is_empty() {
-                return Err(Error::configuration_error(
-                    "icon 'u:' has no text".to_string(),
-                ));
+                return Err(Error::configuration_error("icon 'u:' has no text".to_string()));
             }
             return Ok(Icon::unicode(u));
         }
-        Ok(Icon {
-            variants: vec![IconVariant::parse(text)?],
-            unicode: None,
-        })
+        Ok(Icon { variants: vec![IconVariant::parse(text)?], unicode: None })
     }
 
     /// A value from a command hint (`hints["icon"]`): a string form or the structured form.
@@ -175,37 +155,26 @@ impl Icon {
     }
 }
 
-const IMAGE_SUFFIXES: [(&str, bool); 5] = [
-    (".svg", true),
-    (".png", false),
-    (".jpg", false),
-    (".jpeg", false),
-    (".webp", false),
-];
+const IMAGE_SUFFIXES: [(&str, bool); 5] =
+    [(".svg", true), (".png", false), (".jpg", false), (".jpeg", false), (".webp", false)];
 
 fn image_key(text: &str) -> Option<IconVariant> {
     let lower = text.to_ascii_lowercase();
     if !(text.starts_with('-') || text.contains('/')) {
         return None;
     }
-    IMAGE_SUFFIXES
-        .iter()
-        .find(|(s, _)| lower.ends_with(s))
-        .map(|(_, svg)| {
-            let source = IconSource::Key(text.to_string());
-            if *svg {
-                IconVariant::Svg(source)
-            } else {
-                IconVariant::Raster(source)
-            }
-        })
+    IMAGE_SUFFIXES.iter().find(|(s, _)| lower.ends_with(s)).map(|(_, svg)| {
+        let source = IconSource::Key(text.to_string());
+        if *svg {
+            IconVariant::Svg(source)
+        } else {
+            IconVariant::Raster(source)
+        }
+    })
 }
 
 fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 impl IconVariant {
@@ -220,9 +189,7 @@ impl IconVariant {
                 return if valid_name(name) {
                     Ok(IconVariant::Library(name.to_string()))
                 } else {
-                    Err(Error::configuration_error(format!(
-                        "icon '{text}': bad library name"
-                    )))
+                    Err(Error::configuration_error(format!("icon '{text}': bad library name")))
                 };
             }
             Some(("ph", name)) => (Some(PHOSPHOR), name),
@@ -234,44 +201,35 @@ impl IconVariant {
                 "icon '{text}' is not a set name, 'lib:', 'u:' or an image key"
             )));
         }
-        Ok(IconVariant::Set {
-            set: set.map(str::to_string),
-            name: name.to_string(),
-        })
+        Ok(IconVariant::Set { set: set.map(str::to_string), name: name.to_string() })
     }
 
     /// The short string form, when the variant has one.
     pub fn short_form(&self) -> Option<String> {
         match self {
             IconVariant::Set { set: None, name } => Some(name.clone()),
-            IconVariant::Set {
-                set: Some(set),
-                name,
-            } if set == PHOSPHOR => Some(format!("ph:{name}")),
-            IconVariant::Set {
-                set: Some(set),
-                name,
-            } => Some(format!("{set}:{name}")),
+            IconVariant::Set { set: Some(set), name } if set == PHOSPHOR => Some(format!("ph:{name}")),
+            IconVariant::Set { set: Some(set), name } => Some(format!("{set}:{name}")),
             IconVariant::Library(name) => Some(format!("lib:{name}")),
             IconVariant::Svg(IconSource::Key(k)) | IconVariant::Raster(IconSource::Key(k)) => {
                 image_key(k).map(|_| k.clone())
             }
-            IconVariant::Svg(IconSource::Inline(_))
-            | IconVariant::Raster(IconSource::Inline(_)) => None,
+            IconVariant::Svg(IconSource::Inline(_)) | IconVariant::Raster(IconSource::Inline(_)) => None,
         }
     }
 }
 
 fn source_from_json(value: &Json, svg: bool) -> Result<IconSource, Error> {
-    let obj = value.as_object().ok_or_else(|| {
-        Error::configuration_error("an image icon needs {inline: …} or {key: …}".to_string())
-    })?;
+    let obj = value
+        .as_object()
+        .ok_or_else(|| Error::configuration_error("an image icon needs {inline: …} or {key: …}".to_string()))?;
     if let Some(k) = obj.get("key").and_then(Json::as_str) {
         return Ok(IconSource::Key(k.to_string()));
     }
-    let inline = obj.get("inline").and_then(Json::as_str).ok_or_else(|| {
-        Error::configuration_error("an image icon needs {inline: …} or {key: …}".to_string())
-    })?;
+    let inline = obj
+        .get("inline")
+        .and_then(Json::as_str)
+        .ok_or_else(|| Error::configuration_error("an image icon needs {inline: …} or {key: …}".to_string()))?;
     let bytes = if svg {
         inline.as_bytes().to_vec()
     } else {
@@ -307,18 +265,13 @@ fn variant_from_json(value: &Json) -> Result<Vec<IconVariant>, Error> {
             }
             if let Some(name) = obj.get("name").and_then(Json::as_str) {
                 let set = obj.get("set").and_then(Json::as_str).map(str::to_string);
-                return Ok(vec![IconVariant::Set {
-                    set,
-                    name: name.to_string(),
-                }]);
+                return Ok(vec![IconVariant::Set { set, name: name.to_string() }]);
             }
-            Err(Error::configuration_error(format!(
-                "unknown icon variant {value}"
-            )))
+            Err(Error::configuration_error(format!("unknown icon variant {value}")))
         }
-        Json::Null | Json::Bool(_) | Json::Number(_) | Json::Array(_) => Err(
-            Error::configuration_error(format!("unknown icon variant {value}")),
-        ),
+        Json::Null | Json::Bool(_) | Json::Number(_) | Json::Array(_) => {
+            Err(Error::configuration_error(format!("unknown icon variant {value}")))
+        }
     }
 }
 
@@ -352,10 +305,7 @@ impl TryFrom<Json> for Icon {
             Json::Object(obj) => {
                 let mut icon = Icon {
                     variants: vec![],
-                    unicode: obj
-                        .get("unicode")
-                        .and_then(Json::as_str)
-                        .map(str::to_string),
+                    unicode: obj.get("unicode").and_then(Json::as_str).map(str::to_string),
                 };
                 match obj.get("variants") {
                     Some(Json::Array(items)) => {
@@ -365,22 +315,18 @@ impl TryFrom<Json> for Icon {
                     }
                     Some(other) => icon.variants.extend(variant_from_json(other)?),
                     None => {
-                        let rest: Map<String, Json> = obj
-                            .iter()
-                            .filter(|(k, _)| k.as_str() != "unicode")
-                            .map(|(k, v)| (k.clone(), v.clone()))
-                            .collect();
+                        let rest: Map<String, Json> =
+                            obj.iter().filter(|(k, _)| k.as_str() != "unicode").map(|(k, v)| (k.clone(), v.clone())).collect();
                         if !rest.is_empty() {
-                            icon.variants
-                                .extend(variant_from_json(&Json::Object(rest))?);
+                            icon.variants.extend(variant_from_json(&Json::Object(rest))?);
                         }
                     }
                 }
                 Ok(icon)
             }
-            Json::Null | Json::Bool(_) | Json::Number(_) => Err(Error::configuration_error(
-                format!("an icon cannot be {value}"),
-            )),
+            Json::Null | Json::Bool(_) | Json::Number(_) => {
+                Err(Error::configuration_error(format!("an icon cannot be {value}")))
+            }
         }
     }
 }
@@ -395,10 +341,7 @@ impl From<Icon> for Json {
                 if let Some(u) = unicode {
                     obj.insert("unicode".to_string(), Json::String(u.clone()));
                 }
-                obj.insert(
-                    "variants".to_string(),
-                    Json::Array(variants.iter().map(variant_to_json).collect()),
-                );
+                obj.insert("variants".to_string(), Json::Array(variants.iter().map(variant_to_json).collect()));
                 Json::Object(obj)
             }
         }
@@ -446,10 +389,9 @@ impl IconTheme {
     /// variant unchanged.
     pub fn resolve_set<'a>(&self, variant: &'a IconVariant) -> Cow<'a, IconVariant> {
         match variant {
-            IconVariant::Set { set: None, name } => Cow::Owned(IconVariant::Set {
-                set: Some(self.icon_set.clone()),
-                name: name.clone(),
-            }),
+            IconVariant::Set { set: None, name } => {
+                Cow::Owned(IconVariant::Set { set: Some(self.icon_set.clone()), name: name.clone() })
+            }
             IconVariant::Set { set: Some(_), .. }
             | IconVariant::Library(_)
             | IconVariant::Svg(_)

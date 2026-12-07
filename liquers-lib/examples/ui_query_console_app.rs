@@ -17,9 +17,9 @@ use liquers_core::error::Error;
 use liquers_core::query::Key;
 use liquers_core::state::State;
 use liquers_core::store::AsyncStore;
-use liquers_lib::egui::app::{run_window, WindowCloser, WindowOptions};
 use liquers_lib::environment::{CommandRegistryAccess, DefaultEnvironment};
 use liquers_lib::ui::payload::SimpleUIPayload;
+use liquers_lib::egui::app::{run_window, WindowCloser, WindowOptions};
 use liquers_lib::ui::{app_message_channel, AppState, DirectAppState, NativeDriver};
 use liquers_lib::value::Value;
 use liquers_macro::register_command;
@@ -113,11 +113,5 @@ fn main() -> Result<(), Error> {
 
     let mut options = WindowOptions::new("Query Console App");
     options.inner_size = [900.0, 700.0];
-    run_window(
-        options,
-        &mut driver,
-        runtime.handle(),
-        &WindowCloser::default(),
-        None,
-    )
+    run_window(options, &mut driver, runtime.handle(), &WindowCloser::default(), None)
 }

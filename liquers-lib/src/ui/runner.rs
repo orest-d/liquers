@@ -57,8 +57,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use liquers_core::accessor::{memory_accessor, AccessorEvent, SetOptions, ValueAccessor};
-use liquers_core::assets::{AssetManager, AssetNotificationMessage, AssetRef};
 use liquers_core::command_metadata::CommandMetadataRegistry;
+use liquers_core::assets::{AssetManager, AssetNotificationMessage, AssetRef};
 use liquers_core::context::{EnvRef, Environment};
 use liquers_core::error::{Error, ErrorType};
 use liquers_core::metadata::{Metadata, Status};
@@ -70,9 +70,9 @@ use liquers_core::value::ValueInterface;
 use crate::value::{ExtValueInterface, Value};
 
 use super::app_state::{AppState, UIChange};
-use super::editor::{DirectoryEntry, DirectoryListing, EditorBinding};
 use super::element::{AssetViewElement, ElementSource, UpdateMessage, UpdateResponse};
 use super::handle::UIHandle;
+use super::editor::{DirectoryEntry, DirectoryListing, EditorBinding};
 use super::message::{
     AccessorOp, AccessorUpdate, AppMessage, AppMessageReceiver, AppMessageSender, AssetSnapshot,
 };
@@ -390,7 +390,8 @@ where
         while let Ok(msg) = self.message_rx.try_recv() {
             match msg {
                 AppMessage::SubmitQuery { handle, query } => {
-                    let ui_context = self.context(app_state).with_handle(handle);
+                    let ui_context =
+                        self.context(app_state).with_handle(handle);
 
                     // 1. Create payload with handle
                     let payload: E::Payload = SimpleUIPayload::new(ui_context.clone()).into();
@@ -527,7 +528,8 @@ where
         query: String,
         app_state: &Arc<tokio::sync::Mutex<dyn AppState>>,
     ) {
-        let ui_context = self.context(app_state).with_handle(Some(handle));
+        let ui_context =
+            self.context(app_state).with_handle(Some(handle));
         let payload: E::Payload = SimpleUIPayload::new(ui_context.clone()).into();
 
         let input_state = State::from_parts(
@@ -600,7 +602,8 @@ where
         }; // Lock released here
 
         for (handle, query) in pending {
-            let ui_context = self.context(app_state).with_handle(Some(handle));
+            let ui_context =
+                self.context(app_state).with_handle(Some(handle));
 
             self.evaluating.remove(&handle);
 
@@ -670,7 +673,8 @@ where
                 Some(entry) => entry,
                 None => continue,
             };
-            let ui_context = self.context(app_state).with_handle(Some(handle));
+            let ui_context =
+                self.context(app_state).with_handle(Some(handle));
 
             // Poll state (already confirmed available above)
             let state = match asset_ref.poll_state().await {
@@ -734,10 +738,7 @@ where
 
     /// Binds the accessor of `binding`: evaluates an accessor query and takes the accessor it
     /// gives, or keeps a memory binding's value in a memory accessor.
-    async fn bind_accessor(
-        &self,
-        binding: &EditorBinding,
-    ) -> Result<Arc<dyn ValueAccessor<Value>>, Error> {
+    async fn bind_accessor(&self, binding: &EditorBinding) -> Result<Arc<dyn ValueAccessor<Value>>, Error> {
         match binding {
             EditorBinding::Accessor(query) => {
                 let query = parse_query(query)?;
@@ -814,18 +815,14 @@ where
                             pull: cfg!(target_arch = "wasm32") || !capabilities.notify,
                         },
                     );
-                    if let DeliveryOutcome::Missing =
-                        self.deliver_accessor(handle, bound, app_state).await
-                    {
+                    if let DeliveryOutcome::Missing = self.deliver_accessor(handle, bound, app_state).await {
                         self.accessors.remove(&handle);
                         return;
                     }
                 }
                 Err(e) => {
                     self.record(Some(handle), Status::Error, Some(e.clone()));
-                    let _ = self
-                        .deliver_accessor(handle, AccessorUpdate::Failed(e), app_state)
-                        .await;
+                    let _ = self.deliver_accessor(handle, AccessorUpdate::Failed(e), app_state).await;
                     return;
                 }
             }
@@ -838,10 +835,7 @@ where
                 Self::read_accessor(&accessor).await
             }
             AccessorOp::SetIf { value, expected } => {
-                match accessor
-                    .set_if(value, expected, SetOptions::default())
-                    .await
-                {
+                match accessor.set_if(value, expected, SetOptions::default()).await {
                     Ok(snapshot) => {
                         // The writer's own change event is not news to it.
                         if let Some(w) = self.accessors.get_mut(&handle) {
@@ -851,15 +845,13 @@ where
                             fingerprint: snapshot.fingerprint,
                         }
                     }
-                    Err(e) if e.error_type == ErrorType::StatusConflict => {
-                        match accessor.get().await {
-                            Ok(live) => AccessorUpdate::Conflict {
-                                value: live.state.data_unchecked().clone(),
-                                fingerprint: Some(live.fingerprint),
-                            },
-                            Err(_) => AccessorUpdate::Failed(e),
-                        }
-                    }
+                    Err(e) if e.error_type == ErrorType::StatusConflict => match accessor.get().await {
+                        Ok(live) => AccessorUpdate::Conflict {
+                            value: live.state.data_unchecked().clone(),
+                            fingerprint: Some(live.fingerprint),
+                        },
+                        Err(_) => AccessorUpdate::Failed(e),
+                    },
                     Err(e) => AccessorUpdate::Failed(e),
                 }
             }
@@ -910,11 +902,12 @@ where
             let registry = self.envref.get_type_registry();
             let mut listing = Vec::new();
             for info in infos.into_iter().filter(|info| !info.is_dir) {
-                let Some(name) = info.filename.clone().filter(|f| !f.is_empty()).or_else(|| {
-                    info.key
-                        .as_ref()
-                        .and_then(|k| k.filename().map(|f| f.to_string()))
-                }) else {
+                let Some(name) = info
+                    .filename
+                    .clone()
+                    .filter(|f| !f.is_empty())
+                    .or_else(|| info.key.as_ref().and_then(|k| k.filename().map(|f| f.to_string())))
+                else {
                     continue;
                 };
                 // The formats a value of this type can be written in (Export, design
@@ -973,9 +966,10 @@ where
             Err(e) => format!("Saving to {path} failed: {e}"),
         };
         let folder = save_as_folder(&query);
-        let mut context = self.node_context(&folder).await.unwrap_or_else(|| {
-            crate::ui::editor::NodeContext::new(&folder, Default::default(), None)
-        });
+        let mut context = self
+            .node_context(&folder)
+            .await
+            .unwrap_or_else(|| crate::ui::editor::NodeContext::new(&folder, Default::default(), None));
         context.notice = Some(notice);
         let _ = Self::deliver_update(
             handle,
@@ -1004,12 +998,7 @@ where
     }
 
     #[cfg(target_arch = "wasm32")]
-    async fn save_as(
-        &self,
-        _query: &str,
-        _format: Option<&str>,
-        _path: &str,
-    ) -> Result<usize, Error> {
+    async fn save_as(&self, _query: &str, _format: Option<&str>, _path: &str) -> Result<usize, Error> {
         Err(Error::general_error(
             "Save as writes a local file, which a browser cannot do here".to_owned(),
         ))
@@ -1024,12 +1013,7 @@ where
         app_state: &Arc<tokio::sync::Mutex<dyn AppState>>,
     ) {
         let listing = match parse_key(&folder) {
-            Ok(key) => match self
-                .envref
-                .get_asset_manager()
-                .listdir_asset_info(&key)
-                .await
-            {
+            Ok(key) => match self.envref.get_asset_manager().listdir_asset_info(&key).await {
                 Ok(infos) => DirectoryListing {
                     folder: folder.clone(),
                     entries: infos
@@ -1039,11 +1023,7 @@ where
                                 .filename
                                 .clone()
                                 .filter(|f| !f.is_empty())
-                                .or_else(|| {
-                                    info.key
-                                        .as_ref()
-                                        .and_then(|k| k.filename().map(|f| f.to_string()))
-                                })
+                                .or_else(|| info.key.as_ref().and_then(|k| k.filename().map(|f| f.to_string())))
                                 .unwrap_or_default(),
                             is_dir: info.is_dir,
                         })
@@ -1106,8 +1086,7 @@ where
                 | AccessorEvent::SecondaryProgress(_)
                 | AccessorEvent::Log(_) => continue,
             };
-            if let DeliveryOutcome::Missing = self.deliver_accessor(handle, update, app_state).await
-            {
+            if let DeliveryOutcome::Missing = self.deliver_accessor(handle, update, app_state).await {
                 to_remove.push(handle);
             }
         }
@@ -1127,19 +1106,12 @@ where
         let evaluated = match pipeline_text(&query) {
             // A pipeline editor's value is the pipeline's JSON.
             Some(pipeline) => {
-                let recipe = Recipe {
-                    pipeline: Some(pipeline),
-                    ..Recipe::default()
-                };
-                self.envref
-                    .get_asset_manager()
-                    .apply_queued(recipe, State::new())
-                    .await
+                let recipe = Recipe { pipeline: Some(pipeline), ..Recipe::default() };
+                self.envref.get_asset_manager().apply_queued(recipe, State::new()).await
             }
             None => self.envref.evaluate(&query).await,
         };
-        self.monitor_evaluation(handle, query, false, evaluated, app_state)
-            .await;
+        self.monitor_evaluation(handle, query, false, evaluated, app_state).await;
     }
 
     /// `AppMessage::Preview`: `query` as an ad-hoc asset with `cwd`, monitored like any request.
@@ -1152,24 +1124,17 @@ where
     ) {
         let recipe = match pipeline_text(&query) {
             // A pipeline editor's value is the pipeline's JSON.
-            Some(pipeline) => Ok(Recipe {
-                pipeline: Some(pipeline),
-                ..Recipe::default()
-            }),
+            Some(pipeline) => Ok(Recipe { pipeline: Some(pipeline), ..Recipe::default() }),
             None => parse_query(&query).map(Recipe::from),
         };
         let evaluated = match recipe {
             Ok(mut recipe) => {
                 recipe.cwd = cwd;
-                self.envref
-                    .get_asset_manager()
-                    .apply_queued(recipe, State::new())
-                    .await
+                self.envref.get_asset_manager().apply_queued(recipe, State::new()).await
             }
             Err(e) => Err(e),
         };
-        self.monitor_evaluation(handle, query, true, evaluated, app_state)
-            .await;
+        self.monitor_evaluation(handle, query, true, evaluated, app_state).await;
     }
 
     /// Delivers the first snapshot of an evaluation to `handle` and monitors the asset (replacing
@@ -1241,7 +1206,9 @@ where
                 )
                 .await;
                 match outcome {
-                    DeliveryOutcome::Delivered => self.record(Some(handle), Status::Error, error),
+                    DeliveryOutcome::Delivered => {
+                        self.record(Some(handle), Status::Error, error)
+                    }
                     DeliveryOutcome::Missing => {}
                 }
             }
@@ -1264,8 +1231,7 @@ where
 
                 // Build fresh snapshot
                 let snapshot =
-                    Self::build_snapshot(&monitored.asset_ref, &monitored.query, monitored.preview)
-                        .await;
+                    Self::build_snapshot(&monitored.asset_ref, &monitored.query, monitored.preview).await;
 
                 // Deliver to element
                 let status = snapshot.status;
@@ -1410,15 +1376,7 @@ where
                     let mut notification_rx = asset_ref.subscribe_to_notifications().await;
                     let _ = notification_rx.borrow_and_update();
                     self.apply_theme_asset(&asset_ref).await;
-                    self.theme_watch = Some((
-                        query,
-                        MonitoredAsset {
-                            asset_ref,
-                            notification_rx,
-                            query: String::new(),
-                            preview: false,
-                        },
-                    ));
+                    self.theme_watch = Some((query, MonitoredAsset { asset_ref, notification_rx, query: String::new(), preview: false }));
                 }
                 Err(e) => {
                     eprintln!("theme '{query}' could not be evaluated: {e}");
@@ -1477,11 +1435,7 @@ where
     /// `Pending` until the asset finishes: an asset still queued or evaluating is kept in
     /// `icon_loads` and finished by [`Self::poll_icons`] on a later run.
     async fn handle_load_icon(&mut self, key: String) {
-        let query = if key.starts_with('-') {
-            key.clone()
-        } else {
-            format!("-R/{key}")
-        };
+        let query = if key.starts_with('-') { key.clone() } else { format!("-R/{key}") };
         match self.envref.evaluate(&query).await {
             Ok(asset_ref) => {
                 if !self.finish_icon(&key, &asset_ref).await {
@@ -1506,10 +1460,7 @@ where
             Some(state) => match state.error_result() {
                 Ok(_) => {
                     let value = state.data_unchecked();
-                    match value
-                        .try_into_bytes()
-                        .or_else(|_| value.try_into_string().map(String::into_bytes))
-                    {
+                    match value.try_into_bytes().or_else(|_| value.try_into_string().map(String::into_bytes)) {
                         Ok(bytes) => IconLoad::Ready(Arc::from(bytes.into_boxed_slice())),
                         Err(_) => IconLoad::Failed,
                     }

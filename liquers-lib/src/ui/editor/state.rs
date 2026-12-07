@@ -25,11 +25,12 @@ use super::command::{EditorCommand, EditorEffect, NewElement};
 use super::form::StoredForm;
 use super::tree::{
     default_text, effective_gui, enum_alternatives, is_numeric, item_type, json_text,
-    scale_numeric, shape_components, Browser, Confirmation, DirectoryListing, EditorField,
-    EditorNode, EditorTree, FieldValue, NodeContext, NodePath, PathStep, Picker, PresetEntry,
+    scale_numeric, shape_components,
+    Browser, Confirmation, DirectoryListing, EditorField, EditorNode, EditorTree, FieldValue,
+    NodeContext, NodePath, PathStep, Picker, PresetEntry,
 };
-use crate::value::Value;
 use liquers_core::recipe_tree::TreeEditor;
+use crate::value::Value;
 
 /// What an editor element edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -67,11 +68,7 @@ pub enum UpdateMode {
 
 impl UpdateMode {
     /// Every mode, in the order the mode control shows them.
-    pub const ALL: [UpdateMode; 3] = [
-        UpdateMode::OnDemand,
-        UpdateMode::LivePreview,
-        UpdateMode::ApplyImmediately,
-    ];
+    pub const ALL: [UpdateMode; 3] = [UpdateMode::OnDemand, UpdateMode::LivePreview, UpdateMode::ApplyImmediately];
 
     /// The mode named `name`: `on_demand`, `preview` or `immediate`.
     pub fn from_name(name: &str) -> Result<UpdateMode, Error> {
@@ -176,12 +173,7 @@ impl Edited {
             Edited::Key(_) => Err(Error::general_error("a key has no filename".to_string())),
         }
     }
-    fn set_namespaces(
-        &mut self,
-        at: usize,
-        ns: Vec<String>,
-        accept: bool,
-    ) -> Result<NamespaceImpact, Error> {
+    fn set_namespaces(&mut self, at: usize, ns: Vec<String>, accept: bool) -> Result<NamespaceImpact, Error> {
         match self {
             Edited::Query(q) => q.set_namespaces(at, ns, accept),
             Edited::Pipeline(p) => p.set_namespaces(at, ns, accept),
@@ -189,9 +181,7 @@ impl Edited {
         }
     }
     fn len(&self) -> usize {
-        self.editor()
-            .map(|e| e.pipeline().elements.len())
-            .unwrap_or(0)
+        self.editor().map(|e| e.pipeline().elements.len()).unwrap_or(0)
     }
     /// The text of this level: a query's encoding, a key, or a representable pipeline's query.
     fn text(&self) -> Result<String, Error> {
@@ -212,10 +202,7 @@ impl Edited {
 
 /// Opens the level of a link argument.
 fn open_link(text: &str, registry: &Arc<CommandMetadataRegistry>) -> Result<Edited, Error> {
-    Ok(Edited::Query(QueryEditor::from_query(
-        &parse_query(text)?,
-        registry.clone(),
-    )?))
+    Ok(Edited::Query(QueryEditor::from_query(&parse_query(text)?, registry.clone())?))
 }
 
 fn no_node(path: &[PathStep]) -> Error {
@@ -356,17 +343,11 @@ fn operand_text(op: &Operand<String>) -> String {
 fn resource_element(header: &str, key: &str) -> Result<ElementKind, Error> {
     let key = Operand::Literal(key.to_string());
     match header {
-        "" => Ok(ElementKind::Resource {
-            resource: key,
-            read: Read::Asset,
-        }),
+        "" => Ok(ElementKind::Resource { resource: key, read: Read::Asset }),
         "key" => Ok(ElementKind::KeyValue(key)),
         "cwd" => Ok(ElementKind::Cwd(key)),
         other => match Read::from_instruction(other) {
-            Some(read) => Ok(ElementKind::Resource {
-                resource: key,
-                read,
-            }),
+            Some(read) => Ok(ElementKind::Resource { resource: key, read }),
             None => Err(Error::invalid_token(other, "a resource header")),
         },
     }
@@ -379,27 +360,19 @@ fn action_text(a: &ActionElement) -> String {
         out.push_str(&match &p.item {
             Source::Value(v) => json_text(v),
             Source::Link(q) => format!("~X~{q}~E"),
-            Source::Placeholder(_)
-            | Source::Pipeline(_)
-            | Source::State(_)
-            | Source::Multiple(_) => "…".to_string(),
+            Source::Placeholder(_) | Source::Pipeline(_) | Source::State(_) | Source::Multiple(_) => {
+                "…".to_string()
+            }
         });
     }
     out
 }
 
-fn preset_entries(
-    presets: &[liquers_core::command_metadata::CommandPreset],
-    current: Option<&str>,
-) -> Vec<PresetEntry> {
+fn preset_entries(presets: &[liquers_core::command_metadata::CommandPreset], current: Option<&str>) -> Vec<PresetEntry> {
     presets
         .iter()
         .map(|p| PresetEntry {
-            label: if p.label.is_empty() {
-                p.action.encode()
-            } else {
-                p.label.clone()
-            },
+            label: if p.label.is_empty() { p.action.encode() } else { p.label.clone() },
             description: p.description.clone(),
             active: current.is_some_and(|c| c == p.action.encode()),
         })
@@ -503,20 +476,13 @@ impl EditorState {
         if self.kind == EditorKind::Query {
             let converted = match &self.root {
                 Some(Edited::Query(q)) if form.edits_a_pipeline() => {
-                    PipelineEditor::from_query(&q.query(), self.registry.clone())
-                        .ok()
-                        .map(Edited::Pipeline)
+                    PipelineEditor::from_query(&q.query(), self.registry.clone()).ok().map(Edited::Pipeline)
                 }
-                Some(Edited::Pipeline(p)) if !form.edits_a_pipeline() && self.loaded_query => {
-                    Query::try_from(p)
-                        .and_then(|q| QueryEditor::from_query(&q, self.registry.clone()))
-                        .ok()
-                        .map(Edited::Query)
-                }
-                Some(Edited::Query(_))
-                | Some(Edited::Pipeline(_))
-                | Some(Edited::Key(_))
-                | None => None,
+                Some(Edited::Pipeline(p)) if !form.edits_a_pipeline() && self.loaded_query => Query::try_from(p)
+                    .and_then(|q| QueryEditor::from_query(&q, self.registry.clone()))
+                    .ok()
+                    .map(Edited::Query),
+                Some(Edited::Query(_)) | Some(Edited::Pipeline(_)) | Some(Edited::Key(_)) | None => None,
             };
             if let Some(root) = converted {
                 self.root = Some(root);
@@ -537,9 +503,7 @@ impl EditorState {
             (EditorKind::Query, StoredForm::Pipeline) => None,
             (EditorKind::Query, StoredForm::Auto { max_length }) => Some(max_length),
             (EditorKind::Query, StoredForm::Keep)
-            | (EditorKind::Action | EditorKind::Resource | EditorKind::Key, _) => {
-                return root.value()
-            }
+            | (EditorKind::Action | EditorKind::Resource | EditorKind::Key, _) => return root.value(),
         };
         let pipeline = match root {
             Edited::Query(q) => {
@@ -634,21 +598,13 @@ impl EditorState {
             EditorKind::Query | EditorKind::Resource => match value.try_into_query() {
                 // Under *pipeline* and *auto* a query is edited as a pipeline (AC-5); one the
                 // pipeline editor cannot open stays a query.
-                Ok(query)
-                    if self.kind == EditorKind::Query && self.stored_form.edits_a_pipeline() =>
-                {
+                Ok(query) if self.kind == EditorKind::Query && self.stored_form.edits_a_pipeline() => {
                     match PipelineEditor::from_query(&query, self.registry.clone()) {
                         Ok(editor) => Ok(Edited::Pipeline(editor)),
-                        Err(_) => Ok(Edited::Query(QueryEditor::from_query(
-                            &query,
-                            self.registry.clone(),
-                        )?)),
+                        Err(_) => Ok(Edited::Query(QueryEditor::from_query(&query, self.registry.clone())?)),
                     }
                 }
-                Ok(query) => Ok(Edited::Query(QueryEditor::from_query(
-                    &query,
-                    self.registry.clone(),
-                )?)),
+                Ok(query) => Ok(Edited::Query(QueryEditor::from_query(&query, self.registry.clone())?)),
                 Err(_) => Ok(Edited::Pipeline(PipelineEditor::from_pipeline(
                     value.try_into_pipeline()?,
                     self.registry.clone(),
@@ -659,11 +615,7 @@ impl EditorState {
 
     /// The accessor's value, read on start, after a change elsewhere, or on Revert. While edits
     /// are pending, a change elsewhere is not loaded: the next write reports the conflict (AC-9).
-    pub fn on_snapshot(
-        &mut self,
-        value: &Value,
-        fingerprint: Option<Fingerprint>,
-    ) -> Result<(), Error> {
+    pub fn on_snapshot(&mut self, value: &Value, fingerprint: Option<Fingerprint>) -> Result<(), Error> {
         if self.root.is_some() && fingerprint.is_some() && fingerprint == self.fingerprint {
             return Ok(());
         }
@@ -721,11 +673,7 @@ impl EditorState {
         self.write_in_flight = false;
         self.pending = false;
         self.remote_changed = false;
-        let lost = self
-            .root
-            .as_ref()
-            .and_then(|r| r.text().ok())
-            .unwrap_or_default();
+        let lost = self.root.as_ref().and_then(|r| r.text().ok()).unwrap_or_default();
         let _ = self.on_snapshot(live, fingerprint);
         self.message = Some((
             NodePath::default(),
@@ -755,10 +703,7 @@ impl EditorState {
             Some(root) if !self.read_only && !self.write_in_flight => {
                 self.write_in_flight = true;
                 self.pending = false;
-                EditorEffect::Write {
-                    value: self.output(root),
-                    expected: self.fingerprint,
-                }
+                EditorEffect::Write { value: self.output(root), expected: self.fingerprint }
             }
             Some(_) | None => EditorEffect::None,
         }
@@ -798,8 +743,7 @@ impl EditorState {
                         self.redo.clear();
                     }
                 }
-                if !matches!(self.message, Some((_, ref m)) if m.starts_with("Conflict") || m.contains("changed elsewhere"))
-                {
+                if !matches!(self.message, Some((_, ref m)) if m.starts_with("Conflict") || m.contains("changed elsewhere")) {
                     self.message = None;
                 }
             }
@@ -821,11 +765,7 @@ impl EditorState {
             .ok_or_else(|| Error::general_error("nothing to edit yet".to_string()))
     }
 
-    fn at_level<R>(
-        &mut self,
-        path: &NodePath,
-        f: impl FnOnce(&mut Edited, usize) -> Result<R, Error>,
-    ) -> Result<R, Error> {
+    fn at_level<R>(&mut self, path: &NodePath, f: impl FnOnce(&mut Edited, usize) -> Result<R, Error>) -> Result<R, Error> {
         let registry = self.registry.clone();
         let root = self.root_mut()?;
         with_level(root, &path.0, &registry, f)
@@ -880,198 +820,82 @@ impl EditorState {
         let root = self.root.as_ref().ok_or_else(|| no_node(&path.0))?;
         let mut level = root.clone();
         let registry = self.registry.clone();
-        with_level(&mut level, &path.0, &registry, |l, at| {
-            l.editor()?.command_metadata(at).cloned()
-        })
+        with_level(&mut level, &path.0, &registry, |l, at| l.editor()?.command_metadata(at).cloned())
     }
 
     fn apply_inner(&mut self, command: EditorCommand) -> Result<EditorEffect, Error> {
         match command {
             EditorCommand::SetText(text) => self.set_text(text),
-            EditorCommand::SetField { path, arg, text } => self.edit_argument(
-                &path,
-                |a, info| {
+            EditorCommand::SetField { path, arg, text } => {
+                self.edit_argument(&path, |a, info| {
                     a.set_source(info.name.as_str(), Source::Value(literal(info, &text)))?;
                     Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::SetItem {
-                path,
-                arg,
-                at,
-                text,
-            } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.remove_item(info.name.as_str(), at)?;
-                    a.insert_item(
-                        info.name.as_str(),
-                        at,
-                        Source::Value(item_literal(info, at, &text)),
-                    )?;
-                    Ok(())
-                },
-                &arg,
-            ),
+                }, &arg)
+            }
+            EditorCommand::SetItem { path, arg, at, text } => self.edit_argument(&path, |a, info| {
+                a.remove_item(info.name.as_str(), at)?;
+                a.insert_item(info.name.as_str(), at, Source::Value(item_literal(info, at, &text)))?;
+                Ok(())
+            }, &arg),
             EditorCommand::SetLink { path, arg, query } => {
                 parse_query(&query)?;
-                self.edit_argument(
-                    &path,
-                    |a, info| {
-                        a.set_source(info.name.as_str(), Source::Link(query))?;
-                        Ok(())
-                    },
-                    &arg,
-                )
-            }
-            EditorCommand::ToLink { path, arg } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.set_source(info.name.as_str(), Source::Link("-R/new".to_string()))?;
+                self.edit_argument(&path, |a, info| {
+                    a.set_source(info.name.as_str(), Source::Link(query))?;
                     Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::ToValue { path, arg } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.reset(info.name.as_str())?;
-                    if let Some(default) = Source::from_parameter_value(&info.default) {
-                        match default {
-                            Source::Link(_) | Source::Pipeline(_) => {}
-                            Source::Value(_)
-                            | Source::Placeholder(_)
-                            | Source::State(_)
-                            | Source::Multiple(_) => {
-                                a.set_source(info.name.as_str(), default)?;
-                            }
+                }, &arg)
+            }
+            EditorCommand::ToLink { path, arg } => self.edit_argument(&path, |a, info| {
+                a.set_source(info.name.as_str(), Source::Link("-R/new".to_string()))?;
+                Ok(())
+            }, &arg),
+            EditorCommand::ToValue { path, arg } => self.edit_argument(&path, |a, info| {
+                a.reset(info.name.as_str())?;
+                if let Some(default) = Source::from_parameter_value(&info.default) {
+                    match default {
+                        Source::Link(_) | Source::Pipeline(_) => {}
+                        Source::Value(_) | Source::Placeholder(_) | Source::State(_) | Source::Multiple(_) => {
+                            a.set_source(info.name.as_str(), default)?;
                         }
                     }
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::Reset { path, arg } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.reset(info.name.as_str())?;
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::InsertItem {
-                path,
-                arg,
-                at,
-                text,
-            } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.insert_item(
-                        info.name.as_str(),
-                        at,
-                        Source::Value(item_literal(info, at, &text)),
-                    )?;
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::InsertRow {
-                path,
-                arg,
-                at,
-                texts,
-            } => {
+                }
+                Ok(())
+            }, &arg),
+            EditorCommand::Reset { path, arg } => self.edit_argument(&path, |a, info| {
+                a.reset(info.name.as_str())?;
+                Ok(())
+            }, &arg),
+            EditorCommand::InsertItem { path, arg, at, text } => self.edit_argument(&path, |a, info| {
+                a.insert_item(info.name.as_str(), at, Source::Value(item_literal(info, at, &text)))?;
+                Ok(())
+            }, &arg),
+            EditorCommand::InsertRow { path, arg, at, texts } => {
                 let keys = self.item_keys(&path, &arg)?;
-                self.edit_argument(
-                    &path,
-                    |a, info| {
-                        let arity = row_arity(info)?;
-                        if texts.len() != arity {
-                            return Err(Error::general_error(format!(
-                                "An element of '{}' has {arity} values, {} given",
-                                info.name,
-                                texts.len()
-                            )));
-                        }
-                        if info.shape == VariadicShape::Map || info.shape == VariadicShape::Json {
-                            let key = texts.first().map(String::as_str).unwrap_or_default();
-                            if key.is_empty() {
-                                return Err(Error::general_error(format!(
-                                    "A key of '{}' cannot be empty",
-                                    info.name
-                                )));
-                            }
-                            if keys.iter().any(|k| k == key) {
-                                return Err(Error::general_error(format!(
-                                    "'{}' already has the key '{key}'",
-                                    info.name
-                                )));
-                            }
-                        }
-                        for (c, text) in texts.iter().enumerate() {
-                            let item = at * arity + c;
-                            a.insert_item(
-                                info.name.as_str(),
-                                item,
-                                Source::Value(item_literal(info, item, text)),
-                            )?;
-                        }
-                        Ok(())
-                    },
-                    &arg,
-                )
-            }
-            EditorCommand::RemoveRow { path, arg, at } => self.edit_argument(
-                &path,
-                |a, info| {
+                self.edit_argument(&path, |a, info| {
                     let arity = row_arity(info)?;
-                    for _ in 0..arity {
-                        a.remove_item(info.name.as_str(), at * arity)?;
-                    }
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::MoveRow {
-                path,
-                arg,
-                from,
-                to,
-            } => self.edit_argument(
-                &path,
-                |a, info| {
-                    let arity = row_arity(info)?;
-                    for c in 0..arity {
-                        // Forwards, the row's first item goes behind the target row each time;
-                        // backwards, each item goes to its own place in front of it.
-                        if from < to {
-                            a.move_item(info.name.as_str(), from * arity, to * arity + arity - 1)?;
-                        } else {
-                            a.move_item(info.name.as_str(), from * arity + c, to * arity + c)?;
-                        }
-                    }
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::SetItems { path, arg, texts } => self.edit_argument(
-                &path,
-                |a, info| {
-                    let arity = match &info.shape {
-                        VariadicShape::Tuples(_) | VariadicShape::Map => info.shape.arity(),
-                        VariadicShape::List | VariadicShape::Json => 1,
-                    };
-                    if texts.len() % arity != 0 {
+                    if texts.len() != arity {
                         return Err(Error::general_error(format!(
-                            "'{}' takes elements of {arity} values, {} given",
+                            "An element of '{}' has {arity} values, {} given",
                             info.name,
                             texts.len()
                         )));
                     }
-                    a.reset(info.name.as_str())?;
-                    for (item, text) in texts.iter().enumerate() {
+                    if info.shape == VariadicShape::Map || info.shape == VariadicShape::Json {
+                        let key = texts.first().map(String::as_str).unwrap_or_default();
+                        if key.is_empty() {
+                            return Err(Error::general_error(format!(
+                                "A key of '{}' cannot be empty",
+                                info.name
+                            )));
+                        }
+                        if keys.iter().any(|k| k == key) {
+                            return Err(Error::general_error(format!(
+                                "'{}' already has the key '{key}'",
+                                info.name
+                            )));
+                        }
+                    }
+                    for (c, text) in texts.iter().enumerate() {
+                        let item = at * arity + c;
                         a.insert_item(
                             info.name.as_str(),
                             item,
@@ -1079,30 +903,58 @@ impl EditorState {
                         )?;
                     }
                     Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::RemoveItem { path, arg, at } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.remove_item(info.name.as_str(), at)?;
-                    Ok(())
-                },
-                &arg,
-            ),
-            EditorCommand::MoveItem {
-                path,
-                arg,
-                from,
-                to,
-            } => self.edit_argument(
-                &path,
-                |a, info| {
-                    a.move_item(info.name.as_str(), from, to)?;
-                    Ok(())
-                },
-                &arg,
-            ),
+                }, &arg)
+            }
+            EditorCommand::RemoveRow { path, arg, at } => self.edit_argument(&path, |a, info| {
+                let arity = row_arity(info)?;
+                for _ in 0..arity {
+                    a.remove_item(info.name.as_str(), at * arity)?;
+                }
+                Ok(())
+            }, &arg),
+            EditorCommand::MoveRow { path, arg, from, to } => self.edit_argument(&path, |a, info| {
+                let arity = row_arity(info)?;
+                for c in 0..arity {
+                    // Forwards, the row's first item goes behind the target row each time;
+                    // backwards, each item goes to its own place in front of it.
+                    if from < to {
+                        a.move_item(info.name.as_str(), from * arity, to * arity + arity - 1)?;
+                    } else {
+                        a.move_item(info.name.as_str(), from * arity + c, to * arity + c)?;
+                    }
+                }
+                Ok(())
+            }, &arg),
+            EditorCommand::SetItems { path, arg, texts } => self.edit_argument(&path, |a, info| {
+                let arity = match &info.shape {
+                    VariadicShape::Tuples(_) | VariadicShape::Map => info.shape.arity(),
+                    VariadicShape::List | VariadicShape::Json => 1,
+                };
+                if texts.len() % arity != 0 {
+                    return Err(Error::general_error(format!(
+                        "'{}' takes elements of {arity} values, {} given",
+                        info.name,
+                        texts.len()
+                    )));
+                }
+                a.reset(info.name.as_str())?;
+                for (item, text) in texts.iter().enumerate() {
+                    a.insert_item(
+                        info.name.as_str(),
+                        item,
+                        Source::Value(item_literal(info, item, text)),
+                    )?;
+                }
+                Ok(())
+            }, &arg),
+            EditorCommand::RemoveItem { path, arg, at } => self.edit_argument(&path, |a, info| {
+                a.remove_item(info.name.as_str(), at)?;
+                Ok(())
+            }, &arg),
+            EditorCommand::MoveItem { path, arg, from, to } => self.edit_argument(&path, |a, info| {
+                a.move_item(info.name.as_str(), from, to)?;
+                Ok(())
+            }, &arg),
             EditorCommand::Insert { path, element } => {
                 let element = self.new_element(element)?;
                 self.at_level(&path, |level, at| level.insert(at, element))?;
@@ -1125,8 +977,7 @@ impl EditorState {
             }
             EditorCommand::SetNamespaces { path, namespaces } => {
                 let ns = namespaces.clone();
-                let impact =
-                    self.at_level(&path, |level, at| level.set_namespaces(at, ns, false))?;
+                let impact = self.at_level(&path, |level, at| level.set_namespaces(at, ns, false))?;
                 match impact {
                     NamespaceImpact::Same => Ok(self.commit()),
                     NamespaceImpact::Changed(changes) => {
@@ -1150,9 +1001,7 @@ impl EditorState {
             }
             EditorCommand::ConfirmNamespaces => match self.confirmation.take() {
                 Some(c) => {
-                    self.at_level(&c.path, |level, at| {
-                        level.set_namespaces(at, c.namespaces, true)
-                    })?;
+                    self.at_level(&c.path, |level, at| level.set_namespaces(at, c.namespaces, true))?;
                     Ok(self.commit())
                 }
                 None => Ok(EditorEffect::None),
@@ -1163,11 +1012,7 @@ impl EditorState {
             }
             EditorCommand::ApplyPreset { path, index } => {
                 let md = self.metadata_at(&path)?;
-                let preset = md
-                    .presets
-                    .get(index)
-                    .cloned()
-                    .ok_or_else(|| no_node(&path.0))?;
+                let preset = md.presets.get(index).cloned().ok_or_else(|| no_node(&path.0))?;
                 self.at_level(&path, |level, at| {
                     let ns = preset_ns(&preset.ns, level, at);
                     let element = ActionElement::from_action_request(&preset.action, ns);
@@ -1177,11 +1022,7 @@ impl EditorState {
             }
             EditorCommand::ApplyNext { path, index } => {
                 let md = self.metadata_at(&path)?;
-                let preset = md
-                    .next
-                    .get(index)
-                    .cloned()
-                    .ok_or_else(|| no_node(&path.0))?;
+                let preset = md.next.get(index).cloned().ok_or_else(|| no_node(&path.0))?;
                 self.at_level(&path, |level, at| {
                     let ns = preset_ns(&preset.ns, level, at);
                     let element = ActionElement::from_action_request(&preset.action, ns);
@@ -1189,38 +1030,22 @@ impl EditorState {
                 })?;
                 Ok(self.commit())
             }
-            EditorCommand::ApplyArgumentPreset { path, arg, index } => self.edit_argument(
-                &path,
-                |a, info| {
-                    let preset = info.presets.get(index).ok_or_else(|| {
-                        Error::invalid_argument(
-                            "preset",
-                            &info.name,
-                            &format!("has no preset {index}"),
-                        )
-                    })?;
-                    let source = Source::from_parameter_value(preset.value()).ok_or_else(|| {
-                        Error::invalid_argument("preset", &info.name, "the preset has no value")
-                    })?;
-                    a.set_source(info.name.as_str(), source)?;
-                    Ok(())
-                },
-                &arg,
-            ),
+            EditorCommand::ApplyArgumentPreset { path, arg, index } => self.edit_argument(&path, |a, info| {
+                let preset = info.presets.get(index).ok_or_else(|| {
+                    Error::invalid_argument("preset", &info.name, &format!("has no preset {index}"))
+                })?;
+                let source = Source::from_parameter_value(preset.value()).ok_or_else(|| {
+                    Error::invalid_argument("preset", &info.name, "the preset has no value")
+                })?;
+                a.set_source(info.name.as_str(), source)?;
+                Ok(())
+            }, &arg),
             EditorCommand::SetHeader { path, header } => {
                 if self.kind == EditorKind::Key {
-                    return Err(Error::general_error(
-                        "a key editor has no header".to_string(),
-                    ));
+                    return Err(Error::general_error("a key editor has no header".to_string()));
                 }
                 self.at_level(&path, |level, at| {
-                    let current = &level
-                        .editor()?
-                        .pipeline()
-                        .elements
-                        .get(at)
-                        .ok_or_else(|| no_node(&[]))?
-                        .item;
+                    let current = &level.editor()?.pipeline().elements.get(at).ok_or_else(|| no_node(&[]))?.item;
                     let key = match current {
                         ElementKind::Resource { resource, .. } => operand_text(resource),
                         ElementKind::KeyValue(op) | ElementKind::Cwd(op) => operand_text(op),
@@ -1248,14 +1073,7 @@ impl EditorState {
                     return Ok(self.commit());
                 }
                 self.at_level(&path, |level, at| {
-                    let current = level
-                        .editor()?
-                        .pipeline()
-                        .elements
-                        .get(at)
-                        .ok_or_else(|| no_node(&[]))?
-                        .item
-                        .clone();
+                    let current = level.editor()?.pipeline().elements.get(at).ok_or_else(|| no_node(&[]))?.item.clone();
                     let header = header_of(&current)
                         .ok_or_else(|| Error::invalid_pipeline("the element is not a resource"))?;
                     level.replace(at, resource_element(header, &key)?)
@@ -1265,10 +1083,7 @@ impl EditorState {
             EditorCommand::Browse { path, folder } => {
                 let folder = folder.trim().trim_matches('/').to_string();
                 parse_key(&folder)?;
-                self.browser = Some(Browser {
-                    path,
-                    listing: None,
-                });
+                self.browser = Some(Browser { path, listing: None });
                 Ok(EditorEffect::ListDirectory(folder))
             }
             EditorCommand::CloseBrowser => {
@@ -1296,20 +1111,14 @@ impl EditorState {
             }
             EditorCommand::SetFilename(name) => {
                 let name = name.trim().to_string();
-                self.root_mut()?.set_filename(if name.is_empty() {
-                    None
-                } else {
-                    Some(name.as_str())
-                })?;
+                self.root_mut()?
+                    .set_filename(if name.is_empty() { None } else { Some(name.as_str()) })?;
                 Ok(self.commit())
             }
             EditorCommand::FilenameFrom { path } => {
                 let md = self.metadata_at(&path)?;
                 if md.filename.is_empty() {
-                    return Err(Error::general_error(format!(
-                        "{} declares no filename",
-                        md.name
-                    )));
+                    return Err(Error::general_error(format!("{} declares no filename", md.name)));
                 }
                 self.root_mut()?.set_filename(Some(md.filename.as_str()))?;
                 Ok(self.commit())
@@ -1319,9 +1128,7 @@ impl EditorState {
                     .last_action_metadata()
                     .map(|md| md.filename)
                     .filter(|f| !f.is_empty())
-                    .ok_or_else(|| {
-                        Error::general_error("the last command declares no filename".to_string())
-                    })?;
+                    .ok_or_else(|| Error::general_error("the last command declares no filename".to_string()))?;
                 self.root_mut()?.set_filename(Some(name.as_str()))?;
                 Ok(self.commit())
             }
@@ -1336,18 +1143,12 @@ impl EditorState {
                     .filter(|a| visible(a) && is_numeric(a))
                     .nth(index)
                     .cloned()
-                    .ok_or_else(|| {
-                        Error::general_error(format!("the action has no numeric argument {index}"))
-                    })?;
+                    .ok_or_else(|| Error::general_error(format!("the action has no numeric argument {index}")))?;
                 let json = scale_numeric(&info, value, max)?;
-                self.edit_argument(
-                    &NodePath::element(at),
-                    |a, info| {
-                        a.set_source(info.name.as_str(), Source::Value(json))?;
-                        Ok(())
-                    },
-                    &info.name,
-                )
+                self.edit_argument(&NodePath::element(at), |a, info| {
+                    a.set_source(info.name.as_str(), Source::Value(json))?;
+                    Ok(())
+                }, &info.name)
             }
             EditorCommand::Update => {
                 if self.pending {
@@ -1378,19 +1179,9 @@ impl EditorState {
                 self.update_mode = mode;
                 match (mode, self.pending) {
                     (UpdateMode::ApplyImmediately, true) => Ok(self.write()),
-                    (UpdateMode::LivePreview, true) => Ok(self
-                        .root
-                        .as_ref()
-                        .map(|r| EditorEffect::Preview(self.output(r)))
-                        .unwrap_or(EditorEffect::None)),
-                    (UpdateMode::OnDemand, _)
-                    | (UpdateMode::LivePreview, false)
-                    | (UpdateMode::ApplyImmediately, false) => {
-                        Ok(if was == UpdateMode::LivePreview {
-                            EditorEffect::ClearPreview
-                        } else {
-                            EditorEffect::None
-                        })
+                    (UpdateMode::LivePreview, true) => Ok(self.root.as_ref().map(|r| EditorEffect::Preview(self.output(r))).unwrap_or(EditorEffect::None)),
+                    (UpdateMode::OnDemand, _) | (UpdateMode::LivePreview, false) | (UpdateMode::ApplyImmediately, false) => {
+                        Ok(if was == UpdateMode::LivePreview { EditorEffect::ClearPreview } else { EditorEffect::None })
                     }
                 }
             }
@@ -1456,15 +1247,12 @@ impl EditorState {
         match self.kind {
             EditorKind::Query => {}
             EditorKind::Action | EditorKind::Resource | EditorKind::Key => {
-                return Err(Error::general_error(
-                    "the text is read-only here".to_string(),
-                ))
+                return Err(Error::general_error("the text is read-only here".to_string()))
             }
         }
         let parsed = parse_query(&text).and_then(|q| match self.root {
             Some(Edited::Pipeline(_)) => {
-                PipelineEditor::from_pipeline(Pipeline::try_from(&q)?, self.registry.clone())
-                    .map(Edited::Pipeline)
+                PipelineEditor::from_pipeline(Pipeline::try_from(&q)?, self.registry.clone()).map(Edited::Pipeline)
             }
             Some(Edited::Query(_)) | Some(Edited::Key(_)) | None => {
                 QueryEditor::from_query(&q, self.registry.clone()).map(Edited::Query)
@@ -1518,13 +1306,7 @@ impl EditorState {
 
     fn last_action_metadata(&self) -> Option<CommandMetadata> {
         let at = self.last_action_index()?;
-        self.root
-            .as_ref()?
-            .editor()
-            .ok()?
-            .command_metadata(at)
-            .ok()
-            .cloned()
+        self.root.as_ref()?.editor().ok()?.command_metadata(at).ok().cloned()
     }
 
     /// The action a controller drives (AC-13): the one edited by an action editor, the last one
@@ -1585,13 +1367,7 @@ impl EditorState {
                         };
                         tree.filename = editor.pipeline().filename.clone().unwrap_or_default();
                         if self.kind == EditorKind::Query {
-                            tree.spans = super::spans::spans_of(
-                                &tree.text,
-                                editor,
-                                &NodePath::default(),
-                                0,
-                                &self.registry,
-                            );
+                            tree.spans = super::spans::spans_of(&tree.text, editor, &NodePath::default(), 0, &self.registry);
                         }
                     }
                     tree.filename_default = self
@@ -1640,14 +1416,7 @@ fn preset_ns(preset_ns: &str, level: &Edited, at: usize) -> Option<Namespaces> {
     if !preset_ns.is_empty() {
         return Some(Namespaces::from(preset_ns));
     }
-    match level
-        .editor()
-        .ok()?
-        .pipeline()
-        .elements
-        .get(at)
-        .map(|e| &e.item)
-    {
+    match level.editor().ok()?.pipeline().elements.get(at).map(|e| &e.item) {
         Some(ElementKind::Action(a)) => a.ns.clone(),
         Some(_) | None => None,
     }
@@ -1704,16 +1473,8 @@ fn command_path(command: &EditorCommand) -> NodePath {
 }
 
 /// Lists the nodes of `context` in every Node field of `nodes`, links included.
-fn fill_node_choices(
-    nodes: &mut [EditorNode],
-    context: &NodeContext,
-    registry: &Arc<CommandMetadataRegistry>,
-) {
-    let editor = match TreeEditor::new(
-        context.recipes.clone(),
-        context.listing.clone(),
-        registry.clone(),
-    ) {
+fn fill_node_choices(nodes: &mut [EditorNode], context: &NodeContext, registry: &Arc<CommandMetadataRegistry>) {
+    let editor = match TreeEditor::new(context.recipes.clone(), context.listing.clone(), registry.clone()) {
         Ok(editor) => editor,
         Err(_) => return,
     };
@@ -1743,11 +1504,7 @@ fn fill_node_choices(
 }
 
 /// The nodes of one level.
-fn build_nodes(
-    editor: &PipelineEditor,
-    prefix: &NodePath,
-    registry: &Arc<CommandMetadataRegistry>,
-) -> Vec<EditorNode> {
+fn build_nodes(editor: &PipelineEditor, prefix: &NodePath, registry: &Arc<CommandMetadataRegistry>) -> Vec<EditorNode> {
     let mut nodes = Vec::new();
     for (i, element) in editor.pipeline().elements.iter().enumerate() {
         let path = prefix.then(PathStep::Element(i));
@@ -1772,10 +1529,7 @@ fn build_nodes(
             }),
             ElementKind::Action(a) => {
                 if let Some(ns) = &a.ns {
-                    let first = editor
-                        .namespace_run(i)
-                        .map(|r| r.start == i)
-                        .unwrap_or(true);
+                    let first = editor.namespace_run(i).map(|r| r.start == i).unwrap_or(true);
                     if first {
                         nodes.push(EditorNode::Namespaces {
                             path: path.clone(),
@@ -1793,18 +1547,9 @@ fn build_nodes(
                     }),
                 }
             }
-            ElementKind::Quote => nodes.push(EditorNode::Directive {
-                path,
-                name: "q".to_string(),
-            }),
-            ElementKind::Volatile => nodes.push(EditorNode::Directive {
-                path,
-                name: "v".to_string(),
-            }),
-            ElementKind::Value(Operand::Literal(v)) => nodes.push(EditorNode::Value {
-                path,
-                json: v.to_string(),
-            }),
+            ElementKind::Quote => nodes.push(EditorNode::Directive { path, name: "q".to_string() }),
+            ElementKind::Volatile => nodes.push(EditorNode::Directive { path, name: "v".to_string() }),
+            ElementKind::Value(Operand::Literal(v)) => nodes.push(EditorNode::Value { path, json: v.to_string() }),
             ElementKind::Value(Operand::Placeholder(name)) => nodes.push(EditorNode::Opaque {
                 path,
                 text: format!("${{{name}}}"),
@@ -1815,28 +1560,22 @@ fn build_nodes(
                 text: text.clone(),
                 reason: "query text inside a pipeline".to_string(),
             }),
-            ElementKind::Evaluate(op) | ElementKind::QueryValue(op) => {
-                nodes.push(EditorNode::Opaque {
-                    path,
-                    text: match op {
-                        Operand::Literal(QueryOrPipeline::Query(q)) => q.clone(),
-                        Operand::Literal(QueryOrPipeline::Pipeline(_)) => "a pipeline".to_string(),
-                        Operand::Placeholder(name) => format!("${{{name}}}"),
-                    },
-                    reason: "evaluated at run time".to_string(),
-                })
-            }
+            ElementKind::Evaluate(op) | ElementKind::QueryValue(op) => nodes.push(EditorNode::Opaque {
+                path,
+                text: match op {
+                    Operand::Literal(QueryOrPipeline::Query(q)) => q.clone(),
+                    Operand::Literal(QueryOrPipeline::Pipeline(_)) => "a pipeline".to_string(),
+                    Operand::Placeholder(name) => format!("${{{name}}}"),
+                },
+                reason: "evaluated at run time".to_string(),
+            }),
             ElementKind::Pipeline(p) => {
                 let nested = PipelineEditor::from_pipeline(p.clone(), registry.clone())
                     .map(|e| build_nodes(&e, &path, registry))
                     .unwrap_or_default();
                 nodes.push(EditorNode::Nested {
                     path,
-                    label: if p.realm.is_empty() {
-                        "pipeline".to_string()
-                    } else {
-                        format!("realm {}", p.realm)
-                    },
+                    label: if p.realm.is_empty() { "pipeline".to_string() } else { format!("realm {}", p.realm) },
                     nodes: nested,
                 })
             }
@@ -1859,9 +1598,7 @@ fn action_node(
         if !visible(info) {
             continue;
         }
-        let info = info
-            .resolve_global_enums(registry)
-            .unwrap_or_else(|_| info.clone());
+        let info = info.resolve_global_enums(registry).unwrap_or_else(|_| info.clone());
         let arg_path = path.then(PathStep::Argument(info.name.clone()));
         let value = match editor.argument_source(at, info.name.as_str()) {
             Ok(Some(source)) => field_value(&source, &arg_path, info.multiple, registry),
@@ -1869,21 +1606,12 @@ fn action_node(
         };
         // A link to a node of the folder is shown as the node's name (AC-18).
         let value = match (info.argument_type.node(), value) {
-            (
-                Some(node),
-                FieldValue::Link {
-                    query,
-                    nodes,
-                    is_key,
-                },
-            ) => match parse_query(&query).ok().and_then(|q| node.name_of(&q)) {
-                Some(name) => FieldValue::Text(name),
-                None => FieldValue::Link {
-                    query,
-                    nodes,
-                    is_key,
-                },
-            },
+            (Some(node), FieldValue::Link { query, nodes, is_key }) => {
+                match parse_query(&query).ok().and_then(|q| node.name_of(&q)) {
+                    Some(name) => FieldValue::Text(name),
+                    None => FieldValue::Link { query, nodes, is_key },
+                }
+            }
             (_, value) => value,
         };
         let (alternatives, others_allowed) = match &info.argument_type {
@@ -1908,11 +1636,7 @@ fn action_node(
         };
         fields.push(EditorField {
             name: info.name.clone(),
-            label: if info.label.is_empty() {
-                info.name.clone()
-            } else {
-                info.label.clone()
-            },
+            label: if info.label.is_empty() { info.name.clone() } else { info.label.clone() },
             description: info.description.clone(),
             type_name: crate::utils::argument_type_name(&info.argument_type),
             default_text: default_text(&info.default),
@@ -1949,44 +1673,25 @@ fn action_node(
             .map(|p| match &p.item {
                 Source::Value(v) => json_text(v),
                 Source::Link(q) => format!("~X~{q}~E"),
-                Source::Placeholder(_)
-                | Source::Pipeline(_)
-                | Source::State(_)
-                | Source::Multiple(_) => "…".to_string(),
+                Source::Placeholder(_) | Source::Pipeline(_) | Source::State(_) | Source::Multiple(_) => "…".to_string(),
             })
             .collect()
     };
     EditorNode::Action {
         path,
         command: md.key(),
-        label: if md.label.is_empty() {
-            md.name.clone()
-        } else {
-            md.label.clone()
-        },
+        label: if md.label.is_empty() { md.name.clone() } else { md.label.clone() },
         doc: md.doc.clone(),
         presets: preset_entries(&md.presets, Some(&action_text(action))),
         next: preset_entries(&md.next, None),
-        filename: if md.filename.is_empty() {
-            None
-        } else {
-            Some(md.filename.clone())
-        },
+        filename: if md.filename.is_empty() { None } else { Some(md.filename.clone()) },
         fields,
         excess,
-        hint_icon: md
-            .hints
-            .get("icon")
-            .and_then(|v| crate::ui::theme::Icon::from_hint(v).ok()),
+        hint_icon: md.hints.get("icon").and_then(|v| crate::ui::theme::Icon::from_hint(v).ok()),
     }
 }
 
-fn field_value(
-    source: &Source,
-    path: &NodePath,
-    multiple: bool,
-    registry: &Arc<CommandMetadataRegistry>,
-) -> FieldValue {
+fn field_value(source: &Source, path: &NodePath, multiple: bool, registry: &Arc<CommandMetadataRegistry>) -> FieldValue {
     match source {
         Source::Multiple(items) => FieldValue::Items(
             items
@@ -1996,39 +1701,18 @@ fn field_value(
                 .collect(),
         ),
         Source::Value(Json::Array(items)) if multiple => FieldValue::Items(
-            items
-                .iter()
-                .map(|v| FieldValue::Text(json_text(v)))
-                .collect(),
+            items.iter().map(|v| FieldValue::Text(json_text(v))).collect(),
         ),
-        _ if multiple => FieldValue::Items(vec![field_value(
-            source,
-            &path.then(PathStep::Item(0)),
-            false,
-            registry,
-        )]),
+        _ if multiple => FieldValue::Items(vec![field_value(source, &path.then(PathStep::Item(0)), false, registry)]),
         Source::Value(v) => FieldValue::Text(json_text(v)),
         Source::Link(query) => {
-            let nodes = QueryEditor::from_query(
-                &match parse_query(query) {
-                    Ok(q) => q,
-                    Err(_) => {
-                        return FieldValue::Link {
-                            query: query.clone(),
-                            nodes: vec![],
-                            is_key: false,
-                        }
-                    }
-                },
-                registry.clone(),
-            )
+            let nodes = QueryEditor::from_query(&match parse_query(query) {
+                Ok(q) => q,
+                Err(_) => return FieldValue::Link { query: query.clone(), nodes: vec![], is_key: false },
+            }, registry.clone())
             .map(|e| build_nodes(e.editor(), path, registry))
             .unwrap_or_default();
-            FieldValue::Link {
-                query: query.clone(),
-                nodes,
-                is_key: query.starts_with("-R-key/"),
-            }
+            FieldValue::Link { query: query.clone(), nodes, is_key: query.starts_with("-R-key/") }
         }
         Source::Placeholder(name) => FieldValue::Other(format!("${{{name}}}")),
         Source::Pipeline(_) => FieldValue::Other("a pipeline".to_string()),

@@ -120,10 +120,7 @@ mod browser {
                     dom.change.as_ref().unchecked_ref(),
                 );
                 for kind in SPLIT_POINTER_EVENTS {
-                    let _ = dom.root.remove_event_listener_with_callback(
-                        kind,
-                        dom.pointer.as_ref().unchecked_ref(),
-                    );
+                    let _ = dom.root.remove_event_listener_with_callback(kind, dom.pointer.as_ref().unchecked_ref());
                 }
                 dom.root.set_inner_html("");
             }
@@ -221,8 +218,7 @@ mod browser {
 
     /// The pointer events a boundary drag listens to on the root (a captured pointer's events
     /// reach the handle, and bubble to the root).
-    const SPLIT_POINTER_EVENTS: [&str; 4] =
-        ["pointerdown", "pointermove", "pointerup", "pointercancel"];
+    const SPLIT_POINTER_EVENTS: [&str; 4] = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
 
     /// A drag of the boundary between an editor and its preview, in progress.
     struct SplitDrag {
@@ -261,10 +257,7 @@ mod browser {
                 else {
                     return;
                 };
-                let Some(split) = handle
-                    .parent_element()
-                    .and_then(|p| p.dyn_into::<web_sys::HtmlElement>().ok())
-                else {
+                let Some(split) = handle.parent_element().and_then(|p| p.dyn_into::<web_sys::HtmlElement>().ok()) else {
                     return;
                 };
                 let side = match split.get_attribute("data-lq-split").as_deref() {
@@ -273,28 +266,14 @@ mod browser {
                     Some("bottom") => SplitSide::Bottom,
                     Some(_) | None => SplitSide::Left,
                 };
-                let Some(editor) = split
-                    .query_selector(":scope > .lq-split-editor")
-                    .ok()
-                    .flatten()
-                else {
+                let Some(editor) = split.query_selector(":scope > .lq-split-editor").ok().flatten() else {
                     return;
                 };
                 let rect = editor.get_bounding_client_rect();
-                let start_size = if side.is_horizontal() {
-                    rect.width()
-                } else {
-                    rect.height()
-                };
+                let start_size = if side.is_horizontal() { rect.width() } else { rect.height() };
                 let _ = handle.set_pointer_capture(pointer.pointer_id());
                 let _ = split.class_list().add_1("lq-split-dragging");
-                *drag.borrow_mut() = Some(SplitDrag {
-                    split,
-                    side,
-                    start_pos: along(side),
-                    start_size,
-                    size: start_size,
-                });
+                *drag.borrow_mut() = Some(SplitDrag { split, side, start_pos: along(side), start_size, size: start_size });
                 ev.prevent_default();
             }
             "pointermove" => {
@@ -308,17 +287,10 @@ mod browser {
                     SplitSide::Right | SplitSide::Bottom => -delta,
                 };
                 let whole = d.split.get_bounding_client_rect();
-                let whole = if d.side.is_horizontal() {
-                    whole.width()
-                } else {
-                    whole.height()
-                };
+                let whole = if d.side.is_horizontal() { whole.width() } else { whole.height() };
                 let max = (whole - f64::from(MIN_PREVIEW)).max(f64::from(MIN_EDITOR));
                 d.size = (d.start_size + delta).clamp(f64::from(MIN_EDITOR), max);
-                let _ = d
-                    .split
-                    .style()
-                    .set_property("--lq-split-size", &format!("{}px", d.size.round()));
+                let _ = d.split.style().set_property("--lq-split-size", &format!("{}px", d.size.round()));
                 ev.prevent_default();
             }
             "pointerup" | "pointercancel" => {
@@ -585,10 +557,9 @@ mod browser {
         }
         // Text typed but not yet sent survives a re-render that did not change the field's
         // rendered value (a timer, a snapshot): only the model's own change replaces it.
-        if let (Some(input), Some((typed, rendered))) = (
-            element.dyn_ref::<web_sys::HtmlInputElement>(),
-            &snapshot.draft,
-        ) {
+        if let (Some(input), Some((typed, rendered))) =
+            (element.dyn_ref::<web_sys::HtmlInputElement>(), &snapshot.draft)
+        {
             if input.default_value() == *rendered && input.value() != *typed {
                 input.set_value(typed);
             }
@@ -765,10 +736,7 @@ mod browser {
         let mut out = Vec::new();
         if let Ok(list) = node.query_selector_all("details[data-path]") {
             for i in 0..list.length() {
-                if let Some(e) = list
-                    .item(i)
-                    .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-                {
+                if let Some(e) = list.item(i).and_then(|n| n.dyn_into::<web_sys::Element>().ok()) {
                     if let Some(path) = e.get_attribute("data-path") {
                         out.push((path, e.has_attribute("open")));
                     }
@@ -788,21 +756,14 @@ mod browser {
             return;
         };
         for i in 0..list.length() {
-            let Some(e) = list
-                .item(i)
-                .and_then(|n| n.dyn_into::<web_sys::Element>().ok())
-            else {
+            let Some(e) = list.item(i).and_then(|n| n.dyn_into::<web_sys::Element>().ok()) else {
                 continue;
             };
             let Some(path) = e.get_attribute("data-path") else {
                 continue;
             };
             if let Some((_, open)) = cards.iter().find(|(p, _)| *p == path) {
-                let _ = if *open {
-                    e.set_attribute("open", "")
-                } else {
-                    e.remove_attribute("open")
-                };
+                let _ = if *open { e.set_attribute("open", "") } else { e.remove_attribute("open") };
             }
         }
     }
@@ -871,21 +832,12 @@ mod browser {
         let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
             return;
         };
-        let css = format!(
-            "{}{}{}",
-            state.theme.to_css(),
-            crate::ui::web::editor::EDITOR_CSS,
-            crate::ui::web::split::SPLIT_CSS
-        );
+        let css = format!("{}{}{}", state.theme.to_css(), crate::ui::web::editor::EDITOR_CSS, crate::ui::web::split::SPLIT_CSS);
         let style = match doc.get_element_by_id("lq-theme") {
             Some(style) => Some(style),
             None => doc.create_element("style").ok().and_then(|style| {
                 style.set_id("lq-theme");
-                let parent = doc
-                    .query_selector("head")
-                    .ok()
-                    .flatten()
-                    .or_else(|| doc.body().map(Into::into))?;
+                let parent = doc.query_selector("head").ok().flatten().or_else(|| doc.body().map(Into::into))?;
                 parent.append_child(&style).ok()?;
                 Some(style)
             }),
@@ -953,17 +905,14 @@ mod browser {
         root.add_event_listener_with_callback("click", click.as_ref().unchecked_ref())
             .map_err(|_| Error::general_error("failed to attach click listener".to_string()))?;
         // Dragging the boundary of an editor and its preview (design `editor-preview-split`).
-        let drag_state: Rc<std::cell::RefCell<Option<SplitDrag>>> =
-            Rc::new(std::cell::RefCell::new(None));
+        let drag_state: Rc<std::cell::RefCell<Option<SplitDrag>>> = Rc::new(std::cell::RefCell::new(None));
         let drag_ctx = ctx.clone();
         let pointer = Closure::wrap(Box::new(move |ev: web_sys::Event| {
             dispatch_split_pointer(&ev, &drag_state, &drag_ctx);
         }) as Box<dyn FnMut(web_sys::Event)>);
         for kind in SPLIT_POINTER_EVENTS {
             root.add_event_listener_with_callback(kind, pointer.as_ref().unchecked_ref())
-                .map_err(|_| {
-                    Error::general_error("failed to attach pointer listener".to_string())
-                })?;
+                .map_err(|_| Error::general_error("failed to attach pointer listener".to_string()))?;
         }
         root.add_event_listener_with_callback("change", change.as_ref().unchecked_ref())
             .map_err(|_| Error::general_error("failed to attach change listener".to_string()))?;
@@ -994,15 +943,8 @@ mod browser {
                     f(events);
                 }
             });
-        let stopped = spawn_driver_loop(
-            envref,
-            current_env,
-            app_state,
-            sender,
-            receiver,
-            after_run,
-            Some((ui, cell, icons)),
-        );
+        let stopped =
+            spawn_driver_loop(envref, current_env, app_state, sender, receiver, after_run, Some((ui, cell, icons)));
 
         Ok(MountHandle {
             dom: Some(DomParts {
@@ -1104,15 +1046,7 @@ mod browser {
             current_env,
             on_tick,
         } = options;
-        let stopped = spawn_driver_loop(
-            envref,
-            current_env,
-            app_state,
-            sender,
-            receiver,
-            on_tick,
-            None,
-        );
+        let stopped = spawn_driver_loop(envref, current_env, app_state, sender, receiver, on_tick, None);
         Ok(MountHandle { dom: None, stopped })
     }
 }

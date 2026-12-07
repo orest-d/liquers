@@ -106,11 +106,7 @@ pub enum FieldValue {
     Text(String),
     /// A link: its query text and its own nodes (AC-1, AC-19). `is_key` is true for a `-R-key/…`
     /// link, which acts as a key (AC-15).
-    Link {
-        query: String,
-        nodes: Vec<EditorNode>,
-        is_key: bool,
-    },
+    Link { query: String, nodes: Vec<EditorNode>, is_key: bool },
     /// The items of a variadic argument (AC-2).
     Items(Vec<FieldValue>),
     /// A source the editor shows but does not edit (a nested pipeline, a placeholder).
@@ -144,12 +140,8 @@ pub enum JsonForm {
 
 impl JsonForm {
     /// The forms, in the order a chooser offers them.
-    pub const ALL: [JsonForm; 4] = [
-        JsonForm::Null,
-        JsonForm::Scalar,
-        JsonForm::List,
-        JsonForm::Dictionary,
-    ];
+    pub const ALL: [JsonForm; 4] =
+        [JsonForm::Null, JsonForm::Scalar, JsonForm::List, JsonForm::Dictionary];
 
     /// The word a chooser shows.
     pub fn label(&self) -> &'static str {
@@ -184,17 +176,10 @@ impl JsonForm {
         let values: Vec<String> = match from {
             JsonForm::Null => Vec::new(),
             JsonForm::Scalar => items.iter().map(|s| s.as_ref().to_string()).collect(),
-            JsonForm::List => items
-                .iter()
-                .skip(1)
-                .map(|s| s.as_ref().to_string())
-                .collect(),
-            JsonForm::Dictionary => items
-                .iter()
-                .skip(1)
-                .step_by(2)
-                .map(|s| s.as_ref().to_string())
-                .collect(),
+            JsonForm::List => items.iter().skip(1).map(|s| s.as_ref().to_string()).collect(),
+            JsonForm::Dictionary => {
+                items.iter().skip(1).step_by(2).map(|s| s.as_ref().to_string()).collect()
+            }
         };
         match self {
             JsonForm::Null => Vec::new(),
@@ -355,20 +340,16 @@ impl EditorField {
                     | FieldValue::Other(_) => None,
                 })
                 .collect(),
-            FieldValue::Unset
-            | FieldValue::Text(_)
-            | FieldValue::Link { .. }
-            | FieldValue::Other(_) => Vec::new(),
+            FieldValue::Unset | FieldValue::Text(_) | FieldValue::Link { .. } | FieldValue::Other(_) => {
+                Vec::new()
+            }
         }
     }
 
     /// The form of a JSON value argument, read from its items.
     pub fn json_form(&self) -> JsonForm {
-        let texts: Vec<String> = self
-            .item_texts()
-            .into_iter()
-            .map(|t| t.unwrap_or_else(|| "?".to_string()))
-            .collect();
+        let texts: Vec<String> =
+            self.item_texts().into_iter().map(|t| t.unwrap_or_else(|| "?".to_string())).collect();
         JsonForm::of(&texts)
     }
 
@@ -405,18 +386,9 @@ pub const RESOURCE_HEADERS: &[&str] = &[
 #[derive(Debug, Clone, PartialEq)]
 pub enum EditorNode {
     /// A resource: its header (`None` for a key editor, which has no header) and its key.
-    Resource {
-        path: NodePath,
-        header: Option<String>,
-        key: String,
-        note: Option<String>,
-    },
+    Resource { path: NodePath, header: Option<String>, key: String, note: Option<String> },
     /// The `ns` list of a run of actions (AC-16, AC-25).
-    Namespaces {
-        path: NodePath,
-        list: Vec<String>,
-        unused: Vec<String>,
-    },
+    Namespaces { path: NodePath, list: Vec<String>, unused: Vec<String> },
     /// An action resolved by the registry.
     Action {
         path: NodePath,
@@ -436,17 +408,9 @@ pub enum EditorNode {
     /// A literal value element.
     Value { path: NodePath, json: String },
     /// A subtree the editor shows read-only (a nested pipeline).
-    Nested {
-        path: NodePath,
-        label: String,
-        nodes: Vec<EditorNode>,
-    },
+    Nested { path: NodePath, label: String, nodes: Vec<EditorNode> },
     /// An element the editor shows as text, with the reason it is not edited (AC-23).
-    Opaque {
-        path: NodePath,
-        text: String,
-        reason: String,
-    },
+    Opaque { path: NodePath, text: String, reason: String },
 }
 
 impl EditorNode {
@@ -603,27 +567,17 @@ impl EditorTree {
         self.spans
             .iter()
             .filter(|s| s.range.start <= offset && offset <= s.range.end)
-            .min_by_key(|s| {
-                (
-                    s.range.end - s.range.start,
-                    std::cmp::Reverse(s.path.0.len()),
-                )
-            })
+            .min_by_key(|s| (s.range.end - s.range.start, std::cmp::Reverse(s.path.0.len())))
     }
 
     /// The range of `target` at `path`, when the text has one.
     pub fn span_of(&self, path: &NodePath, target: &SpanTarget) -> Option<std::ops::Range<usize>> {
-        self.spans
-            .iter()
-            .find(|s| &s.path == path && &s.target == target)
-            .map(|s| s.range.clone())
+        self.spans.iter().find(|s| &s.path == path && &s.target == target).map(|s| s.range.clone())
     }
 
     /// The index of the last action node of the top level.
     pub fn last_action(&self) -> Option<usize> {
-        self.nodes
-            .iter()
-            .rposition(|n| matches!(n, EditorNode::Action { .. }))
+        self.nodes.iter().rposition(|n| matches!(n, EditorNode::Action { .. }))
     }
 }
 
@@ -677,11 +631,7 @@ pub fn scale_numeric(argument: &ArgumentInfo, value: f64, max: f64) -> Result<Js
             "is not a numeric argument",
         ));
     }
-    let fraction = if max > 0.0 {
-        (value / max).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
+    let fraction = if max > 0.0 { (value / max).clamp(0.0, 1.0) } else { 0.0 };
     let integer = matches!(
         argument.argument_type,
         ArgumentType::Integer | ArgumentType::IntegerOption

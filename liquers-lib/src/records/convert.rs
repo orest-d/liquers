@@ -95,11 +95,7 @@ fn record_from_json_value(
     options: &ToRecordOptions,
 ) -> Result<Arc<dyn RecordView>, Error> {
     let batch = match &options.schema {
-        Some(schema) => from_json(
-            value,
-            JsonOrient::Auto,
-            ReadSchema::Declared(schema.as_ref()),
-        )?,
+        Some(schema) => from_json(value, JsonOrient::Auto, ReadSchema::Declared(schema.as_ref()))?,
         None => from_json(value, JsonOrient::Auto, ReadSchema::Infer)?,
     };
     Ok(Arc::new(batch) as Arc<dyn RecordView>)
@@ -112,9 +108,8 @@ fn record_from_json_value(
 /// discriminator (see `liquers-records/src/manifest.rs`'s `ManifestKind::default`).
 fn yaml_has_manifest_discriminator(text: &str) -> bool {
     match serde_yaml::from_str::<serde_yaml::Value>(text) {
-        Ok(document) => {
-            document.get("manifest").and_then(|value| value.as_str()) == Some("record-stream")
-        }
+        Ok(document) => document.get("manifest").and_then(|value| value.as_str())
+            == Some("record-stream"),
         Err(_) => false,
     }
 }
@@ -298,10 +293,7 @@ fn manifest_key(metadata: &Metadata) -> Result<Option<Key>, Error> {
 /// key can be supplied, so keylessness is final here. `ManifestSpec::check_unkeyed_chunk_arguments`
 /// does not cover it — it counts a chunk whose query ends in a filename as keyed whether or not the
 /// manifest has a key.
-fn manifest_source(
-    spec: ManifestSpec,
-    metadata: &Metadata,
-) -> Result<Arc<dyn RecordSource>, Error> {
+fn manifest_source(spec: ManifestSpec, metadata: &Metadata) -> Result<Arc<dyn RecordSource>, Error> {
     let key = manifest_key(metadata)?;
     if key.is_none() {
         refuse_keyless_arguments(&spec)?;
@@ -310,8 +302,7 @@ fn manifest_source(
 }
 
 fn refuse_keyless_arguments(spec: &ManifestSpec) -> Result<(), Error> {
-    let why =
-        "but the manifest has no key (it was not read from a `*.manifest.yaml` file), so its \
+    let why = "but the manifest has no key (it was not read from a `*.manifest.yaml` file), so its \
                chunks are unkeyed queries and the arguments could not be applied";
     if !spec.arguments.is_empty() || !spec.links.is_empty() {
         return Err(Error::general_error(format!(

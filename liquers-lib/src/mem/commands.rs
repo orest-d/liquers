@@ -59,9 +59,9 @@ fn fields_of(fields: &Value) -> Result<IndexMap<String, serde_json::Value>, Erro
         | serde_json::Value::Bool(_)
         | serde_json::Value::Number(_)
         | serde_json::Value::String(_)
-        | serde_json::Value::Array(_) => Err(Error::general_error(
-            "fields must be a mapping of field names to values".to_string(),
-        )),
+        | serde_json::Value::Array(_) => {
+            Err(Error::general_error("fields must be a mapping of field names to values".to_string()))
+        }
     }
 }
 
@@ -71,9 +71,7 @@ fn shown_note<E: Environment<Value = Value>>(
     total: usize,
 ) -> Result<(), Error> {
     if shown < total {
-        context.info(&format!(
-            "shown {shown} of {total}; raise limit to see more"
-        ))
+        context.info(&format!("shown {shown} of {total}; raise limit to see more"))
     } else {
         context.info(&format!("shown {shown} of {total}"))
     }
@@ -88,9 +86,7 @@ pub async fn overview<E: Environment<Value = Value>>(
 ) -> Result<Value, Error> {
     let log_lines = non_negative(log_lines, "log_lines")?;
     let layout = layout_of(&root, &context).await?;
-    Ok(Value::from(
-        overview_text(&layout, &root, log_lines, &context).await?,
-    ))
+    Ok(Value::from(overview_text(&layout, &root, log_lines, &context).await?))
 }
 
 /// `-mem-describe`.
@@ -101,9 +97,7 @@ pub async fn describe<E: Environment<Value = Value>>(
     context: Context<E>,
 ) -> Result<Value, Error> {
     let layout = layout_of(&root, &context).await?;
-    Ok(Value::from(
-        describe_text(&layout, &root, &collection, &context).await?,
-    ))
+    Ok(Value::from(describe_text(&layout, &root, &collection, &context).await?))
 }
 
 /// `-mem-list`.
@@ -119,16 +113,8 @@ pub async fn list<E: Environment<Value = Value>>(
     let depth = non_negative(depth, "depth")?;
     let limit = non_negative(limit, "limit")?;
     let layout = layout_of(&root, &context).await?;
-    let (view, shown, total) = list_view(
-        &layout,
-        &root,
-        &folder,
-        depth,
-        include_superseded,
-        limit,
-        &context,
-    )
-    .await?;
+    let (view, shown, total) =
+        list_view(&layout, &root, &folder, depth, include_superseded, limit, &context).await?;
     shown_note(&context, shown, total)?;
     Ok(Value::from_record_view(view))
 }
@@ -158,15 +144,7 @@ pub async fn search<E: Environment<Value = Value>>(
     };
     let layout = layout_of(&root, &context).await?;
     let (view, report) = search_memories(
-        &layout,
-        &root,
-        &folder,
-        &text,
-        by_section,
-        &filter,
-        limit,
-        include_superseded,
-        &context,
+        &layout, &root, &folder, &text, by_section, &filter, limit, include_superseded, &context,
     )
     .await?;
     for warning in &report.warnings {
@@ -191,17 +169,9 @@ pub async fn read<E: Environment<Value = Value>>(
         let key = value.try_into_key()?;
         let (bytes, metadata) = context.get_envref().get_async_store().get(&key).await?;
         let text = String::from_utf8(bytes).map_err(|_| {
-            Error::general_error(format!(
-                "read needs a text document; {} is not UTF-8",
-                key.encode()
-            ))
+            Error::general_error(format!("read needs a text document; {} is not UTF-8", key.encode()))
         })?;
-        (
-            text,
-            metadata.title().to_string(),
-            metadata.description().to_string(),
-            Some(key),
-        )
+        (text, metadata.title().to_string(), metadata.description().to_string(), Some(key))
     } else {
         let text = value.try_into_string().map_err(|_| {
             Error::general_error(format!(
@@ -209,12 +179,7 @@ pub async fn read<E: Environment<Value = Value>>(
                 value.identifier()
             ))
         })?;
-        (
-            text,
-            state.metadata.title().to_string(),
-            state.metadata.description().to_string(),
-            state.metadata.key()?,
-        )
+        (text, state.metadata.title().to_string(), state.metadata.description().to_string(), state.metadata.key()?)
     };
     let part = read_part(&text, &title, &description, &tier, &section, &lines)?;
     if let Some(key) = key {
@@ -237,16 +202,7 @@ pub async fn similar<E: Environment<Value = Value>>(
     let limit = non_negative(limit, "limit")?;
     let layout = layout_of(&root, &context).await?;
     let schema = layout.collection(&collection)?;
-    let view = similar_view(
-        &layout,
-        &root,
-        schema,
-        &title,
-        &description,
-        limit,
-        &context,
-    )
-    .await?;
+    let view = similar_view(&layout, &root, schema, &title, &description, limit, &context).await?;
     context.info(&format!("{} similar", view.len()))?;
     Ok(Value::from_record_view(view))
 }
@@ -269,9 +225,7 @@ pub async fn new<E: Environment<Value = Value>>(
     let layout = layout_of(&root, &context).await?;
     let schema = layout.collection(&collection)?;
     if !schema.writable {
-        return Err(Error::general_error(format!(
-            "collection '{collection}' is not writable"
-        )));
+        return Err(Error::general_error(format!("collection '{collection}' is not writable")));
     }
     if title.trim().is_empty() || description.trim().is_empty() {
         return Err(Error::general_error(
@@ -280,8 +234,7 @@ pub async fn new<E: Environment<Value = Value>>(
         ));
     }
     if !force {
-        let candidates =
-            similar_view(&layout, &root, schema, &title, &description, 5, &context).await?;
+        let candidates = similar_view(&layout, &root, schema, &title, &description, 5, &context).await?;
         if candidates.len() > 0 {
             let mut rows = Vec::new();
             for row in 0..candidates.len() {
@@ -300,30 +253,19 @@ pub async fn new<E: Environment<Value = Value>>(
     }
     let given = fields_of(&fields)?;
     let today = today();
-    let id = match given
-        .get("id")
-        .map(|v| super::front_matter::value_text(Some(v)))
-    {
+    let id = match given.get("id").map(|v| super::front_matter::value_text(Some(v))) {
         Some(id) if !id.is_empty() => id,
         Some(_) | None => schema.derive_id(&title, &today),
     };
     if id.is_empty() {
-        return Err(Error::general_error(format!(
-            "no id can be derived from the title '{title}'"
-        )));
+        return Err(Error::general_error(format!("no id can be derived from the title '{title}'")));
     }
     let key = schema.key_for_id(&root, &id)?;
     // Schema fields first, in their order, then title, description and the rest.
     let mut ordered: IndexMap<String, serde_json::Value> = IndexMap::new();
     let mut given = given;
-    given.insert(
-        "title".to_string(),
-        serde_json::Value::String(title.clone()),
-    );
-    given.insert(
-        "description".to_string(),
-        serde_json::Value::String(description.clone()),
-    );
+    given.insert("title".to_string(), serde_json::Value::String(title.clone()));
+    given.insert("description".to_string(), serde_json::Value::String(description.clone()));
     schema.apply_defaults(&mut given);
     for (name, rule) in &schema.fields {
         let is_id = name == "id" || rule.equals.is_some();
@@ -342,15 +284,9 @@ pub async fn new<E: Environment<Value = Value>>(
         if let Some(template) = &schema.template {
             if let Some(bytes) = read_bytes(&envref, &join_path(&root, template)?).await? {
                 let text = String::from_utf8_lossy(&bytes).into_owned();
-                body = FrontMatterDoc::parse(&text)
-                    .map(|d| d.body().to_string())
-                    .unwrap_or(text);
+                body = FrontMatterDoc::parse(&text).map(|d| d.body().to_string()).unwrap_or(text);
                 // The template's own title heading becomes the memory's.
-                if let Some(line) = body
-                    .lines()
-                    .find(|l| l.starts_with("# "))
-                    .map(str::to_string)
-                {
+                if let Some(line) = body.lines().find(|l| l.starts_with("# ")).map(str::to_string) {
                     body = body.replacen(&line, &format!("# {title}"), 1);
                 }
             }
@@ -360,17 +296,12 @@ pub async fn new<E: Environment<Value = Value>>(
         body = format!("# {title}\n");
     }
     let text = compose(&ordered, &body)?;
-    let outcome = commit(
-        &envref,
-        &root,
-        &layout,
-        WriteRequest {
-            key,
-            op: WriteOp::Create { text },
-            expected: None,
-            reason,
-        },
-    )
+    let outcome = commit(&envref, &root, &layout, WriteRequest {
+        key,
+        op: WriteOp::Create { text },
+        expected: None,
+        reason,
+    })
     .await?;
     context.info(&format!("version {}", outcome.version_after))?;
     json(serde_json::json!({
@@ -407,29 +338,19 @@ pub async fn write<E: Environment<Value = Value>>(
     context: Context<E>,
 ) -> Result<Value, Error> {
     let key = key_state(&state, "write")?;
-    let expected = if expected_version.trim().is_empty() {
-        None
-    } else {
-        Some(parse_version(&expected_version)?)
-    };
+    let expected = if expected_version.trim().is_empty() { None } else { Some(parse_version(&expected_version)?) };
     let mut fields = fields_of(&fields)?;
     if !title.trim().is_empty() {
         fields.insert("title".to_string(), serde_json::Value::String(title));
     }
     if !description.trim().is_empty() {
-        fields.insert(
-            "description".to_string(),
-            serde_json::Value::String(description),
-        );
+        fields.insert("description".to_string(), serde_json::Value::String(description));
     }
     let old = if supersedes.trim().is_empty() {
         None
     } else {
         let old = join_path(&root, supersedes.trim())?;
-        fields.insert(
-            "supersedes".to_string(),
-            serde_json::Value::String(relative_path(&root, &old)),
-        );
+        fields.insert("supersedes".to_string(), serde_json::Value::String(relative_path(&root, &old)));
         Some(old)
     };
     let body = (!body.is_empty()).then_some(body);
@@ -445,17 +366,12 @@ pub async fn write<E: Environment<Value = Value>>(
             return Err(Error::key_not_found(old));
         }
     }
-    let outcome = commit(
-        &envref,
-        &root,
-        &layout,
-        WriteRequest {
-            key: key.clone(),
-            op: WriteOp::Write { fields, body },
-            expected,
-            reason: reason.clone(),
-        },
-    )
+    let outcome = commit(&envref, &root, &layout, WriteRequest {
+        key: key.clone(),
+        op: WriteOp::Write { fields, body },
+        expected,
+        reason: reason.clone(),
+    })
     .await?;
     context.info(&format!("version {}", outcome.version_after))?;
     let mut result = outcome.to_json(&root);
@@ -465,20 +381,12 @@ pub async fn write<E: Environment<Value = Value>>(
             "superseded_by".to_string(),
             serde_json::Value::String(relative_path(&root, &key)),
         );
-        let second = commit(
-            &envref,
-            &root,
-            &layout,
-            WriteRequest {
-                key: old.clone(),
-                op: WriteOp::Write {
-                    fields: mark,
-                    body: None,
-                },
-                expected: None,
-                reason,
-            },
-        )
+        let second = commit(&envref, &root, &layout, WriteRequest {
+            key: old.clone(),
+            op: WriteOp::Write { fields: mark, body: None },
+            expected: None,
+            reason,
+        })
         .await
         .map_err(|e| {
             Error::general_error(format!(
@@ -513,23 +421,14 @@ pub async fn edit<E: Environment<Value = Value>>(
 ) -> Result<Value, Error> {
     let ops = edit_ops(&old, &new, &field, &value, &section, &row)?;
     let key = key_state(&state, "edit")?;
-    let expected = if expected_version.trim().is_empty() {
-        None
-    } else {
-        Some(parse_version(&expected_version)?)
-    };
+    let expected = if expected_version.trim().is_empty() { None } else { Some(parse_version(&expected_version)?) };
     let layout = layout_of(&root, &context).await?;
-    let outcome = commit(
-        &context.get_envref(),
-        &root,
-        &layout,
-        WriteRequest {
-            key,
-            op: WriteOp::Edit(ops),
-            expected,
-            reason,
-        },
-    )
+    let outcome = commit(&context.get_envref(), &root, &layout, WriteRequest {
+        key,
+        op: WriteOp::Edit(ops),
+        expected,
+        reason,
+    })
     .await?;
     context.info(&format!("version {}", outcome.version_after))?;
     json(outcome.to_json(&root))
@@ -544,10 +443,7 @@ pub async fn check<E: Environment<Value = Value>>(
     let folder = key_state(&state, "check")?;
     let layout = layout_of(&root, &context).await?;
     let (view, report) = check_view(&layout, &root, &folder, &context).await?;
-    context.info(&format!(
-        "{} errors, {} warnings",
-        report.errors, report.warnings
-    ))?;
+    context.info(&format!("{} errors, {} warnings", report.errors, report.warnings))?;
     if !report.unsupported.is_empty() {
         context.info(&format!("unsupported: {}", report.unsupported.join("; ")))?;
     }

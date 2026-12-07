@@ -313,12 +313,7 @@ mod tests {
         let mut facts = FactsIn::new(&key);
         facts.bytes = Some(text);
         let mut record = MetadataRecord::new();
-        run(
-            "front_matter/markdown_tiers-Problem-Purpose",
-            Stage::Read,
-            &mut record,
-            &facts,
-        )?;
+        run("front_matter/markdown_tiers-Problem-Purpose", Stage::Read, &mut record, &facts)?;
         assert_eq!(record.title, "The title");
         assert_eq!(record.description, "It breaks.");
         // Fields already set by front_matter are kept; without a listed section, the first

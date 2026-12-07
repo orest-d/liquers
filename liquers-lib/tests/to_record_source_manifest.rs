@@ -8,11 +8,8 @@ use liquers_core::{
     state::State,
     value::ValueInterface,
 };
-use liquers_lib::{
-    records::{to_record_source, ToRecordOptions},
-    value::Value,
-};
 use liquers_macro::register_command;
+use liquers_lib::{records::{to_record_source, ToRecordOptions}, value::Value};
 
 /// `register_command!` resolves a `context` parameter's environment through this alias.
 type CommandEnvironment = SimpleEnvironment<Value>;
@@ -26,14 +23,12 @@ async fn probe_is_manifest(
     context: Context<CommandEnvironment>,
 ) -> Result<Value, Error> {
     let options = ToRecordOptions::default();
-    let source =
-        to_record_source(state.data_unchecked(), &state.metadata, &options, &context).await?;
+    let source = to_record_source(state.data_unchecked(), &state.metadata, &options, &context).await?;
     Ok(Value::from(source.manifest().is_some()))
 }
 
 #[tokio::test]
-async fn to_record_source_recognizes_the_manifest_discriminator(
-) -> Result<(), Box<dyn std::error::Error>> {
+async fn to_record_source_recognizes_the_manifest_discriminator() -> Result<(), Box<dyn std::error::Error>> {
     let mut env = SimpleEnvironment::<Value>::new();
     let cr = &mut env.command_registry;
     register_command!(cr, fn manifest_text(state) -> result)?;

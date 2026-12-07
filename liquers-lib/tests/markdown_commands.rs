@@ -95,10 +95,7 @@ async fn eval(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<State<
     Ok(state)
 }
 
-async fn view_of(
-    envref: &EnvRef<CommandEnvironment>,
-    query: &str,
-) -> Result<Arc<dyn RecordView>, Error> {
+async fn view_of(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<Arc<dyn RecordView>, Error> {
     eval(envref, query).await?.value()?.as_record_view()
 }
 
@@ -107,10 +104,7 @@ async fn text_of(envref: &EnvRef<CommandEnvironment>, query: &str) -> Result<Str
 }
 
 fn texts(view: &Arc<dyn RecordView>, name: &str) -> Vec<String> {
-    let index = view
-        .schema()
-        .index_of(name)
-        .unwrap_or_else(|| panic!("no column '{name}'"));
+    let index = view.schema().index_of(name).unwrap_or_else(|| panic!("no column '{name}'"));
     (0..view.len())
         .map(|row| match view.value(row, index).expect("cell") {
             FieldValue::Text(t) => t.to_string(),
@@ -129,27 +123,11 @@ async fn outline_lists_headings() -> Res {
     let view = view_of(&env, &format!("{DOC}/outline")).await?;
     assert_eq!(
         texts(&view, "heading"),
-        vec![
-            "Agent Memory Service",
-            "1. Layers",
-            "8. Storage",
-            "Details",
-            "History",
-            "Appendix",
-            "Notes",
-            "Phase 2",
-            "Notes"
-        ]
+        vec!["Agent Memory Service", "1. Layers", "8. Storage", "Details", "History", "Appendix", "Notes", "Phase 2", "Notes"]
     );
-    assert_eq!(
-        texts(&view, "address"),
-        vec!["1", "1.1", "1.2", "1.2.1", "1.3", "2", "2.1", "2.2", "2.3"]
-    );
+    assert_eq!(texts(&view, "address"), vec!["1", "1.1", "1.2", "1.2.1", "1.3", "2", "2.1", "2.2", "2.3"]);
     assert_eq!(texts(&view, "number")[2], "8");
-    assert_eq!(
-        texts(&view, "path")[3],
-        "Agent Memory Service > 8. Storage > Details"
-    );
+    assert_eq!(texts(&view, "path")[3], "Agent Memory Service > 8. Storage > Details");
     assert_eq!(texts(&view, "line")[0], "4");
     assert_eq!(texts(&view, "level")[7], "2", "a setext heading counts");
     Ok(())
@@ -159,22 +137,10 @@ async fn outline_lists_headings() -> Res {
 async fn section_by_number_text_and_placeholder() -> Res {
     let env = env().await?;
     let by_number = text_of(&env, &format!("{DOC}/section-1.2")).await?;
-    assert!(
-        by_number.starts_with("## 8. Storage\n") && by_number.contains("### Details"),
-        "{by_number}"
-    );
-    assert_eq!(
-        text_of(&env, &format!("{DOC}/section-_.storage")).await?,
-        by_number
-    );
-    assert_eq!(
-        text_of(&env, &format!("{DOC}/section-1.storage")).await?,
-        by_number
-    );
-    assert_eq!(
-        text_of(&env, &format!("{DOC}/section-appendix.phase~.2")).await?,
-        "Phase 2\n-------\n\n"
-    );
+    assert!(by_number.starts_with("## 8. Storage\n") && by_number.contains("### Details"), "{by_number}");
+    assert_eq!(text_of(&env, &format!("{DOC}/section-_.storage")).await?, by_number);
+    assert_eq!(text_of(&env, &format!("{DOC}/section-1.storage")).await?, by_number);
+    assert_eq!(text_of(&env, &format!("{DOC}/section-appendix.phase~.2")).await?, "Phase 2\n-------\n\n");
     Ok(())
 }
 
@@ -182,10 +148,7 @@ async fn section_by_number_text_and_placeholder() -> Res {
 async fn section_flags() -> Res {
     let env = env().await?;
     let own = text_of(&env, &format!("{DOC}/section-_.storage-f")).await?;
-    assert!(
-        own.starts_with("## 8. Storage") && !own.contains("Details"),
-        "{own}"
-    );
+    assert!(own.starts_with("## 8. Storage") && !own.contains("Details"), "{own}");
     let body = text_of(&env, &format!("{DOC}/section-_.storage-f-f")).await?;
     assert!(body.starts_with("\nStorage text"), "{body:?}");
     Ok(())
@@ -196,16 +159,10 @@ async fn section_errors_name_candidates() -> Res {
     let env = env().await?;
     let ambiguous = eval(&env, &format!("{DOC}/section-_.notes")).await;
     let message = format!("{:?}", ambiguous.err().ok_or("expected an error")?);
-    assert!(
-        message.contains("2.1 (Notes") && message.contains("2.3 (Notes"),
-        "{message}"
-    );
+    assert!(message.contains("2.1 (Notes") && message.contains("2.3 (Notes"), "{message}");
     let missing = eval(&env, &format!("{DOC}/section-storage")).await;
     let message = format!("{:?}", missing.err().ok_or("expected an error")?);
-    assert!(
-        message.contains("deeper sections match: 1.2 (8. Storage"),
-        "{message}"
-    );
+    assert!(message.contains("deeper sections match: 1.2 (8. Storage"), "{message}");
     let reserved = eval(&env, &format!("{DOC}/section-my_var")).await;
     assert!(reserved.is_err());
     Ok(())
@@ -217,17 +174,7 @@ async fn sections_level_filter() -> Res {
     let all = view_of(&env, &format!("{DOC}/sections")).await?;
     assert_eq!(all.len(), 9);
     let level2 = view_of(&env, &format!("{DOC}/sections--2")).await?;
-    assert_eq!(
-        texts(&level2, "heading"),
-        vec![
-            "1. Layers",
-            "8. Storage",
-            "History",
-            "Notes",
-            "Phase 2",
-            "Notes"
-        ]
-    );
+    assert_eq!(texts(&level2, "heading"), vec!["1. Layers", "8. Storage", "History", "Notes", "Phase 2", "Notes"]);
     let under = view_of(&env, &format!("{DOC}/sections-_.storage")).await?;
     assert_eq!(texts(&under, "heading"), vec!["8. Storage", "Details"]);
     assert!(texts(&under, "text")[1].starts_with("### Details"));
@@ -238,18 +185,12 @@ async fn sections_level_filter() -> Res {
 async fn links_resolve_against_the_input_key() -> Res {
     let env = env().await?;
     let view = view_of(&env, &format!("{DOC}/links")).await?;
-    assert_eq!(
-        texts(&view, "target_kind"),
-        vec!["relative", "relative", "url", "query"]
-    );
+    assert_eq!(texts(&view, "target_kind"), vec!["relative", "relative", "url", "query"]);
     assert_eq!(texts(&view, "key")[0], "specs/guides/GUIDE.md");
     assert_eq!(texts(&view, "anchor")[0], "part");
     assert_eq!(texts(&view, "kind")[1], "reference");
     assert_eq!(texts(&view, "key")[1], "specs/guides/STORE_CONFIG_GUIDE.md");
-    assert_eq!(
-        texts(&view, "target")[3],
-        "-R/data/a_b.csv/-/replace-a~~b-x_y"
-    );
+    assert_eq!(texts(&view, "target")[3], "-R/data/a_b.csv/-/replace-a~~b-x_y");
     assert_eq!(texts(&view, "section"), vec!["1", "1.2", "1.2", "1.2"]);
     let storage = view_of(&env, &format!("{DOC}/links-1.1")).await?;
     assert_eq!(storage.len(), 0);
@@ -268,13 +209,7 @@ async fn table_under_heading() -> Res {
 #[tokio::test]
 async fn table_missing_is_an_error() -> Res {
     let env = env().await?;
-    let message = format!(
-        "{:?}",
-        eval(&env, &format!("{DOC}/table-_.storage"))
-            .await
-            .err()
-            .ok_or("expected an error")?
-    );
+    let message = format!("{:?}", eval(&env, &format!("{DOC}/table-_.storage")).await.err().ok_or("expected an error")?);
     assert!(message.contains("has 0 table(s)"), "{message}");
     let second = eval(&env, &format!("{DOC}/table-_.history-2")).await;
     assert!(second.is_err());

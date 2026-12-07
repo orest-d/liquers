@@ -56,18 +56,9 @@ async fn a_manifest_written_through_the_manager_is_seen_and_removed_again() -> R
     manager
         .set_binary(&manifest, MANIFEST.as_bytes(), text_metadata())
         .await?;
-    assert!(
-        manager.contains(&explicit).await?,
-        "an explicit chunk is listed"
-    );
-    assert!(
-        manager.can_make(&template).await?,
-        "a template chunk is producible"
-    );
-    assert!(
-        !manager.contains(&template).await?,
-        "a template chunk is not listed"
-    );
+    assert!(manager.contains(&explicit).await?, "an explicit chunk is listed");
+    assert!(manager.can_make(&template).await?, "a template chunk is producible");
+    assert!(!manager.contains(&template).await?, "a template chunk is not listed");
 
     manager.remove(&manifest).await?;
     assert!(!manager.contains(&explicit).await?);

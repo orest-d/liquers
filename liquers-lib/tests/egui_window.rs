@@ -58,13 +58,7 @@ fn window_renders_and_the_hook_closes_it(runtime: &tokio::runtime::Runtime) -> R
             FrameControl::Continue
         }
     };
-    run_window(
-        options(),
-        &mut driver,
-        runtime.handle(),
-        &WindowCloser::default(),
-        Some(&mut hook),
-    )?;
+    run_window(options(), &mut driver, runtime.handle(), &WindowCloser::default(), Some(&mut hook))?;
     assert!(frames.load(Ordering::SeqCst) >= 6);
     let roots = runtime.block_on(async { app_state.lock().await.roots() });
     assert_eq!(roots.len(), 1, "the console became a root element");
@@ -83,9 +77,7 @@ fn closer_from_another_thread_closes(runtime: &tokio::runtime::Runtime) -> Resul
     let started = Instant::now();
     run_window(options(), &mut driver, runtime.handle(), &closer, None)?;
     assert!(started.elapsed() < Duration::from_secs(10));
-    closing
-        .join()
-        .map_err(|_| Error::general_error("closer thread panicked".to_string()))?;
+    closing.join().map_err(|_| Error::general_error("closer thread panicked".to_string()))?;
     Ok(())
 }
 
@@ -105,16 +97,8 @@ fn quit_closes_the_window(runtime: &tokio::runtime::Runtime) -> Result<(), Error
         std::thread::sleep(Duration::from_millis(300));
         ui.request_quit();
     });
-    run_window(
-        options(),
-        &mut driver,
-        runtime.handle(),
-        &WindowCloser::default(),
-        None,
-    )?;
-    quitting
-        .join()
-        .map_err(|_| Error::general_error("quit thread panicked".to_string()))?;
+    run_window(options(), &mut driver, runtime.handle(), &WindowCloser::default(), None)?;
+    quitting.join().map_err(|_| Error::general_error("quit thread panicked".to_string()))?;
     let _unused: Option<UIEvent> = None;
     Ok(())
 }
@@ -128,26 +112,14 @@ fn second_window_is_refused_and_a_later_one_opens(
     let mut inner = driver(runtime)?;
     let refused: std::cell::RefCell<Option<Error>> = std::cell::RefCell::new(None);
     let mut hook = |_: &Tick| {
-        let result = run_window(
-            options(),
-            &mut inner,
-            runtime.handle(),
-            &WindowCloser::default(),
-            None,
-        );
+        let result = run_window(options(), &mut inner, runtime.handle(), &WindowCloser::default(), None);
         *refused.borrow_mut() = result.err();
         FrameControl::Close
     };
-    run_window(
-        options(),
-        &mut outer,
-        runtime.handle(),
-        &WindowCloser::default(),
-        Some(&mut hook),
-    )?;
-    let refused = refused
-        .into_inner()
-        .ok_or_else(|| Error::general_error("the nested window was not refused".to_string()))?;
+    run_window(options(), &mut outer, runtime.handle(), &WindowCloser::default(), Some(&mut hook))?;
+    let refused = refused.into_inner().ok_or_else(|| {
+        Error::general_error("the nested window was not refused".to_string())
+    })?;
     assert!(refused.to_string().contains("already open"), "{refused}");
     Ok(())
 }
@@ -168,13 +140,7 @@ fn ui_section_sets_the_window_theme(runtime: &tokio::runtime::Runtime) -> Result
             FrameControl::Continue
         }
     };
-    run_window(
-        options().with_ui(ui),
-        &mut driver,
-        runtime.handle(),
-        &WindowCloser::default(),
-        Some(&mut hook),
-    )?;
+    run_window(options().with_ui(ui), &mut driver, runtime.handle(), &WindowCloser::default(), Some(&mut hook))?;
     let theme = driver.ui_context().theme();
     if theme.mode != ThemeMode::Light || theme.density != Density::Compact {
         return Err(Error::general_error(format!(
@@ -186,8 +152,7 @@ fn ui_section_sets_the_window_theme(runtime: &tokio::runtime::Runtime) -> Result
 }
 
 fn main() {
-    let has_display =
-        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let has_display = std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
     if !has_display {
         eprintln!("egui_window: skipped, no DISPLAY or WAYLAND_DISPLAY (run under xvfb-run)");
         return;
@@ -197,23 +162,11 @@ fn main() {
         Err(e) => panic!("cannot build a runtime: {e}"),
     };
     let cases: [(&str, fn(&tokio::runtime::Runtime) -> Result<(), Error>); 5] = [
-        (
-            "window_renders_and_the_hook_closes_it",
-            window_renders_and_the_hook_closes_it,
-        ),
-        (
-            "closer_from_another_thread_closes",
-            closer_from_another_thread_closes,
-        ),
+        ("window_renders_and_the_hook_closes_it", window_renders_and_the_hook_closes_it),
+        ("closer_from_another_thread_closes", closer_from_another_thread_closes),
         ("quit_closes_the_window", quit_closes_the_window),
-        (
-            "second_window_is_refused_and_a_later_one_opens",
-            second_window_is_refused_and_a_later_one_opens,
-        ),
-        (
-            "ui_section_sets_the_window_theme",
-            ui_section_sets_the_window_theme,
-        ),
+        ("second_window_is_refused_and_a_later_one_opens", second_window_is_refused_and_a_later_one_opens),
+        ("ui_section_sets_the_window_theme", ui_section_sets_the_window_theme),
     ];
     let mut failed = 0;
     for (name, case) in cases {

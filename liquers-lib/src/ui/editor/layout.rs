@@ -79,10 +79,7 @@ pub struct EditorLayout<'t> {
 pub fn node_label(node: &EditorNode) -> String {
     match node {
         EditorNode::Resource { key, header, .. } => {
-            let name = key
-                .rsplit('/')
-                .find(|s| !s.is_empty())
-                .unwrap_or(key.as_str());
+            let name = key.rsplit('/').find(|s| !s.is_empty()).unwrap_or(key.as_str());
             match header.as_deref() {
                 Some(h) if !h.is_empty() && h != "key" => format!("{name} ({h})"),
                 Some(_) | None => name.to_string(),
@@ -144,36 +141,21 @@ fn chip(node: &EditorNode) -> StepChip {
 }
 
 fn card<'t>(tree: &EditorTree, node: &'t EditorNode) -> Card<'t> {
-    Card {
-        node,
-        marks: card_marks(tree, node),
-    }
+    Card { node, marks: card_marks(tree, node) }
 }
 
 /// Whether the editor offers "Add key…": a query editor whose query has no resource (key) yet,
 /// such as an empty query. The command it sends is a resource with an empty key inserted first.
 pub fn offers_key(tree: &EditorTree) -> bool {
-    tree.has_filename
-        && !tree
-            .nodes
-            .iter()
-            .any(|n| matches!(n, EditorNode::Resource { .. }))
+    tree.has_filename && !tree.nodes.iter().any(|n| matches!(n, EditorNode::Resource { .. }))
 }
 
 /// The top-level node Simple mode shows as its card: the last action, else the first resource,
 /// else the last node.
 pub fn simple_card(tree: &EditorTree) -> Option<usize> {
     tree.last_action()
-        .or_else(|| {
-            tree.nodes
-                .iter()
-                .position(|n| matches!(n, EditorNode::Resource { .. }))
-        })
-        .or(if tree.nodes.is_empty() {
-            None
-        } else {
-            Some(tree.nodes.len() - 1)
-        })
+        .or_else(|| tree.nodes.iter().position(|n| matches!(n, EditorNode::Resource { .. })))
+        .or(if tree.nodes.is_empty() { None } else { Some(tree.nodes.len() - 1) })
 }
 
 /// The layout of `tree` in `mode`.
@@ -182,25 +164,11 @@ pub fn editor_layout(tree: &EditorTree, mode: EditorMode) -> EditorLayout<'_> {
     match mode {
         EditorMode::Simple => {
             let Some(at) = simple_card(tree) else {
-                return EditorLayout {
-                    before: vec![],
-                    groups: vec![],
-                    after: vec![],
-                };
+                return EditorLayout { before: vec![], groups: vec![], after: vec![] };
             };
             let is_chip = |n: &&EditorNode| !matches!(*n, EditorNode::Namespaces { .. });
-            let before = visible[..at]
-                .iter()
-                .copied()
-                .filter(is_chip)
-                .map(chip)
-                .collect();
-            let after = visible[at + 1..]
-                .iter()
-                .copied()
-                .filter(is_chip)
-                .map(chip)
-                .collect();
+            let before = visible[..at].iter().copied().filter(is_chip).map(chip).collect();
+            let after = visible[at + 1..].iter().copied().filter(is_chip).map(chip).collect();
             let kind = match visible[at] {
                 EditorNode::Resource { .. } => CardGroupKind::KeyPart,
                 EditorNode::Namespaces { .. }
@@ -212,18 +180,12 @@ pub fn editor_layout(tree: &EditorTree, mode: EditorMode) -> EditorLayout<'_> {
             };
             EditorLayout {
                 before,
-                groups: vec![CardGroup {
-                    kind,
-                    cards: vec![card(tree, visible[at])],
-                }],
+                groups: vec![CardGroup { kind, cards: vec![card(tree, visible[at])] }],
                 after,
             }
         }
         EditorMode::Advanced => {
-            let split = visible
-                .iter()
-                .position(|n| !matches!(n, EditorNode::Resource { .. }))
-                .unwrap_or(visible.len());
+            let split = visible.iter().position(|n| !matches!(n, EditorNode::Resource { .. })).unwrap_or(visible.len());
             let mut groups = Vec::new();
             if split > 0 {
                 groups.push(CardGroup {
@@ -237,11 +199,7 @@ pub fn editor_layout(tree: &EditorTree, mode: EditorMode) -> EditorLayout<'_> {
                     cards: visible[split..].iter().map(|n| card(tree, n)).collect(),
                 });
             }
-            EditorLayout {
-                before: vec![],
-                groups,
-                after: vec![],
-            }
+            EditorLayout { before: vec![], groups, after: vec![] }
         }
     }
 }
@@ -263,14 +221,7 @@ pub enum ToolItem {
 /// has some, Move only in Advanced.
 pub fn toolbar_items(node: &EditorNode, mode: EditorMode) -> Vec<ToolItem> {
     let mut items = Vec::new();
-    if let EditorNode::Action {
-        presets,
-        next,
-        filename,
-        fields,
-        ..
-    } = node
-    {
+    if let EditorNode::Action { presets, next, filename, fields, .. } = node {
         if !fields.is_empty() {
             items.push(ToolItem::Reset);
         }
@@ -324,20 +275,14 @@ pub fn command_id(command: &CommandKey) -> String {
 
 /// The header of the card of `node`: collapsed it reads icon, label, then the dimmed
 /// `namespace/name`; expanded the `[realm] namespace/name` line comes above the label.
-pub fn header_parts(
-    tree: &EditorTree,
-    node: &EditorNode,
-    collapsed: bool,
-    position: usize,
-) -> Vec<HeaderPart> {
+pub fn header_parts(tree: &EditorTree, node: &EditorNode, collapsed: bool, position: usize) -> Vec<HeaderPart> {
     let marks = card_marks(tree, node);
     let mut parts = vec![HeaderPart::Chevron, HeaderPart::Icon];
     let label = HeaderPart::Label(node_label(node));
     match node {
         EditorNode::Action { command, .. } => {
             let id = HeaderPart::CommandId(command_id(command));
-            let realm = (tree.show_realm && !command.realm.is_empty())
-                .then(|| HeaderPart::Realm(command.realm.clone()));
+            let realm = (tree.show_realm && !command.realm.is_empty()).then(|| HeaderPart::Realm(command.realm.clone()));
             if collapsed {
                 parts.push(label);
                 parts.push(id);
@@ -381,28 +326,15 @@ pub struct FormRow<'t> {
 
 /// The form rows of `node`. `last_field` is the field id ([`super::view::field_id`]) last
 /// committed: a message concerning the node shows under that field, else under the first.
-pub fn form_rows<'t>(
-    tree: &EditorTree,
-    node: &'t EditorNode,
-    last_field: Option<&str>,
-) -> Vec<FormRow<'t>> {
+pub fn form_rows<'t>(tree: &EditorTree, node: &'t EditorNode, last_field: Option<&str>) -> Vec<FormRow<'t>> {
     let fields = node.fields();
-    let message = tree
-        .message
-        .as_ref()
-        .filter(|(p, _)| p == node.path())
-        .map(|(_, m)| m.clone());
+    let message = tree.message.as_ref().filter(|(p, _)| p == node.path()).map(|(_, m)| m.clone());
     let owner = message.as_ref().map(|_| {
         fields
             .iter()
             .position(|f| {
                 let base = super::view::field_id(node.path(), &f.name, None);
-                last_field.is_some_and(|id| {
-                    id == base
-                        || id
-                            .strip_prefix(base.as_str())
-                            .is_some_and(|r| r.starts_with(':'))
-                })
+                last_field.is_some_and(|id| id == base || id.strip_prefix(base.as_str()).is_some_and(|r| r.starts_with(':')))
             })
             .unwrap_or(0)
     });
@@ -411,18 +343,10 @@ pub fn form_rows<'t>(
         .enumerate()
         .map(|(i, field)| FormRow {
             field,
-            label: if field.label.is_empty() {
-                field.name.clone()
-            } else {
-                field.label.clone()
-            },
+            label: if field.label.is_empty() { field.name.clone() } else { field.label.clone() },
             required: field.default_text.is_none() && !field.multiple,
             help: field.description.clone(),
-            message: if owner == Some(i) {
-                message.clone()
-            } else {
-                None
-            },
+            message: if owner == Some(i) { message.clone() } else { None },
         })
         .collect()
 }

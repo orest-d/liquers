@@ -14,16 +14,16 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use polars::prelude::{
-    AnyValue, Column as PolarsColumn, DataFrame, DataType, IpcReader, IpcWriter, NamedFrom,
-    SerReader, SerWriter, Series, TimeUnit, TimeZone,
+    AnyValue, Column as PolarsColumn, DataFrame, DataType, IpcReader, IpcWriter, NamedFrom, SerReader, SerWriter,
+    Series, TimeUnit, TimeZone,
 };
 
+use liquers_lib::records::{
+    read_table, write_table, FieldSchema, FieldType, FieldValue, ReadOptions, ReadSchema, RecordBatchMut,
+    RecordSchema, RecordView, RecordViewMut, TableFormat, WriteOptions,
+};
 use liquers_core::error::Error;
 use liquers_lib::records::polars::{dataframe_to_record_batch, record_batch_to_dataframe};
-use liquers_lib::records::{
-    read_table, write_table, FieldSchema, FieldType, FieldValue, ReadOptions, ReadSchema,
-    RecordBatchMut, RecordSchema, RecordView, RecordViewMut, TableFormat, WriteOptions,
-};
 
 /// The six scalar types `write_ipc`/`read_ipc` map onto Arrow's `Int64`/`Float64`/`Utf8`/`Bool`/
 /// `Date32`/`Timestamp(µs)` (phase2-architecture.md §"Where our layout meets Arrow's"), each with
@@ -96,14 +96,8 @@ fn ipc_written_by_records_reads_in_polars() -> Result<(), Box<dyn std::error::Er
 
     // A `Timestamp` is written as `Timestamp(Microsecond, "UTC")`, so polars sees a UTC instant.
     let utc = TimeZone::UTC;
-    assert_eq!(
-        df.column("created_at")?.get(0)?,
-        AnyValue::Datetime(123_456_789, TimeUnit::Microseconds, Some(&utc))
-    );
-    assert_eq!(
-        df.column("created_at")?.get(1)?,
-        AnyValue::Datetime(99, TimeUnit::Microseconds, Some(&utc))
-    );
+    assert_eq!(df.column("created_at")?.get(0)?, AnyValue::Datetime(123_456_789, TimeUnit::Microseconds, Some(&utc)));
+    assert_eq!(df.column("created_at")?.get(1)?, AnyValue::Datetime(99, TimeUnit::Microseconds, Some(&utc)));
     assert_eq!(df.column("created_at")?.get(2)?, AnyValue::Null);
 
     Ok(())
@@ -153,13 +147,7 @@ fn ipc_written_by_polars_reads_in_records() -> Result<(), Box<dyn std::error::Er
     let created_at = Series::new("created_at".into(), [Some(123_456_789i64), Some(99), None])
         .cast(&DataType::Datetime(TimeUnit::Microseconds, None))?;
 
-    let columns: Vec<PolarsColumn> = vec![
-        id.into(),
-        amount.into(),
-        active.into(),
-        joined.into(),
-        created_at.into(),
-    ];
+    let columns: Vec<PolarsColumn> = vec![id.into(), amount.into(), active.into(), joined.into(), created_at.into()];
     let mut df = DataFrame::new(3, columns)?;
 
     // polars' default `IpcWriter` writes no compression — decision 2's "polars' default IpcWriter
@@ -167,12 +155,7 @@ fn ipc_written_by_polars_reads_in_records() -> Result<(), Box<dyn std::error::Er
     let mut buf: Vec<u8> = Vec::new();
     IpcWriter::new(&mut buf).finish(&mut df)?;
 
-    let read_back = read_table(
-        &buf,
-        TableFormat::Ipc,
-        ReadSchema::Infer,
-        &ReadOptions::default(),
-    )?;
+    let read_back = read_table(&buf, TableFormat::Ipc, ReadSchema::Infer, &ReadOptions::default())?;
     assert_eq!(read_back.len(), 3);
 
     assert_eq!(read_back.value(0, 0)?, FieldValue::Int(1));
@@ -208,8 +191,7 @@ fn ipc_written_by_polars_reads_in_records() -> Result<(), Box<dyn std::error::Er
 fn generate_dictionary_and_compressed_fixtures() -> Result<(), Box<dyn std::error::Error>> {
     use std::path::Path;
 
-    let fixtures_dir =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../liquers-records/tests/fixtures");
+    let fixtures_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../liquers-records/tests/fixtures");
     std::fs::create_dir_all(&fixtures_dir)?;
 
     // ---- Compressed body ----
@@ -223,8 +205,8 @@ fn generate_dictionary_and_compressed_fixtures() -> Result<(), Box<dyn std::erro
     // ---- Dictionary-encoded column (a `Categorical` cast writes dictionary-encoded IPC) ----
     let categories = polars::prelude::Categories::global();
     let mapping = categories.mapping();
-    let category = Series::new("category".into(), ["a", "b", "a"])
-        .cast(&DataType::Categorical(categories, mapping))?;
+    let category =
+        Series::new("category".into(), ["a", "b", "a"]).cast(&DataType::Categorical(categories, mapping))?;
     let mut df = DataFrame::new(3, vec![category.into()])?;
     let mut buf = Vec::new();
     IpcWriter::new(&mut buf).finish(&mut df)?;
@@ -234,10 +216,7 @@ fn generate_dictionary_and_compressed_fixtures() -> Result<(), Box<dyn std::erro
 }
 
 fn timestamp_batch(values: &[i64]) -> Result<liquers_lib::records::RecordBatch, Error> {
-    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new(
-        "t",
-        FieldType::Timestamp,
-    )])?);
+    let schema = Arc::new(RecordSchema::new(vec![FieldSchema::new("t", FieldType::Timestamp)])?);
     let mut batch = RecordBatchMut::with_capacity(schema, values.len());
     for value in values {
         batch.append_row(&[FieldValue::Timestamp(*value)])?;
@@ -262,18 +241,13 @@ fn polars_bridge_timestamp_is_utc() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn polars_zoned_and_naive_datetimes_keep_epoch_values() -> Result<(), Box<dyn std::error::Error>> {
     let values = [Some(1_700_000_000_123_456i64), None, Some(-86_400_000_000)];
-    let column = |name: &str,
-                  time_zone: Option<TimeZone>|
-     -> Result<PolarsColumn, Box<dyn std::error::Error>> {
+    let column = |name: &str, time_zone: Option<TimeZone>| -> Result<PolarsColumn, Box<dyn std::error::Error>> {
         Ok(Series::new(name.into(), values)
             .cast(&DataType::Datetime(TimeUnit::Microseconds, time_zone))?
             .into())
     };
     let millis: PolarsColumn = Series::new("millis".into(), values.map(|v| v.map(|v| v / 1000)))
-        .cast(&DataType::Datetime(
-            TimeUnit::Milliseconds,
-            Some(TimeZone::UTC),
-        ))?
+        .cast(&DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC)))?
         .into();
     let df = DataFrame::new(
         3,
@@ -287,23 +261,12 @@ fn polars_zoned_and_naive_datetimes_keep_epoch_values() -> Result<(), Box<dyn st
 
     let batch = dataframe_to_record_batch(&df)?;
     for field in 0..3 {
-        assert_eq!(
-            batch.value(0, field)?,
-            FieldValue::Timestamp(1_700_000_000_123_456),
-            "field {field}"
-        );
+        assert_eq!(batch.value(0, field)?, FieldValue::Timestamp(1_700_000_000_123_456), "field {field}");
         assert_eq!(batch.value(1, field)?, FieldValue::Null, "field {field}");
-        assert_eq!(
-            batch.value(2, field)?,
-            FieldValue::Timestamp(-86_400_000_000),
-            "field {field}"
-        );
+        assert_eq!(batch.value(2, field)?, FieldValue::Timestamp(-86_400_000_000), "field {field}");
     }
     // A millisecond column changes unit, not instant.
-    assert_eq!(
-        batch.value(0, 3)?,
-        FieldValue::Timestamp(1_700_000_000_123_000)
-    );
+    assert_eq!(batch.value(0, 3)?, FieldValue::Timestamp(1_700_000_000_123_000));
     assert_eq!(batch.value(2, 3)?, FieldValue::Timestamp(-86_400_000_000));
     Ok(())
 }

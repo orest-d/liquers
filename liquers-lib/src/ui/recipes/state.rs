@@ -45,10 +45,7 @@ pub struct OpenCommand {
 impl OpenCommand {
     /// The open command `namespace/name`.
     pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Self {
-        OpenCommand {
-            namespace: namespace.into(),
-            name: name.into(),
-        }
+        OpenCommand { namespace: namespace.into(), name: name.into() }
     }
 
     /// The query running the command on the node with key text `key`.
@@ -79,13 +76,7 @@ pub enum RecipesCommand {
     /// Append a new recipe titled `title` producing a file of `extension`, and open it (AC-7).
     New { title: String, extension: String },
     /// Add a child of `parent`, named in argument `arg` of its action `action` (AC-7).
-    AddChild {
-        parent: String,
-        title: String,
-        extension: String,
-        action: usize,
-        arg: String,
-    },
+    AddChild { parent: String, title: String, extension: String, action: usize, arg: String },
     /// Append a copy of a recipe under a new name (AC-9).
     Duplicate(String),
     /// Delete a recipe; refused while referenced (AC-9).
@@ -99,11 +90,7 @@ pub enum RecipesCommand {
     /// Start evaluating a file.
     Evaluate(String),
     /// Write a file's value to `path` on this computer, in `format` (Export) or its own.
-    SaveAs {
-        filename: String,
-        format: Option<String>,
-        path: String,
-    },
+    SaveAs { filename: String, format: Option<String>, path: String },
     /// An edit in a recipe window.
     Form { id: String, command: FormCommand },
     /// Open the YAML window (AC-12).
@@ -131,15 +118,9 @@ pub enum RecipesEffect {
     /// Nothing.
     None,
     /// Write the document through the accessor if it still has the `expected` fingerprint.
-    Write {
-        value: Value,
-        expected: Option<Fingerprint>,
-    },
+    Write { value: Value, expected: Option<Fingerprint> },
     /// Save the recipes with their stored-file renames (`AppMessage::RenameData`).
-    SaveTree {
-        folder: String,
-        editor: Box<TreeEditor>,
-    },
+    SaveTree { folder: String, editor: Box<TreeEditor> },
     /// Read the accessor again.
     Reload,
     /// Evaluate a query with the panel as the current element (`lui/add-child` opens a window).
@@ -147,11 +128,7 @@ pub enum RecipesEffect {
     /// Start evaluating a query.
     Evaluate(String),
     /// Write a query's value to a file.
-    SaveAs {
-        query: String,
-        format: Option<String>,
-        path: String,
-    },
+    SaveAs { query: String, format: Option<String>, path: String },
     /// List a store folder for the file selector of a recipe window; the answer goes to
     /// [`RecipesState::on_directory`].
     ListDirectory(String),
@@ -370,18 +347,9 @@ impl RecipesState {
         if !self.is_tree() || self.report.errors.is_empty() {
             return None;
         }
-        let shown: Vec<String> = self
-            .report
-            .errors
-            .iter()
-            .take(3)
-            .map(|f| f.to_string())
-            .collect();
+        let shown: Vec<String> = self.report.errors.iter().take(3).map(|f| f.to_string()).collect();
         let more = self.report.errors.len().saturating_sub(shown.len());
-        let mut notice = format!(
-            "Not a valid recipe tree: plain recipes. {}",
-            shown.join("; ")
-        );
+        let mut notice = format!("Not a valid recipe tree: plain recipes. {}", shown.join("; "));
         if more > 0 {
             notice.push_str(&format!(" (and {more} more)"));
         }
@@ -432,19 +400,14 @@ impl RecipesState {
     }
 
     /// The document as the accessor read it (AC-15): a missing file is an empty list.
-    pub fn on_snapshot(
-        &mut self,
-        value: &Value,
-        fingerprint: Option<Fingerprint>,
-    ) -> Result<(), Error> {
+    pub fn on_snapshot(&mut self, value: &Value, fingerprint: Option<Fingerprint>) -> Result<(), Error> {
         if self.loaded && fingerprint.is_some() && fingerprint == self.fingerprint {
             return Ok(());
         }
         if self.pending || self.write_in_flight {
             self.remote_changed = true;
             self.message = Some(
-                "The recipes were changed elsewhere; Update reports a conflict, Revert loads them."
-                    .to_owned(),
+                "The recipes were changed elsewhere; Update reports a conflict, Revert loads them.".to_owned(),
             );
             return Ok(());
         }
@@ -466,16 +429,8 @@ impl RecipesState {
         self.raw_text = text.clone();
         match parse_recipes(&text) {
             Ok(list) => {
-                self.editor = Some(TreeEditor::new(
-                    list,
-                    self.listing(),
-                    self.registry.clone(),
-                )?);
-                if self
-                    .read_only
-                    .as_deref()
-                    .is_some_and(|r| r.starts_with("recipes.yaml does not parse"))
-                {
+                self.editor = Some(TreeEditor::new(list, self.listing(), self.registry.clone())?);
+                if self.read_only.as_deref().is_some_and(|r| r.starts_with("recipes.yaml does not parse")) {
                     self.read_only = None;
                 }
                 let text = self.document_text();
@@ -494,17 +449,9 @@ impl RecipesState {
                 self.forms.clear();
                 self.read_only = Some(format!("recipes.yaml does not parse: {message}"));
                 // Open the text so it can be repaired.
-                self.yaml = Some(YamlBuffer {
-                    text,
-                    error: Some((line, message.clone())),
-                    dirty: false,
-                });
+                self.yaml = Some(YamlBuffer { text, error: Some((line, message.clone())), dirty: false });
                 self.rebuild();
-                Err(Error::conversion_error_with_message(
-                    "YAML",
-                    "RecipeList",
-                    &message,
-                ))
+                Err(Error::conversion_error_with_message("YAML", "RecipeList", &message))
             }
         }
     }
@@ -568,9 +515,7 @@ impl RecipesState {
         // The listing feeds the check (sources, dangling references); keep queued renames.
         if let Some(editor) = &self.editor {
             if editor.pending_data_renames().is_empty() {
-                if let Ok(fresh) =
-                    TreeEditor::new(editor.recipes().clone(), listing, self.registry.clone())
-                {
+                if let Ok(fresh) = TreeEditor::new(editor.recipes().clone(), listing, self.registry.clone()) {
                     self.editor = Some(fresh);
                 }
             }
@@ -591,16 +536,8 @@ impl RecipesState {
         let source = RowSource {
             list: editor.recipes(),
             report: &self.report,
-            assets: self
-                .context
-                .as_ref()
-                .map(|c| &c.assets)
-                .unwrap_or(&empty_assets),
-            formats: self
-                .context
-                .as_ref()
-                .map(|c| &c.formats)
-                .unwrap_or(&empty_formats),
+            assets: self.context.as_ref().map(|c| &c.assets).unwrap_or(&empty_assets),
+            formats: self.context.as_ref().map(|c| &c.formats).unwrap_or(&empty_formats),
         };
         self.rows = match self.view {
             RecipesView::Outline => source.outline(),
@@ -671,36 +608,23 @@ impl RecipesState {
                 return RecipesEffect::Reload;
             }
             let Some(folder) = self.folder.clone() else {
-                self.message = Some(
-                    "The folder of the recipes is not known; stored files cannot be renamed."
-                        .to_owned(),
-                );
+                self.message = Some("The folder of the recipes is not known; stored files cannot be renamed.".to_owned());
                 return RecipesEffect::None;
             };
             let saved = Box::new(editor.clone());
             // The renames are done by the save; the working copy starts afresh.
-            if let Ok(fresh) = TreeEditor::new(
-                editor.recipes().clone(),
-                self.listing(),
-                self.registry.clone(),
-            ) {
+            if let Ok(fresh) = TreeEditor::new(editor.recipes().clone(), self.listing(), self.registry.clone()) {
                 self.editor = Some(fresh);
             }
             self.pending = false;
             self.loaded = false;
-            return RecipesEffect::SaveTree {
-                folder,
-                editor: saved,
-            };
+            return RecipesEffect::SaveTree { folder, editor: saved };
         }
         self.pending = false;
         // The fingerprint check of the write reports a change made elsewhere as a conflict.
         self.remote_changed = false;
         self.write_in_flight = true;
-        RecipesEffect::Write {
-            value: self.document_value(),
-            expected: self.fingerprint,
-        }
+        RecipesEffect::Write { value: self.document_value(), expected: self.fingerprint }
     }
 
     fn writable(&self) -> Result<&TreeEditor, Error> {
@@ -713,10 +637,7 @@ impl RecipesState {
     }
 
     /// Runs `edit` on a copy of the working copy and keeps it only when it succeeds (AC-14).
-    fn edit(
-        &mut self,
-        edit: impl FnOnce(&mut TreeEditor) -> Result<(), Error>,
-    ) -> Result<RecipesEffect, Error> {
+    fn edit(&mut self, edit: impl FnOnce(&mut TreeEditor) -> Result<(), Error>) -> Result<RecipesEffect, Error> {
         let mut copy = self.writable()?.clone();
         if let Err(e) = edit(&mut copy) {
             self.message = Some(e.to_string());
@@ -727,9 +648,10 @@ impl RecipesState {
     }
 
     fn key(&self, filename: &str) -> Result<String, Error> {
-        let folder = self.folder.as_deref().ok_or_else(|| {
-            Error::general_error("The folder of the recipes is not known.".to_owned())
-        })?;
+        let folder = self
+            .folder
+            .as_deref()
+            .ok_or_else(|| Error::general_error("The folder of the recipes is not known.".to_owned()))?;
         Ok(key_in(folder, filename))
     }
 
@@ -777,10 +699,7 @@ impl RecipesState {
         let mut form = RecipeForm::new(id, recipe, self.registry.clone());
         form.set_stored_form(self.stored_form);
         let folder = self.folder.clone().unwrap_or_default();
-        form.set_node_context(
-            self.list()
-                .map(|l| NodeContext::new(folder, l.clone(), self.listing())),
-        );
+        form.set_node_context(self.list().map(|l| NodeContext::new(folder, l.clone(), self.listing())));
         self.forms.push(form);
         Ok(())
     }
@@ -800,9 +719,7 @@ impl RecipesState {
         let from_file = self.resolve_file(from);
         // A used name is made unique, as the editor will (AC-14): the window follows the name the
         // node gets.
-        let to_file = self
-            .writable()?
-            .unique_filename(&Self::renamed_file(&from_file, to), Some(&from_file));
+        let to_file = self.writable()?.unique_filename(&Self::renamed_file(&from_file, to), Some(&from_file));
         // Re-key the window first: the edit reloads the forms by their ids.
         self.rekey(&from_file, &to_file);
         match self.edit(|e| e.rename(&from_file, &to_file).map(|_| ())) {
@@ -830,16 +747,13 @@ impl RecipesState {
                     if to != id {
                         let unique = self.writable()?.unique_filename(&to, Some(id));
                         if unique != to {
-                            recipe.query =
-                                super::form::query_with_filename(&recipe.get_query()?, &unique);
+                            recipe.query = super::form::query_with_filename(&recipe.get_query()?, &unique);
                             new_file = Some(unique);
                         }
                     }
                 }
                 // Re-key the window first: the edit reloads the forms by their ids.
-                let rekeyed = new_file
-                    .clone()
-                    .filter(|to| !id.starts_with('#') && to != id);
+                let rekeyed = new_file.clone().filter(|to| !id.starts_with('#') && to != id);
                 if let Some(to) = &rekeyed {
                     self.rekey(id, to);
                 }
@@ -848,11 +762,7 @@ impl RecipesState {
                         let mut list = e.recipes().clone();
                         match list.recipes.get_mut(index) {
                             Some(slot) => *slot = recipe.clone(),
-                            None => {
-                                return Err(Error::general_error(format!(
-                                    "There is no recipe {index}."
-                                )))
-                            }
+                            None => return Err(Error::general_error(format!("There is no recipe {index}."))),
                         }
                         e.replace(list).map(|_| ())
                     }),
@@ -957,13 +867,7 @@ impl RecipesState {
                 self.open(&filename)?;
                 Ok(effect)
             }
-            RecipesCommand::AddChild {
-                parent,
-                title,
-                extension,
-                action,
-                arg,
-            } => {
+            RecipesCommand::AddChild { parent, title, extension, action, arg } => {
                 let editor = self.writable()?;
                 // As New: an empty child is a `.node` file, named by its title or else by the
                 // first free integer (design `strict-tree-editing`, AC-5, AC-14).
@@ -978,16 +882,14 @@ impl RecipesState {
                 };
                 let recipe = Recipe::new(filename.clone(), title, String::new())?;
                 let parent = self.resolve_file(&parent);
-                let effect =
-                    self.edit(|e| e.add_child(&parent, recipe, action, &arg).map(|_| ()))?;
+                let effect = self.edit(|e| e.add_child(&parent, recipe, action, &arg).map(|_| ()))?;
                 self.open(&filename)?;
                 Ok(effect)
             }
             RecipesCommand::Duplicate(node) => {
                 let file = self.resolve_file(&node);
                 let editor = self.writable()?;
-                let to = editor
-                    .suggest_filename(&format!("{} copy", node_name(&file)), extension(&file));
+                let to = editor.suggest_filename(&format!("{} copy", node_name(&file)), extension(&file));
                 self.edit(|e| e.duplicate(&file, &to).map(|_| ()))
             }
             RecipesCommand::Delete(node) => {
@@ -1000,46 +902,27 @@ impl RecipesState {
                 let file = node.map(|n| self.resolve_file(&n));
                 self.edit(|e| e.set_result(file.as_deref()).map(|_| ()))
             }
-            RecipesCommand::View(filename) => Ok(RecipesEffect::Submit(format!(
-                "-R/{}/-/ns-lui/add-child",
-                self.key(&filename)?
-            ))),
-            RecipesCommand::Metadata(filename) => Ok(RecipesEffect::Submit(format!(
-                "-R-meta/{}/-/ns-lui/add-child",
-                self.key(&filename)?
-            ))),
-            RecipesCommand::Evaluate(filename) => Ok(RecipesEffect::Evaluate(format!(
-                "-R/{}",
-                self.key(&filename)?
-            ))),
-            RecipesCommand::SaveAs {
-                filename,
-                format,
-                path,
-            } => {
+            RecipesCommand::View(filename) => {
+                Ok(RecipesEffect::Submit(format!("-R/{}/-/ns-lui/add-child", self.key(&filename)?)))
+            }
+            RecipesCommand::Metadata(filename) => {
+                Ok(RecipesEffect::Submit(format!("-R-meta/{}/-/ns-lui/add-child", self.key(&filename)?)))
+            }
+            RecipesCommand::Evaluate(filename) => Ok(RecipesEffect::Evaluate(format!("-R/{}", self.key(&filename)?))),
+            RecipesCommand::SaveAs { filename, format, path } => {
                 if path.trim().is_empty() {
-                    return Err(Error::general_error(
-                        "Save as needs a file path.".to_owned(),
-                    ));
+                    return Err(Error::general_error("Save as needs a file path.".to_owned()));
                 }
-                Ok(RecipesEffect::SaveAs {
-                    query: format!("-R/{}", self.key(&filename)?),
-                    format,
-                    path,
-                })
+                Ok(RecipesEffect::SaveAs { query: format!("-R/{}", self.key(&filename)?), format, path })
             }
             RecipesCommand::Form { id, command } => {
                 let read_only = self.read_only.clone();
                 let Some(form) = self.forms.iter_mut().find(|f| f.id == id) else {
-                    return Err(Error::general_error(format!(
-                        "The recipe window '{id}' is not open."
-                    )));
+                    return Err(Error::general_error(format!("The recipe window '{id}' is not open.")));
                 };
                 let change = form.apply(command)?;
-                if let (
-                    Some(reason),
-                    FormChange::Recipe(_) | FormChange::Rename(_) | FormChange::RenameNode { .. },
-                ) = (&read_only, &change)
+                if let (Some(reason), FormChange::Recipe(_) | FormChange::Rename(_) | FormChange::RenameNode { .. }) =
+                    (&read_only, &change)
                 {
                     let reason = reason.clone();
                     if let Some(original) = self.recipe_of(&id) {
@@ -1053,11 +936,7 @@ impl RecipesState {
             }
             RecipesCommand::OpenYaml => {
                 if self.yaml.is_none() {
-                    self.yaml = Some(YamlBuffer {
-                        text: self.document_text(),
-                        error: None,
-                        dirty: false,
-                    });
+                    self.yaml = Some(YamlBuffer { text: self.document_text(), error: None, dirty: false });
                 }
                 Ok(RecipesEffect::None)
             }
@@ -1067,11 +946,7 @@ impl RecipesState {
             }
             RecipesCommand::SetYaml(text) => {
                 let error = parse_recipes(&text).err();
-                self.yaml = Some(YamlBuffer {
-                    text,
-                    error,
-                    dirty: true,
-                });
+                self.yaml = Some(YamlBuffer { text, error, dirty: true });
                 Ok(RecipesEffect::None)
             }
             RecipesCommand::ApplyYaml => {
@@ -1081,40 +956,19 @@ impl RecipesState {
                 let list = match parse_recipes(&buffer.text) {
                     Ok(list) => list,
                     Err((line, message)) => {
-                        self.yaml = Some(YamlBuffer {
-                            error: Some((line, message.clone())),
-                            ..buffer
-                        });
-                        return Err(Error::conversion_error_with_message(
-                            "YAML",
-                            "RecipeList",
-                            &message,
-                        ));
+                        self.yaml = Some(YamlBuffer { error: Some((line, message.clone())), ..buffer });
+                        return Err(Error::conversion_error_with_message("YAML", "RecipeList", &message));
                     }
                 };
                 if self.editor.is_none() {
-                    if self
-                        .read_only
-                        .as_deref()
-                        .is_some_and(|r| !r.starts_with("recipes.yaml does not parse"))
-                    {
-                        return Err(Error::general_error(
-                            self.read_only.clone().unwrap_or_default(),
-                        ));
+                    if self.read_only.as_deref().is_some_and(|r| !r.starts_with("recipes.yaml does not parse")) {
+                        return Err(Error::general_error(self.read_only.clone().unwrap_or_default()));
                     }
                     self.read_only = None;
-                    self.editor = Some(TreeEditor::new(
-                        RecipeList::new(),
-                        self.listing(),
-                        self.registry.clone(),
-                    )?);
+                    self.editor = Some(TreeEditor::new(RecipeList::new(), self.listing(), self.registry.clone())?);
                 }
                 let effect = self.edit(|e| e.replace(list).map(|_| ()))?;
-                self.yaml = Some(YamlBuffer {
-                    text: self.document_text(),
-                    error: None,
-                    dirty: false,
-                });
+                self.yaml = Some(YamlBuffer { text: self.document_text(), error: None, dirty: false });
                 Ok(effect)
             }
             RecipesCommand::Update => Ok(self.write()),
