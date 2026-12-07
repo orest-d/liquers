@@ -2,6 +2,35 @@
 //!
 //! Supports menu bars, configurable layouts (horizontal, vertical, grid, tabs, windows),
 //! and keyboard shortcuts. Children are created by init queries and arranged by layout.
+//!
+//! # Main components
+//!
+//! - [`UISpec`]: the parsed YAML: `init` queries, an optional `menu`, a `layout`.
+//! - [`MenuBarSpec`], [`MenuItem`]: the menu bar; an item submits a query or a UI action.
+//! - [`LayoutSpec`]: how children are arranged. In `windows`, each child is a closable window,
+//!   which takes exactly its content's size when the child's
+//!   [`UIElement::fits_window_to_content`] says so.
+//! - [`UISpecElement`]: the element that draws the menu and the children, in egui and the
+//!   browser.
+//!
+//! # Where it is used
+//!
+//! Applications built on the Liquers UI start from a `UISpecElement` root (the `ns-lui`
+//! commands create one from a spec); the native and web hosts draw it.
+//!
+//! # Related concepts
+//!
+//! `specs/reference/UI_INTERFACE_FSD.md` (the UI model), `ui::element` (the element trait and
+//! its hints).
+//!
+//! # Examples
+//!
+//! ```
+//! use liquers_lib::ui::widgets::ui_spec_element::{LayoutSpec, UISpec};
+//!
+//! let spec = UISpec::from_yaml("init: []\nlayout: windows").unwrap();
+//! assert!(matches!(spec.layout, LayoutSpec::Windows));
+//! ```
 
 use liquers_core::error::Error;
 use liquers_core::recipes::Recipe;
@@ -525,12 +554,15 @@ impl UIElement for UISpecElement {
                             if let Ok(mut child) = app_state.take_element(child_handle) {
                                 let window_title = child.title();
                                 let mut open = true;
-                                egui::Window::new(window_title)
+                                let mut window = egui::Window::new(window_title)
                                     .id(egui::Id::new(format!("window_{:?}", child_handle)))
-                                    .open(&mut open)
-                                    .show(ui.ctx(), |ui| {
-                                        child.show_in_egui(ui, ctx, app_state);
-                                    });
+                                    .open(&mut open);
+                                if child.fits_window_to_content() {
+                                    window = window.auto_sized();
+                                }
+                                window.show(ui.ctx(), |ui| {
+                                    child.show_in_egui(ui, ctx, app_state);
+                                });
                                 if open {
                                     let _ = app_state.put_element(child_handle, child);
                                 } else {
@@ -667,6 +699,109 @@ fn render_menu_item_web(item: &MenuItem) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A child of a fixed 100 × 40 size whose window may fit its content
+    /// (UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT).
+    #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+    struct FixedBox {
+        handle: Option<UIHandle>,
+        fits: bool,
+    }
+
+    #[typetag::serde]
+    impl UIElement for FixedBox {
+        fn type_name(&self) -> &'static str {
+            "FixedBox"
+        }
+        fn handle(&self) -> Option<UIHandle> {
+            self.handle
+        }
+        fn set_handle(&mut self, handle: UIHandle) {
+            self.handle = Some(handle);
+        }
+        fn title(&self) -> String {
+            "Box".to_string()
+        }
+        fn set_title(&mut self, _title: String) {}
+        fn clone_boxed(&self) -> Box<dyn UIElement> {
+            Box::new(self.clone())
+        }
+        fn fits_window_to_content(&self) -> bool {
+            self.fits
+        }
+        #[cfg(feature = "egui")]
+        fn show_in_egui(
+            &mut self,
+            ui: &mut egui::Ui,
+            _ctx: &UIContext,
+            _app_state: &mut dyn AppState,
+        ) -> egui::Response {
+            ui.allocate_exact_size(egui::vec2(100.0, 40.0), egui::Sense::hover())
+                .1
+        }
+    }
+
+    /// The rectangle of the window a `windows` layout draws for a `FixedBox` child, after a few
+    /// frames.
+    #[cfg(feature = "egui")]
+    fn window_rect(fits: bool) -> Result<egui::Rect, Error> {
+        use crate::ui::app_state::DirectAppState;
+        use crate::ui::element::ElementSource;
+        use crate::ui::message::app_message_channel;
+        use std::sync::Arc;
+        let (tx, _rx) = app_message_channel();
+        let shared: Arc<tokio::sync::Mutex<dyn AppState>> =
+            Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
+        let ctx = UIContext::new(shared, tx);
+        let mut state = DirectAppState::new();
+        let root = state.add_node(None, 0, ElementSource::None)?;
+        let child = state.add_node(Some(root), 0, ElementSource::None)?;
+        state.set_element(
+            child,
+            Box::new(FixedBox {
+                handle: Some(child),
+                fits,
+            }),
+        )?;
+        let spec = UISpec {
+            init: vec![],
+            menu: None,
+            layout: LayoutSpec::Windows,
+        };
+        let mut element = UISpecElement::from_spec("Root".to_string(), spec);
+        element.set_handle(root);
+        let egui_ctx = egui::Context::default();
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000.0, 800.0),
+                )),
+                ..Default::default()
+            };
+            let mut output = egui_ctx.run_ui(input, |ui| {
+                element.show_in_egui(ui, &ctx, &mut state);
+            });
+            output.textures_delta.clear();
+        }
+        let id = egui::Id::new(format!("window_{:?}", child));
+        egui_ctx
+            .memory(|m| m.area_rect(id))
+            .ok_or_else(|| Error::general_error("no window was drawn".to_string()))
+    }
+
+    #[cfg(feature = "egui")]
+    #[test]
+    fn a_fitting_child_window_takes_its_content_size() -> Result<(), Error> {
+        let fitted = window_rect(true)?;
+        let default = window_rect(false)?;
+        // The content is 100 px wide; a window adds only its margins and title bar.
+        assert!(fitted.width() < 140.0, "fitted window {fitted:?}");
+        assert!(fitted.height() < 100.0, "fitted window {fitted:?}");
+        // A resizable window starts at egui's default size, wider than the content.
+        assert!(default.width() > 300.0, "default window {default:?}");
+        Ok(())
+    }
 
     #[test]
     fn test_yaml_parse_simple() {

@@ -8,7 +8,9 @@
 //! # Main components
 //!
 //! - [`UIElement`]: the element trait; `scrolls_itself` tells a host that the element scrolls its
-//!   own content, so the host does not wrap it in a second scroll area.
+//!   own content, so the host does not wrap it in a second scroll area; `fits_window_to_content`
+//!   tells a `windows` layout to size the element's window to its content and not let the user
+//!   resize it.
 //! - [`ElementSource`]: how an element was made (directly, from a query, from a recipe).
 //! - [`UpdateMessage`], [`UpdateResponse`]: what an element receives and returns.
 //! - [`Placeholder`], [`AssetViewElement`], [`StateViewElement`]: the built-in elements.
@@ -31,6 +33,7 @@
 //! let placeholder = Placeholder::new();
 //! assert_eq!(placeholder.type_name(), "Placeholder");
 //! assert!(!placeholder.scrolls_itself());
+//! assert!(!placeholder.fits_window_to_content());
 //! ```
 
 use std::sync::Arc;
@@ -169,6 +172,15 @@ pub trait UIElement:
     /// area of its own (the query console) draws it directly instead, so there is one scroll
     /// bar, not two. Default: false.
     fn scrolls_itself(&self) -> bool {
+        false
+    }
+
+    /// Whether a window holding this element (a child of a `windows` layout) takes exactly the
+    /// size of the element's content and cannot be resized by the user: a tool palette, a small
+    /// fixed dialog. In egui the window is `auto_sized`, so it grows and shrinks with the content;
+    /// in the browser the windows of a `windows` layout always take their content's size.
+    /// Default: false, a resizable window.
+    fn fits_window_to_content(&self) -> bool {
         false
     }
 
@@ -595,7 +607,9 @@ impl UIElement for AssetViewElement {
             }
             UpdateMessage::Timer { .. } => UpdateResponse::Unchanged,
             UpdateMessage::Custom(_) => UpdateResponse::Unchanged,
-            UpdateMessage::Accessor(_) | UpdateMessage::Directory(_) | UpdateMessage::NodeContext(_) => UpdateResponse::Unchanged,
+            UpdateMessage::Accessor(_)
+            | UpdateMessage::Directory(_)
+            | UpdateMessage::NodeContext(_) => UpdateResponse::Unchanged,
             UpdateMessage::AssetUpdate(_) => UpdateResponse::Unchanged,
             UpdateMessage::UI(_) => UpdateResponse::Unchanged,
         }
