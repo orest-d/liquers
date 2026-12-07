@@ -368,6 +368,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Report it, with a warning above 80% of the limit (deletes nothing)
+        shell: bash  # -o pipefail, so the script's exit status reaches the warning past `tee`
         run: |
           sleep 60
           python3 scripts/pypi-usage.py | tee -a "$GITHUB_STEP_SUMMARY" \
