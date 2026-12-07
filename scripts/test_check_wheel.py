@@ -109,6 +109,36 @@ class CheckWheelTests(unittest.TestCase):
             "liquers_py-0.1.0.tar.gz: no Cargo.lock in the sdist",
         ]))
 
+    def test_windows_scope_wants_two_wheels_and_nothing_else(self) -> None:
+        for tag in ("win_amd64", "win_arm64"):
+            _wheel(self.dir, f"liquers_py-0.1.0-cp314-abi3-{tag}.whl", {})
+        _sdist(self.dir, with_lock=True)
+        self.assertEqual(cw.check_dist(self.dir, "windows"), [])
+        self.assertEqual(len(cw.check_dist(self.dir, "full")), 13)
+        _wheel(self.dir, LINUX, {})
+        _wheel(self.dir, "liquers_py-0.1.0-cp314-cp314t-win_amd64.whl", {})
+        (self.dir / "liquers_py-0.1.0-cp314-abi3-win_arm64.whl").unlink()
+        self.assertEqual(sorted(cw.check_dist(self.dir, "windows")), sorted([
+            f"unexpected wheel {LINUX}",
+            "unexpected wheel liquers_py-0.1.0-cp314-cp314t-win_amd64.whl",
+            "missing wheel for win_arm64 cp314-abi3",
+        ]))
+
+    def test_matrix_covers_the_scope_exactly(self) -> None:
+        keys = {"platform", "runner", "target", "build", "python", "features"}
+        for scope, (platforms, builds) in cw.SCOPES.items():
+            with self.subTest(scope=scope):
+                include = cw.scope_matrix(scope)["include"]
+                self.assertEqual(len(include), len(platforms) * len(builds))
+                for entry in include:
+                    self.assertEqual(set(entry), keys)
+        self.assertEqual(cw.scope_matrix("windows")["include"], [
+            {"platform": "windows-x86_64", "runner": "windows-2025", "target": "x86_64-pc-windows-msvc",
+             "build": "abi3", "python": "3.14", "features": "--features abi3"},
+            {"platform": "windows-arm64", "runner": "windows-11-arm", "target": "aarch64-pc-windows-msvc",
+             "build": "abi3", "python": "3.14", "features": "--features abi3"},
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

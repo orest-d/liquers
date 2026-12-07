@@ -23,7 +23,9 @@ No release is on PyPI yet (`PY-NO-PUBLISHED-WHEELS`); until then build from sour
 
 **Wheels** are built for CPython 3.14 and later, on Linux x86_64 and aarch64 (manylinux_2_28),
 macOS arm64, and Windows x86_64 and arm64: one `cp314-abi3` wheel for every GIL-enabled CPython
-from 3.14, and `cp314t` / `cp315t` wheels for the free-threaded builds. Everything else installs
+from 3.14, and `cp314t` / `cp315t` wheels for the free-threaded builds. A release may carry fewer:
+one built with the `windows` scope (see "Releasing") has only the two Windows `cp314-abi3` wheels,
+and every other platform installs from the source distribution. Everything else installs
 from the source distribution, which needs a Rust toolchain (1.95 or newer) and a C compiler: CPython
 3.10-3.13, PyPy 3.11+, macOS x86_64 and musllinux. `pip install --only-binary :all: liquers-py`
 refuses that fallback. Every wheel carries the egui backend, so `ui.run()` can open the desktop
@@ -211,21 +213,68 @@ imports `liquers`) of the user guide in `docs/guides/python/`.
 
 ## Releasing
 
-`.github/workflows/liquers-py-release.yml` builds the sdist and fifteen wheels (five platforms;
-`cp314-abi3`, `cp314t` and `cp315t` each), tests every wheel in a fresh venv on its own runner, and
-checks what it links. To release:
+`.github/workflows/liquers-py-release.yml` builds the sdist and the wheels of a **release scope**,
+tests every wheel in a fresh venv on its own runner, and checks what it links:
 
-1. Raise `version` in the workspace `Cargo.toml` (`[workspace.package]`); every crate inherits it.
-2. Push the tag `liquers-py-v<version>`. The `lock` job refuses a tag that differs from the
-   workspace version.
-3. The workflow publishes to the GitHub release and to TestPyPI, and checks that TestPyPI holds the
-   files it built.
-4. The `pypi` job waits for a reviewer of the protected `pypi` environment. Approving it publishes
-   to PyPI, which cannot be undone: a release can be yanked, never replaced.
+| Scope | Wheels |
+|---|---|
+| `full` (the default) | fifteen: Linux x86_64 and aarch64, macOS arm64, Windows x86_64 and arm64, each `cp314-abi3`, `cp314t` and `cp315t` |
+| `windows` | two: Windows x86_64 and arm64, `cp314-abi3` (every GIL-enabled CPython from 3.14) |
 
-Before the first tag, register the trusted publisher (`orest-d/liquers`, `liquers-py-release.yml`,
-environments `testpypi` and `pypi`) on TestPyPI and PyPI, and give the `pypi` environment a
-required reviewer. A manual run of the workflow builds and tests everything and publishes nothing.
+Both scopes publish the sdist too, so other platforms and interpreters can still build from source.
+`scripts/check-wheel.py` defines the scopes: the `lock` job asks it for the matrix
+(`--matrix <scope>`), and the `dist` job checks that the release holds exactly that scope's wheels.
+A manual run takes the scope from its `scope` input; a tag push from the repository variable
+`LIQUERS_PY_RELEASE_SCOPE`; with neither it is `full`.
+
+**Once, before the first release** (on PyPI, TestPyPI and GitHub, by an owner):
+
+1. On [PyPI](https://pypi.org/manage/account/publishing/) and on
+   [TestPyPI](https://test.pypi.org/manage/account/publishing/), add a *pending* trusted publisher
+   (the project does not exist yet): project `liquers-py`, owner `orest-d`, repository `liquers`,
+   workflow `liquers-py-release.yml`, environment `pypi` on PyPI and `testpypi` on TestPyPI.
+2. In the repository's Settings → Environments, create `testpypi` and `pypi`, and give `pypi` a
+   required reviewer (yourself). No secrets are needed: trusted publishing uses the job's OIDC token.
+3. Optionally, a dry run: Actions → liquers-py-release → Run workflow on `main` with the scope you
+   want and `publish` unchecked. It builds and tests everything and publishes nothing.
+
+**Each release:**
+
+1. Raise `version` in the workspace `Cargo.toml` (`[workspace.package]`) if needed; every crate
+   inherits it. The first release is the current `0.1.0`.
+2. Choose the scope: set the repository variable `LIQUERS_PY_RELEASE_SCOPE` (Settings → Secrets
+   and variables → Actions → Variables) to `windows` or `full`, or delete it for `full`.
+3. Push the tag `liquers-py-v<version>` (`git tag liquers-py-v0.1.0 && git push origin
+   liquers-py-v0.1.0`). The `lock` job refuses a tag that differs from the workspace version, and
+   writes the scope into the run's summary. Instead of the variable, you can push the tag, cancel
+   the run it starts, and run the workflow manually on the tag with a `scope` and `publish` checked.
+4. The workflow publishes to the GitHub release and to TestPyPI, and checks that TestPyPI holds the
+   files it built. Check `pip install --index-url https://test.pypi.org/simple/
+   --extra-index-url https://pypi.org/simple/ liquers-py==<version>` on a target machine if you like.
+5. The `pypi` job waits for a reviewer of the protected `pypi` environment. Approving it publishes
+   to PyPI, which cannot be undone: a file name can never be uploaded again, even after deletion.
+   The `pypi-usage` job then reports the project's storage on PyPI.
+6. Verify: `https://pypi.org/project/liquers-py/<version>/#files` lists the files, and
+   `pip install liquers-py==<version>` followed by `python -c "import liquers; print(liquers.__version__)"`
+   works on each platform of the scope.
+
+**A narrow release cannot be widened later.** PyPI refuses new files for a release older than 14
+days (since July 2026), and a scope run's `dist` check wants exactly its own wheels, so the full set
+for a version that shipped Windows-only comes as the next version, not as an upload to the old one.
+
+**Storage and removing old releases.** PyPI keeps every file: a project may hold 10 GB in all and
+100 MB per file, and yanking a release frees nothing. A `full` release is about 600 MB (fifteen
+wheels of about 40 MB), a `windows` one about 80 MB, so the limit holds about sixteen full releases.
+`scripts/pypi-usage.py` reads PyPI's public JSON API, prints every release with its size and the
+total against the limit, and above 80% names the oldest releases to delete (never the newest five;
+`--keep`, `--target` and `--limit-gb` change that); the `pypi-usage` job runs it after each release
+and warns above 80%. Deleting is done by an owner in the web interface (PyPI → Your projects →
+liquers-py → Releases → the release's Options → Delete): there is no API that an upload token or
+trusted publishing may call, so no workflow can delete. Deleting breaks every install pinned to that
+version, and its file names can never be reused; prefer yanking (same Options menu) when the aim is
+only to stop new installs, and delete for space. Third-party tools such as `pypi-cleanup` delete by
+logging in to the web interface with your password and TOTP, which is why the workflow does not use
+them. A larger limit can be requested from PyPI (github.com/pypi/support, "Limit Request").
 `specs/reference/PYTHON_INTEGRATION.md` §12 describes the pipeline.
 
 ## Conformance
