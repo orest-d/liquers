@@ -5,6 +5,7 @@ name: liquers-py-release
 # protected `pypi` environment is approved. A pull request that changes this file, or a manual run
 # without `publish`, builds and tests and publishes nothing.
 # Design: specs/design/liquers-py-package/phase2-architecture.md.
+# How to set up and release, as checklists: specs/guides/PYTHON_RELEASE_GUIDE.md.
 #
 # Scope (`scripts/check-wheel.py` defines both and prints the matrix):
 #   full     fifteen wheels: five platforms x cp314-abi3, cp314t, cp315t
@@ -310,6 +311,8 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          # liquers-py-v0.2.0-rc.1 and the like are marked pre-release on GitHub
+          prerelease: ${{ contains(github.ref_name, '-alpha.') || contains(github.ref_name, '-beta.') || contains(github.ref_name, '-rc.') }}
 
   testpypi:
     if: startsWith(github.ref, 'refs/tags/liquers-py-v') && (github.event_name == 'push' || inputs.publish)

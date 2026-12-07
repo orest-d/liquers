@@ -114,7 +114,8 @@ pull request; the asset names in the install step follow each project's release 
 npm is not implemented yet; it gets a design and a section here when it is.
 
 - **`liquers-py` to PyPI.** Implemented by `liquers-py-release.yml` (§1;
-  `specs/design/liquers-py-package/`).
+  `specs/design/liquers-py-package/`). Setting it up and releasing, step by step:
+  `guides/PYTHON_RELEASE_GUIDE.md`.
 - **`liquers-web` to npm or a CDN.** Planned: the wasm package built by `wasm-bindgen`, published
   on a release tag; the npm token, if npm needs one, as an environment secret.
 
@@ -122,7 +123,7 @@ npm is not implemented yet; it gets a design and a section here when it is.
 
 | Date | Change | Source |
 |---|---|---|
-| 2026-12-07 | §1: `liquers-py-release.yml` builds a release scope (`full` or `windows`), publishes from a manual run on a tag only with `publish`, and reports PyPI storage (`pypi-usage`). | `PY-NO-PUBLISHED-WHEELS` (restricted first release) |
+| 2026-12-07 | §1: `liquers-py-release.yml` builds a release scope (`full` or `windows`), publishes from a manual run on a tag only with `publish`, marks `-alpha.`/`-beta.`/`-rc.` tags as GitHub pre-releases, and reports PyPI storage (`pypi-usage`). §4: points to `PYTHON_RELEASE_GUIDE.md`. | `PY-NO-PUBLISHED-WHEELS` (restricted first release) |
 | 2026-11-26 | §1a: concurrency groups cancel superseded PR runs; Rust workflows skip drafts; `liquers-py-tests.yml` runs one Python on PRs; `docs-site.yml` runs a light `check` job on PRs, the full build with `docs-preview`; `liquers-py-package.yml` no longer triggers on `liquers-py/src/`. §3 adds the convention. | reducing Actions usage |
 | 2026-11-11 | §1: `liquers-py-tests.yml` runs under a virtual display, so the window tests of `liquers-py` run. | `design/liquers-py-ui-window/` |
 | 2026-11-10 | §1: `liquers-web-tests.yml` also runs the guides' JavaScript examples; `docs-site.yml` publishes the browser module. | writing the Rust and Web guides |

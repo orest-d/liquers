@@ -15,6 +15,7 @@ When the total is above `--target` x the limit, it names the oldest releases who
 it below, never one of the newest `--keep`. `--json FILE` reads a saved
 `<index>/pypi/<project>/json` answer instead of the network. Exits 0 under the target, 2 above it
 (a warning, not a failure), 1 on an error. Standard library only.
+Procedure: specs/guides/PYTHON_RELEASE_GUIDE.md §5.
 """
 
 from __future__ import annotations
