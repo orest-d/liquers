@@ -22,6 +22,8 @@ gives egui a native save dialog and the browser a download.
   export button in the tree item menu should export to a file, not to a store. It should thus use
   an egui file dialogue to export the value." DPL's project tree is Liquers' `RecipesElement`, so
   the change is made here and DPL re-pins.
+- **2026-12-12 18:41** Orest: the web version includes the download (open question 1: both now),
+  as a link to download, e.g. a data URL, generated only after the item is picked (AC-5, AC-7).
 
 ## Phase 1: High-Level Design
 
@@ -42,7 +44,8 @@ outcome appears as the panel's notice. There is no way to browse to a folder.
 **Wanted (egui)** the operating system's Save dialog opens, titled "Export wave.obj as stl",
 suggesting `wave.stl`, filtered to `*.stl`; the user picks `~/prints/wave.stl` and the notice says
 "Saved 48213 bytes to /home/u/prints/wave.stl". Cancel writes nothing and shows no notice.
-**Wanted (web)** the browser downloads `wave.stl`.
+**Wanted (web)** picking the item serializes the value and shows a link "Download wave.stl" (a
+`data:` URL); clicking it saves the file.
 
 ### Scope and Acceptance Criteria
 
@@ -60,10 +63,16 @@ suggesting `wave.stl`, filtered to `*.stl`; the user picks `~/prints/wave.stl` a
 - **AC-4** Without the dialog the typed path stays
   WHEN liquers-lib is built without the file-dialog feature
   THEN Save as and Export ask for the path in the egui window as today.
-- **AC-5** The browser downloads the value
+- **AC-5** The browser offers a download link
   WHEN Save as or Export as `<format>` is picked in the web recipes panel
-  THEN the items are enabled, the value is serialized as on the desktop and the browser downloads
-  it under the suggested name; a failure (evaluation, serialization) shows as the panel's notice.
+  THEN the items are enabled; only then is the value evaluated and serialized (as on the desktop)
+  and the panel shows a link "Download `<name>`" whose `href` is a `data:` URL of the bytes and
+  whose `download` attribute is the suggested name; clicking it saves the file. No link or URL
+  exists before the item is picked. A failure (evaluation, serialization) shows as the panel's
+  notice instead of the link.
+- **AC-7** The download link is replaced, not accumulated
+  WHEN another Save as or Export is picked in the same panel, or the notice is dismissed
+  THEN the previous link disappears (one link at a time).
 - **AC-6** Liquers' egui build does not gain a system library
   WHEN liquers-lib is built with the file-dialog feature on Linux
   THEN it needs no GTK or other system development package (the dialog talks to the XDG desktop
@@ -90,9 +99,8 @@ JavaScript: not needed, neither binds the recipes panel's menu. No change to
 
 ### Open Questions
 
-1. Should the browser download be in this design (AC-5), or only the egui dialog, leaving
-   `WEB-RECIPES-EDITOR-CANNOT-DOWNLOAD` for later? *Recommended: both now; DPL lands features in
-   egui and the web together.*
+1. ~~Should the browser download be in this design?~~ Answered (Orest, 18:41): yes, as a link
+   with a `data:` URL made when the item is picked (AC-5, AC-7).
 2. Feature name and default: a new optional feature `file-dialog` (needs `egui`) in liquers-lib's
    `default`, which DPL turns on (it builds with `default-features = false`)? *Recommended: yes;
    the issue proposed `egui-file-dialog`, but the feature name need not repeat `egui`.*
