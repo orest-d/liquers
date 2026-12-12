@@ -1,10 +1,18 @@
 name: liquers-py-release
 
-# Builds, checks and tests the liquers-py sdist and fifteen wheels (five platforms x cp314-abi3,
-# cp314t, cp315t), and on a `liquers-py-v*` tag publishes them: to a GitHub release and TestPyPI,
-# then to PyPI once the protected `pypi` environment is approved. A manual run or a pull request
-# that changes this file builds and tests everything and publishes nothing.
+# Builds, checks and tests the liquers-py sdist and the wheels of a release scope, and on a
+# `liquers-py-v*` tag publishes them: to a GitHub release and TestPyPI, then to PyPI once the
+# protected `pypi` environment is approved. A pull request that changes this file, or a manual run
+# without `publish`, builds and tests and publishes nothing.
 # Design: specs/design/liquers-py-package/phase2-architecture.md.
+# How to set up and release, as checklists: specs/guides/PYTHON_RELEASE_GUIDE.md.
+#
+# Scope (`scripts/check-wheel.py` defines both and prints the matrix):
+#   full     fifteen wheels: five platforms x cp314-abi3, cp314t, cp315t
+#   windows  two wheels: Windows x86_64 and arm64, cp314-abi3 (GIL-enabled CPython 3.14+)
+# A manual run takes it from its `scope` input; a tag push or a pull request from the repository
+# variable LIQUERS_PY_RELEASE_SCOPE; with neither, it is `full`. A manual run on a tag with
+# `publish` checked publishes like a tag push (still behind the `pypi` approval).
 #
 # Before the first tag (Orest, outside the repository): register this workflow as a trusted
 # publisher (environments `testpypi` and `pypi`) on TestPyPI and on PyPI, and give the `pypi`
@@ -17,6 +25,16 @@ on:
     paths:
       - '.github/workflows/liquers-py-release.yml'
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Which wheels: full (5 platforms x 3 builds) or windows (x86_64 + arm64, cp314-abi3)'
+        type: choice
+        options: [full, windows]
+        default: full
+      publish:
+        description: 'Publish (only when run on a liquers-py-v* tag)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +49,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      scope: ${{ steps.scope.outputs.scope }}
+      matrix: ${{ steps.scope.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -47,10 +67,19 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/liquers-py-v* ]]; then tag="$GITHUB_REF_NAME"; fi
           version=$(python scripts/check-workspace-metadata.py ${tag:+--tag "$tag"} --print-version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Release scope and its matrix
+        id: scope
+        env:
+          SCOPE: ${{ inputs.scope || vars.LIQUERS_PY_RELEASE_SCOPE || 'full' }}
+        run: |
+          matrix=$(python scripts/check-wheel.py --matrix "$SCOPE")
+          echo "Release scope: $SCOPE" >> "$GITHUB_STEP_SUMMARY"
+          echo "scope=$SCOPE" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       - name: Script tests
         run: |
           python -m unittest -v scripts/test_check_workspace_metadata.py \
-            scripts/test_check_wheel.py scripts/test_release_workflow.py
+            scripts/test_check_wheel.py scripts/test_release_workflow.py scripts/test_pypi_usage.py
       - name: liquers-template is packaged without the MIT spec files
         run: |
           listed=$(cargo package -p liquers-template --list --allow-dirty)
@@ -110,18 +139,8 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        platform: [linux-x86_64, linux-aarch64, macos-arm64, windows-x86_64, windows-arm64]
-        build: [abi3, cp314t, cp315t]
-        include:
-          - { platform: linux-x86_64, runner: ubuntu-24.04, target: x86_64 }
-          - { platform: linux-aarch64, runner: ubuntu-24.04-arm, target: aarch64 }
-          - { platform: macos-arm64, runner: macos-15, target: aarch64-apple-darwin }
-          - { platform: windows-x86_64, runner: windows-2025, target: x86_64-pc-windows-msvc }
-          - { platform: windows-arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
-          - { build: abi3, python: '3.14', features: '--features abi3' }
-          - { build: cp314t, python: '3.14t', features: '' }
-          - { build: cp315t, python: '3.15t', features: '' }
+      # platform, runner, target, build, python, features: `check-wheel.py --matrix <scope>`
+      matrix: ${{ fromJSON(needs.lock.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -201,7 +220,7 @@ jobs:
 
   dist:
     name: check the release set
-    needs: [sdist, wheels]
+    needs: [lock, sdist, wheels]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -210,7 +229,9 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
-      - run: ls -la dist && python3 scripts/check-wheel.py --dist dist
+      - run: ls -la dist && python3 scripts/check-wheel.py --dist dist --scope "$SCOPE"
+        env:
+          SCOPE: ${{ needs.lock.outputs.scope }}
 
   test:
     name: test ${{ matrix.platform }} ${{ matrix.build }}
@@ -219,18 +240,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        platform: [linux-x86_64, linux-aarch64, macos-arm64, windows-x86_64, windows-arm64]
-        build: [abi3, cp314t, cp315t]
-        include:
-          - { platform: linux-x86_64, runner: ubuntu-24.04 }
-          - { platform: linux-aarch64, runner: ubuntu-24.04-arm }
-          - { platform: macos-arm64, runner: macos-15 }
-          - { platform: windows-x86_64, runner: windows-2025 }
-          - { platform: windows-arm64, runner: windows-11-arm }
-          - { build: abi3, python: '3.14' }
-          - { build: cp314t, python: '3.14t' }
-          - { build: cp315t, python: '3.15t' }
+      # the same matrix as `wheels`
+      matrix: ${{ fromJSON(needs.lock.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -285,7 +296,7 @@ jobs:
             "$GITHUB_WORKSPACE/liquers-py/tests/package"
 
   github-release:
-    if: startsWith(github.ref, 'refs/tags/liquers-py-v')
+    if: startsWith(github.ref, 'refs/tags/liquers-py-v') && (github.event_name == 'push' || inputs.publish)
     needs: [dist, test, test-sdist]
     runs-on: ubuntu-24.04
     permissions:
@@ -300,9 +311,11 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          # liquers-py-v0.2.0-rc.1 and the like are marked pre-release on GitHub
+          prerelease: ${{ contains(github.ref_name, '-alpha.') || contains(github.ref_name, '-beta.') || contains(github.ref_name, '-rc.') }}
 
   testpypi:
-    if: startsWith(github.ref, 'refs/tags/liquers-py-v')
+    if: startsWith(github.ref, 'refs/tags/liquers-py-v') && (github.event_name == 'push' || inputs.publish)
     needs: [lock, dist, test, test-sdist]
     runs-on: ubuntu-24.04
     environment: testpypi
@@ -337,7 +350,7 @@ jobs:
           PY
 
   pypi:
-    if: startsWith(github.ref, 'refs/tags/liquers-py-v')
+    if: startsWith(github.ref, 'refs/tags/liquers-py-v') && (github.event_name == 'push' || inputs.publish)
     needs: [testpypi]
     runs-on: ubuntu-24.04
     environment: pypi
@@ -350,3 +363,16 @@ jobs:
           path: dist
           merge-multiple: true
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  pypi-usage:
+    name: storage the project uses on PyPI
+    needs: [pypi]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report it, with a warning above 80% of the limit (deletes nothing)
+        shell: bash  # -o pipefail, so the script's exit status reaches the warning past `tee`
+        run: |
+          sleep 60
+          python3 scripts/pypi-usage.py | tee -a "$GITHUB_STEP_SUMMARY" \
+            || echo "::warning::liquers-py is above 80% of its PyPI storage limit; see the job summary and liquers-py/README.md \"Releasing\""

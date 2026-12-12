@@ -3,7 +3,7 @@ title: GitHub Actions Guide
 kind: guide
 audience: internal
 area: [build, docs]
-reviewed: 2026-11-26
+reviewed: 2026-12-07
 ---
 # GitHub Actions Guide
 
@@ -18,7 +18,7 @@ workflow is described here in the pull request that adds it.
 | `build-matrix.yml` | PRs and `main` pushes touching a crate, `Cargo.toml`, `.cargo/` or the script | `scripts/check-build-matrix.sh`: every feature configuration, library and test targets, and wasm32; a `rustdoc` job that denies broken intra-doc links on the clean crates (`API_DOCUMENTATION_GUIDE.md` §10) | read only; none |
 | `docs-check.yml` | PRs and `main` pushes touching `specs/`, `docs/`, a crate's `src/`, `liquers-py/python/`, the index and API-doc scripts or the skill scripts | `docs_index.py --check`, `check_api_docs.py` (module docs against `API_DOCUMENTATION_GUIDE.md` §3, warnings only), and the unit tests of both scripts and of the `liquers-project` skill scripts | read only; none |
 | `liquers-py-package.yml` | PRs touching `liquers-py` packaging (not `src/`, which `liquers-py-tests.yml` covers), the packaging scripts or either py workflow | builds the Linux x86_64 abi3 wheel as the release does, checks it, runs the installed-wheel tests; publishes nothing | read only; none |
-| `liquers-py-release.yml` | `liquers-py-v*` tags; PRs changing the workflow; manual | builds, checks and tests the sdist and fifteen wheels; on a tag publishes to a GitHub release, TestPyPI, then PyPI after the `pypi` environment's approval | release: `contents: write`; publish: `id-token: write` (trusted publishing), environments `testpypi`, `pypi`; no secrets |
+| `liquers-py-release.yml` | `liquers-py-v*` tags; PRs changing the workflow; manual | builds, checks and tests the sdist and the wheels of a release scope (`full`: fifteen; `windows`: two; manual input `scope`, else variable `LIQUERS_PY_RELEASE_SCOPE`); on a tag (or a manual run on one with `publish`) publishes to a GitHub release, TestPyPI, then PyPI after the `pypi` environment's approval | release: `contents: write`; publish: `id-token: write` (trusted publishing), environments `testpypi`, `pypi`; no secrets |
 | `liquers-py-tests.yml` | PRs and `main` pushes touching a crate `liquers-py` builds from | `scripts/test-liquers-py.sh` on CPython 3.14 for PRs, and also 3.10 and free-threaded 3.14t for `main` pushes and manual runs, under `xvfb-run` (with `libxkbcommon-x11-0` and `mesa-vulkan-drivers`) so the `gui` window tests run | read only; none |
 | `liquers-web-tests.yml` | PRs and `main` pushes touching a crate `liquers-web` builds from, `docs/guides/web/` or `JAVASCRIPT_GUIDE.md` | the wasm32 conformance suites under Node, with and without `records`; then the JavaScript examples of `JAVASCRIPT_GUIDE.md` and of the Web user guide, against a `records` build | read only; none |
 | `docs-site.yml` | PRs touching `docs/`, `specs/`, `liquers-docs/`, the three docs scripts or the workflow; `main` pushes also on every crate and `Cargo.toml` | on PRs a light `check` job (`liquers-docs check`, draft and release rules); the full build runs on PRs only with the `docs-preview` label or on a manual run. On `main`: checks and builds the user guides, every API reference (Rust crates, Python, JavaScript) and the browser module published at `pkg/liquers-web/`; deploys to GitHub Pages from `main` | build: read only; deploy: `pages: write`, `id-token: write`; no secrets |
@@ -114,7 +114,8 @@ pull request; the asset names in the install step follow each project's release 
 npm is not implemented yet; it gets a design and a section here when it is.
 
 - **`liquers-py` to PyPI.** Implemented by `liquers-py-release.yml` (§1;
-  `specs/design/liquers-py-package/`).
+  `specs/design/liquers-py-package/`). Setting it up and releasing, step by step:
+  `guides/PYTHON_RELEASE_GUIDE.md`.
 - **`liquers-web` to npm or a CDN.** Planned: the wasm package built by `wasm-bindgen`, published
   on a release tag; the npm token, if npm needs one, as an environment secret.
 
@@ -122,6 +123,7 @@ npm is not implemented yet; it gets a design and a section here when it is.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-07 | §1: `liquers-py-release.yml` builds a release scope (`full` or `windows`), publishes from a manual run on a tag only with `publish`, marks `-alpha.`/`-beta.`/`-rc.` tags as GitHub pre-releases, and reports PyPI storage (`pypi-usage`). §4: points to `PYTHON_RELEASE_GUIDE.md`. | `PY-NO-PUBLISHED-WHEELS` (restricted first release) |
 | 2026-11-26 | §1a: concurrency groups cancel superseded PR runs; Rust workflows skip drafts; `liquers-py-tests.yml` runs one Python on PRs; `docs-site.yml` runs a light `check` job on PRs, the full build with `docs-preview`; `liquers-py-package.yml` no longer triggers on `liquers-py/src/`. §3 adds the convention. | reducing Actions usage |
 | 2026-11-11 | §1: `liquers-py-tests.yml` runs under a virtual display, so the window tests of `liquers-py` run. | `design/liquers-py-ui-window/` |
 | 2026-11-10 | §1: `liquers-web-tests.yml` also runs the guides' JavaScript examples; `docs-site.yml` publishes the browser module. | writing the Rust and Web guides |

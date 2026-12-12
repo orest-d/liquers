@@ -46,3 +46,13 @@ environment. Nothing is published yet. 2026-11-02: the first full run passed on 
 (Windows arm64 with `clang-cl` and the 3.15t wheels among them) and the sdist. This closes when the
 first release (`liquers-py-v0.1.0`) is on PyPI, which needs Orest: the trusted publishers registered on TestPyPI and PyPI, the tag, and
 his approval of the `pypi` job. Contract: `reference/PYTHON_INTEGRATION.md` §12.
+
+2026-12-07: Orest asked for a first release restricted to Windows x86_64 and arm64 and CPython 3.14,
+while keeping the full set available. The workflow now builds a release scope, `full` (the fifteen
+wheels) or `windows` (the two Windows `cp314-abi3` wheels), defined in `scripts/check-wheel.py` and
+chosen per run (manual input `scope`, else the variable `LIQUERS_PY_RELEASE_SCOPE`); a manual run on
+a tag publishes only with `publish` checked; `scripts/pypi-usage.py` (and the `pypi-usage` job after
+each release) reports storage against PyPI's 10 GB limit and names old releases to delete, which is
+manual in PyPI's web interface. When the first release ships with `windows`, the user guide's
+`docs/guides/python/02-installing.md` (wheels on every platform) is ahead of PyPI until a `full`
+release follows.

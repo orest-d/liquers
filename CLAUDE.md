@@ -204,7 +204,8 @@ mod tests {
 
 **`liquers-py` supports CPython 3.10–3.15 and PyPy 3.11 or newer** (PyO3 0.30); no build override
 is needed — see `liquers-py/README.md`. Release wheels cover CPython 3.14+ only (`cp314-abi3`,
-`cp314t`, `cp315t` on five platforms, `.github/workflows/liquers-py-release.yml`); every other
+`cp314t`, `cp315t` on five platforms, or with the `windows` release scope only the two Windows
+`cp314-abi3` wheels; `.github/workflows/liquers-py-release.yml`); every other
 interpreter builds from the sdist (none is on PyPI yet: `PY-NO-PUBLISHED-WHEELS`). Its tests run with `bash scripts/test-liquers-py.sh`
 (venv under `target/`, `maturin develop`, pytest, then its Rust unit tests).
 
