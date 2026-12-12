@@ -6,7 +6,7 @@ status: draft
 priority: P3
 complexity: M
 area: [lib/ui]
-design:
+design: recipes-export-to-file
 created: 2026-11-24
 github:
 ---
