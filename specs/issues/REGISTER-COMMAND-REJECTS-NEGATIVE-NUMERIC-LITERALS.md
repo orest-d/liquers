@@ -39,5 +39,5 @@ purpose and are left as they are.
 
 ## Resolution
 
-Fixed in design `register-command-signed-literals`: shared `parse_signed_i64` /
+Fixed in PR #298 (design `register-command-signed-literals`): shared `parse_signed_i64` /
 `parse_signed_f64` helpers are used by the range and slider hints, default values and enum values.

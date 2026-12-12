@@ -5,6 +5,7 @@ title: register_command! accepts signed numeric literals
 form: compact
 workflow: liquers-project
 status: complete
+gh_pr: [298]
 readiness: ready
 autofix: eligible
 area: [macro]
