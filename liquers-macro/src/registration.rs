@@ -1,8 +1,66 @@
+//! The parser and code generator behind `register_command!`.
+//!
+//! It parses the macro's DSL (the function signature, parameter metadata such as defaults,
+//! `gui:` hints and `enum:` alternatives, and the command-level statements) and emits the wrapper
+//! function and the `CommandMetadata` registration. Numeric literals anywhere in the DSL may carry
+//! a leading minus (`FloatSlider(-3.0, 3.0, 0.05)`, `= -1`): Rust literals are unsigned, so the
+//! sign is read as a separate `-` token. The DSL is specified in
+//! `specs/reference/REGISTER_COMMAND_FSD.md`.
+
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::parse_macro_input;
+
+/// Parses an integer literal with an optional leading minus.
+///
+/// A Rust literal carries no sign: `-10` reaches the macro as the tokens `-` and `10`, so a
+/// plain `syn::LitInt` refuses it. Used wherever the DSL takes a numeric literal (default and
+/// enum values, the bounds and step of `IntegerRange` / `IntegerSlider`).
+fn parse_signed_i64(input: ParseStream) -> syn::Result<i64> {
+    let negative = input.parse::<Option<syn::Token![-]>>()?.is_some();
+    let lit: syn::LitInt = input.parse()?;
+    if negative {
+        // Parse the digits with the sign attached, so `-9223372036854775808` (i64::MIN) is accepted.
+        let digits = lit.base10_digits();
+        format!("-{}", digits)
+            .parse::<i64>()
+            .map_err(|e| syn::Error::new(lit.span(), e))
+    } else {
+        lit.base10_parse::<i64>()
+    }
+}
+
+/// Parses a float with an optional leading minus; an integer literal is accepted too, so
+/// `FloatSlider(-3, 3, 0.5)` means `FloatSlider(-3.0, 3.0, 0.5)`.
+fn parse_signed_f64(input: ParseStream) -> syn::Result<f64> {
+    let negative = input.parse::<Option<syn::Token![-]>>()?.is_some();
+    let value = if input.peek(syn::LitInt) {
+        input.parse::<syn::LitInt>()?.base10_parse::<f64>()?
+    } else {
+        input.parse::<syn::LitFloat>()?.base10_parse::<f64>()?
+    };
+    Ok(if negative { -value } else { value })
+}
+
+/// True when the input starts with a numeric literal, signed or not.
+fn peek_signed_number(input: ParseStream) -> bool {
+    if input.peek(syn::Token![-]) {
+        input.peek2(syn::LitInt) || input.peek2(syn::LitFloat)
+    } else {
+        input.peek(syn::LitInt) || input.peek(syn::LitFloat)
+    }
+}
+
+/// True when a signed numeric literal is a float (`1.5`, `-2.0`, `1e3`) rather than an integer.
+fn peek_signed_float(input: ParseStream) -> bool {
+    if input.peek(syn::Token![-]) {
+        input.peek2(syn::LitFloat)
+    } else {
+        input.peek(syn::LitFloat)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 enum DefaultValue {
@@ -21,14 +79,12 @@ impl Parse for DefaultValue {
         } else if input.peek(syn::LitBool) {
             let lit: syn::LitBool = input.parse()?;
             Ok(DefaultValue::Bool(lit.value))
-        } else if input.peek(syn::LitInt) {
-            let lit: syn::LitInt = input.parse()?;
-            let val = lit.base10_parse::<i64>()?;
-            Ok(DefaultValue::Int(val))
-        } else if input.peek(syn::LitFloat) {
-            let lit: syn::LitFloat = input.parse()?;
-            let val = lit.base10_parse::<f64>()?;
-            Ok(DefaultValue::Float(val))
+        } else if peek_signed_number(input) {
+            if peek_signed_float(input) {
+                Ok(DefaultValue::Float(parse_signed_f64(input)?))
+            } else {
+                Ok(DefaultValue::Int(parse_signed_i64(input)?))
+            }
         } else if input.peek(syn::Ident) {
             let ident: syn::Ident = input.parse()?;
             match ident.to_string().as_str() {
@@ -142,12 +198,12 @@ impl Parse for EnumValueLiteral {
         } else if input.peek(syn::LitBool) {
             let lit: syn::LitBool = input.parse()?;
             Ok(EnumValueLiteral::Bool(lit.value))
-        } else if input.peek(syn::LitInt) {
-            let lit: syn::LitInt = input.parse()?;
-            Ok(EnumValueLiteral::Int(lit.base10_parse()?))
-        } else if input.peek(syn::LitFloat) {
-            let lit: syn::LitFloat = input.parse()?;
-            Ok(EnumValueLiteral::Float(lit.base10_parse()?))
+        } else if peek_signed_number(input) {
+            if peek_signed_float(input) {
+                Ok(EnumValueLiteral::Float(parse_signed_f64(input)?))
+            } else {
+                Ok(EnumValueLiteral::Int(parse_signed_i64(input)?))
+            }
         } else if input.peek(syn::Ident) {
             let ident: syn::Ident = input.parse()?;
             match ident.to_string().as_str() {
@@ -410,6 +466,7 @@ impl Parse for CommandPreset {
 }
 
 /// This is a copy of ArgumentGUIInfo from liquers-core
+#[derive(Debug, Clone, PartialEq)]
 enum ArgumentGUIInfo {
     /// Text field for entering a short text, e.g. a name or a title.
     /// Argument is a width hint specified in characters.
@@ -2009,42 +2066,31 @@ impl Parse for ArgumentGUIInfo {
             "IntegerRange" => {
                 let content;
                 syn::parenthesized!(content in input);
-                let min: syn::LitInt = content.parse()?;
+                let min = parse_signed_i64(&content)?;
                 content.parse::<syn::Token![,]>()?;
-                let max: syn::LitInt = content.parse()?;
-                Ok(ArgumentGUIInfo::IntegerRange {
-                    min: min.base10_parse()?,
-                    max: max.base10_parse()?,
-                })
+                let max = parse_signed_i64(&content)?;
+                Ok(ArgumentGUIInfo::IntegerRange { min, max })
             }
             "IntegerSlider" => {
                 let content;
                 syn::parenthesized!(content in input);
-                let min: syn::LitInt = content.parse()?;
+                let min = parse_signed_i64(&content)?;
                 content.parse::<syn::Token![,]>()?;
-                let max: syn::LitInt = content.parse()?;
+                let max = parse_signed_i64(&content)?;
                 content.parse::<syn::Token![,]>()?;
-                let step: syn::LitInt = content.parse()?;
-                Ok(ArgumentGUIInfo::IntegerSlider {
-                    min: min.base10_parse()?,
-                    max: max.base10_parse()?,
-                    step: step.base10_parse()?,
-                })
+                let step = parse_signed_i64(&content)?;
+                Ok(ArgumentGUIInfo::IntegerSlider { min, max, step })
             }
             "FloatField" => Ok(ArgumentGUIInfo::FloatField),
             "FloatSlider" => {
                 let content;
                 syn::parenthesized!(content in input);
-                let min: syn::LitFloat = content.parse()?;
+                let min = parse_signed_f64(&content)?;
                 content.parse::<syn::Token![,]>()?;
-                let max: syn::LitFloat = content.parse()?;
+                let max = parse_signed_f64(&content)?;
                 content.parse::<syn::Token![,]>()?;
-                let step: syn::LitFloat = content.parse()?;
-                Ok(ArgumentGUIInfo::FloatSlider {
-                    min: min.base10_parse()?,
-                    max: max.base10_parse()?,
-                    step: step.base10_parse()?,
-                })
+                let step = parse_signed_f64(&content)?;
+                Ok(ArgumentGUIInfo::FloatSlider { min, max, step })
             }
             "Checkbox" => Ok(ArgumentGUIInfo::Checkbox),
             "RadioBoolean" => {
@@ -3908,6 +3954,68 @@ mod tests {
         assert!(info_string.contains(
             "argument_type : liquers_core :: command_metadata :: ArgumentType :: Integer"
         ));
+    }
+
+    #[test]
+    fn gui_hints_accept_signed_numeric_literals() {
+        let gui: ArgumentGUIInfo = syn::parse_quote! { FloatSlider(-3.0, 3.0, 0.05) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::FloatSlider {
+                min: -3.0,
+                max: 3.0,
+                step: 0.05
+            }
+        );
+        let gui: ArgumentGUIInfo = syn::parse_quote! { FloatSlider(-3, 3, 1) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::FloatSlider {
+                min: -3.0,
+                max: 3.0,
+                step: 1.0
+            }
+        );
+        let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerSlider(-10, 10, 1) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::IntegerSlider {
+                min: -10,
+                max: 10,
+                step: 1
+            }
+        );
+        let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerRange(-9223372036854775808, -1) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::IntegerRange {
+                min: i64::MIN,
+                max: -1
+            }
+        );
+        // A float is still not an integer bound.
+        assert!(syn::parse2::<ArgumentGUIInfo>(quote! { IntegerSlider(-1.5, 10, 1) }).is_err());
+    }
+
+    #[test]
+    fn default_and_enum_values_accept_a_leading_minus() {
+        assert_eq!(
+            syn::parse2::<DefaultValue>(quote! { -7 }).unwrap(),
+            DefaultValue::Int(-7)
+        );
+        assert_eq!(
+            syn::parse2::<DefaultValue>(quote! { -0.25 }).unwrap(),
+            DefaultValue::Float(-0.25)
+        );
+        assert_eq!(
+            syn::parse2::<EnumValueLiteral>(quote! { -6 }).unwrap(),
+            EnumValueLiteral::Int(-6)
+        );
+        assert_eq!(
+            syn::parse2::<EnumValueLiteral>(quote! { -1e3 }).unwrap(),
+            EnumValueLiteral::Float(-1000.0)
+        );
+        assert!(syn::parse2::<DefaultValue>(quote! { - "x" }).is_err());
     }
 
     #[test]

@@ -3,7 +3,7 @@ title: register_command! Macro Functional Specification
 kind: reference
 audience: internal
 area: [macro, core/commands]
-reviewed: 2026-11-25
+reviewed: 2026-12-12
 ---
 # register_command! Macro Functional Specification
 
@@ -386,6 +386,10 @@ Runtime rules:
 | `DateField` | `DateField 10` | Date input with width |
 | `Hide` | `Hide` | Hidden parameter |
 | `None` | `None` | No GUI info |
+
+Numeric bounds and steps may be negative (`FloatSlider(-3.0, 3.0, 0.05)`, `IntegerRange(-100, -1)`),
+and a float position also takes an integer literal (`FloatSlider(-3, 3, 1)`). The same holds for
+default values (`= -1.5`) and enum values (`{"quiet" => -6}`). Widths are unsigned.
 
 When enum metadata is present and `gui:` is omitted, defaults are:
 - up to 3 alternatives: `VerticalRadioEnum`
@@ -772,6 +776,7 @@ pub fn register_commands(mut env: DefaultEnvironment<Value>) -> Result<DefaultEn
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-12 | §GUI Info Variants: signed numeric literals in bounds, steps, defaults and enum values. | `design/register-command-signed-literals/` |
 | 2026-11-25 | §Parameter Metadata: `form: recipe` and its type rule. | `design/node-argument-recipe-form/` |
 | 2026-11-25 | §Variadic Parameters: shapes of a `multiple` argument (tuples, a custom element type, a dictionary, a JSON value), the `columns:` key and the new compile-time rejections. | `design/composite-variadic-arguments/` |
 | 2026-11-23 | §Parameter Metadata: Node arguments (`node: local`, `ext:`, `form:`) and the `NodeSelector` widget. | `design/recipe-tree/` |
