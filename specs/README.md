@@ -551,6 +551,7 @@ deliberately folded behind a broader line.
 - design `register-all-commands-feature-gating`
 - design `register-command-option-value`
 - design `register-command-payload-docs`
+- design `register-command-signed-literals`
 - design `registered-asset-protection`
 - design `registry-publication`
 - design `registry-query-default-text-form`
