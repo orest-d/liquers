@@ -164,8 +164,8 @@ plus one helper, so no caller matches the three variants itself:
 
 ```rust
 impl ArgumentGUIInfo {
-    /// The enforced range of a strict range hint, as floats; `None` otherwise.
-    pub fn strict_range(&self) -> Option<(f64, f64)>;
+    /// Whether this is a range hint with `strict` set.
+    pub fn is_strict(&self) -> bool;
 }
 ```
 
@@ -183,13 +183,26 @@ the default (AC-8).
 
 - **Plan time** (`liquers-core/src/plan.rs`, where `Integer`, `IntegerOption`, `Float` and
   `FloatOption` parameters are parsed): after a literal is parsed, if
-  `arginfo.gui_info.strict_range()` is `Some((lo, hi))` and the number lies outside, return
+  `arginfo.gui_info.is_strict()`, call `check_strict_range` (below) with the parsed `i64` or `f64`;
+  an out-of-range value is
   `Error::invalid_argument(command, &arginfo.name, "<v> is outside the range <lo>..=<hi>")`
   `.with_position(pos)`. Integer bounds print without a fraction.
 - **Run time**: where the interpreter stores a link's resolved value for an argument
   (`CommandArguments::set_value` callers), the same check runs on the value's number. One shared
-  function `check_strict_range(arginfo, f64) -> Result<(), Error>` in `command_metadata.rs` serves
-  both.
+  function in `command_metadata.rs` serves both, and it keeps integers exact: an `i64` above 2^53
+  does not survive a round trip through `f64`, so a check in floats would let
+  `IntegerSlider(0, 9007199254740992, 1, strict)` accept `9007199254740993`.
+
+  ```rust
+  pub enum RangeValue { Integer(i64), Float(f64) }
+  pub fn check_strict_range(arginfo: &ArgumentInfo, command: &str, value: RangeValue)
+      -> Result<(), Error>;
+  ```
+
+  `IntegerRange` / `IntegerSlider` compare an `Integer` in `i64`; a `Float` reaching them (a link
+  that yields a float for an integer argument) is converted only if it is integral and within
+  `i64`, otherwise refused. `FloatSlider` compares in `f64`, converting an `Integer` with `as f64`
+  (its bounds are floats already, so no precision is lost that the bounds had).
 - **Registration**: `ArgumentInfo::check` adds an `IssueSeverity::Error` for a strict argument
   whose `default` is a number outside the range, and for `min > max` on any range hint.
 
@@ -198,9 +211,17 @@ the default (AC-8).
 - **egui**: `Slider::new(..).clamping(if strict { Always } else { Never })` and `.step_by(step)`.
   With `Never` the number box shows and accepts any value and the handle rests at the end.
 - **HTML**: a non-strict slider renders `<input type="range">` followed by an
-  `<input type="number" step=…>` with no `min`/`max`, both carrying the field's name; a change in
-  either commits. Strict keeps the range input alone. `IntegerRange` drops `min`/`max` unless
-  strict.
+  `<input type="number" step=…>` with no `min`/`max`. The two must not share a field name:
+  `send_field_event` (`liquers-lib/src/ui/web/app.rs`) collects every `data-lq-field` of the
+  element in DOM order and `UIEvent::field` returns the first match, so a shared name would commit
+  the range input's clamped value when the number is typed. Instead the number input carries the
+  argument's field name `<f>` and the range input `<f>~slider`, each with its own `Change` event.
+  In `EditorView::from_ui_event` (`liquers-lib/src/ui/editor/view.rs`) a `Change("<f>~slider")`
+  reads the `<f>~slider` value and commits it to `<f>`; a `Change("<f>")` reads `<f>`, so the
+  source of the event decides which value wins. `draft_commands` (Submit, mode switch) skips
+  `~slider` fields, since the number input always holds the full value. After a commit the editor
+  re-renders, which brings the other input up to date; no inline script is needed. Strict keeps
+  the range input alone under `<f>`. `IntegerRange` drops `min`/`max` unless strict.
 
 ### Risks
 
@@ -216,14 +237,20 @@ the default (AC-8).
   `out_of_range_literal_is_accepted_without_strict` (AC-1),
   `strict_literal_outside_range_fails_at_planning` (AC-6, checks message and position),
   `strict_link_value_outside_range_fails_before_the_body` (AC-7),
-  `strict_default_outside_range_is_reported` (AC-8, `ArgumentInfo::check`).
+  `strict_default_outside_range_is_reported` (AC-8, `ArgumentInfo::check`),
+  `strict_integer_check_is_exact_above_2_pow_53` (max `9007199254740992`, value
+  `9007199254740993` refused).
 - `liquers-macro/src/registration.rs` tests: `gui_hints_accept_strict` and
   `gui_hints_reject_an_unknown_trailing_word` (AC-4); `strict_literal_default_outside_range_is_a_compile_error`
   as a `trybuild`-free check of the parse result.
 - `liquers-core/src/command_metadata.rs` tests: `strict_is_omitted_when_false` and
   `strict_defaults_to_false` for YAML and JSON (AC-5).
-- `liquers-lib/src/ui/web/editor.rs` tests: the non-strict slider renders a number input without
-  `min`/`max` showing the out-of-range value; the strict one does not (AC-3, AC-9).
+- `liquers-lib/src/ui/web/editor.rs` tests: the non-strict slider renders a range input `<f>~slider`
+  and a number input `<f>` without `min`/`max` showing the out-of-range value; the strict one
+  renders the range input alone (AC-3, AC-9).
+- `liquers-lib/src/ui/editor/view.rs` tests (behaviour, not markup): a `UIEvent` carrying both
+  fields, `<f>~slider = 3` (clamped) and `<f> = 7.5`, commits `7.5` for `Change("<f>")` and `3` for
+  `Change("<f>~slider")`; a Submit with both commits `7.5` only (AC-3).
 - `liquers-lib/src/egui/editor.rs`: the slider arm takes its clamping from a small helper
   `slider_clamping(&ArgumentGUIInfo) -> egui::SliderClamping`, unit-tested for both cases
   (AC-2, AC-9); egui has no headless harness in this repository, so the drawing itself is checked
@@ -231,12 +258,13 @@ the default (AC-8).
 
 ## Phase 4: Implementation Plan
 
-1. Add `strict` to the three variants, `strict_range`, `check_strict_range`; fix every match
+1. Add `strict` to the three variants, `is_strict`, `RangeValue`, `check_strict_range`; fix every match
    (compiler-driven). Run `cargo test -p liquers-core`.
 2. Macro: parse `strict`, emit the field, compile-time default check; tests.
    `cargo test -p liquers-macro`.
 3. Plan-time and run-time checks; `ArgumentInfo::check`; `liquers-core/tests/argument_range.rs`.
-4. egui and HTML editors; their tests. `cargo test -p liquers-lib --lib --tests`.
+4. egui and HTML editors, the `~slider` field in `EditorView::from_ui_event` / `draft_commands`;
+   their tests. `cargo test -p liquers-lib --lib --tests`.
 5. `bash scripts/check-build-matrix.sh` (a `match` over `ArgumentGUIInfo` changes in gated
    modules).
 6. Regenerate `specs/command_registry.yaml` (the exported `gui_info` gains nothing unless a
