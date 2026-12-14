@@ -8,15 +8,15 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 279
+Total rows: 280
 - P1: 1
 - P2: 70
-- P3: 208
+- P3: 209
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [`UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE`](issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md) | feature | The UI is one module of liquers-lib with one element trait for every technique and no client-server protocol | draft |  |  | P1 | XL | lib/ui;web;axum | [idea](design/ui-redesign/idea-map.md)  [plan.md](design/ui-redesign/plan.md)  | 2026-11-17 |
-| [`SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES`](issues/SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES.md) | issue | Sliders hide out-of-range values and cannot enter them, and no argument can enforce its range | draft | ready | eligible | P2 | S | core/commands;macro;lib/ui | [design](design/slider-range-enforcement/DESIGN.md) | 2026-12-14 |
+| [`SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES`](issues/SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES.md) | issue | Sliders hide out-of-range values and cannot enter them | draft | ready | eligible | P2 | S | core/commands;macro;lib/ui | [design](design/slider-range-enforcement/DESIGN.md) | 2026-12-14 |
 | [`YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT`](issues/YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT.md) | issue | A plain .yaml schema file cannot be linked into to_record's schema argument | draft | needs-decision | not-eligible | P2 | S | records;lib/value | [design](design/schema-argument-structured-link/DESIGN.md) | 2026-10-20 |
 | [`MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE`](issues/MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE.md) | issue | register_command! with the value state keyword does not compile outside liquers-core | draft |  |  | P2 | S | macro |  | 2026-11-10 |
 | [`SET-STATE-WITHOUT-DATA-FORMAT-IGNORES-THE-KEY-EXTENSION`](issues/SET-STATE-WITHOUT-DATA-FORMAT-IGNORES-THE-KEY-EXTENSION.md) | issue | set_state on a key with a known extension records application/octet-stream when the state names no format | draft |  |  | P2 | S | core/assets |  | 2026-11-10 |
@@ -214,6 +214,7 @@ Total rows: 279
 | [`WEB-QUERY-EDITOR-NOT-LIVE`](issues/WEB-QUERY-EDITOR-NOT-LIVE.md) | feature | The browser query console checks and highlights a query only when it re-renders, not while typing | draft | needs-decision | not-eligible | P3 | M | lib/ui | [design](design/web-query-editor-live-preview/DESIGN.md) | 2026-10-21 |
 | [`WORKSPACE-NOT-RUSTFMT-CLEAN`](issues/WORKSPACE-NOT-RUSTFMT-CLEAN.md) | issue | The workspace is not rustfmt-clean, so formatting drift hides in every diff | draft | needs-decision | not-eligible | P3 | M | build;docs | [design](design/workspace-rustfmt-check/DESIGN.md) | 2026-08-29 |
 | [`AGENT-MEMORY-HAS-NO-MIGRATE-COMMAND`](issues/AGENT-MEMORY-HAS-NO-MIGRATE-COMMAND.md) | feature | Agent memory schema changes are applied by hand, with no migrate command | draft |  |  | P3 | M | lib/commands | [brainstorm](design/agent-memory-mvp/brainstorm-workflow-improvements.md)  [execution](design/agent-memory-mvp/execution-plan.md)  [interfaces](design/agent-memory-mvp/interfaces-and-mcp.md)  [memory](design/agent-memory-mvp/memory-systems-survey.md)  [migration](design/agent-memory-mvp/migration-guide-draft.md)  [phase1](design/agent-memory-mvp/phase1-high-level-design.md)  [phase2](design/agent-memory-mvp/phase2-architecture.md)  [phase3](design/agent-memory-mvp/phase3-examples.md)  [phase4](design/agent-memory-mvp/phase4-implementation.md)  [phase5](design/agent-memory-mvp/phase5-documentation.md)  [service](design/agent-memory-mvp/service-specification.md)  [template](design/agent-memory-mvp/template-language-evaluation.md)  [tiers](design/agent-memory-mvp/tiers-and-storage.md)  [workbench](design/agent-memory-mvp/workbench-direction.md)  [workflow](design/agent-memory-mvp/workflow-porting.md)  | 2026-10-17 |
+| [`ARGUMENT-TYPES-HAVE-NO-VALUE-RANGE`](issues/ARGUMENT-TYPES-HAVE-NO-VALUE-RANGE.md) | issue | Numeric argument types cannot declare a value range that the planner checks | draft |  |  | P3 | M | core/commands;core/plan;macro |  | 2026-12-14 |
 | [`COMMANDS-HAVE-NO-TOOL-PALETTE`](issues/COMMANDS-HAVE-NO-TOOL-PALETTE.md) | feature | Commands cannot be offered as a palette of tool buttons | draft |  |  | P3 | M | lib/ui |  | 2026-11-21 |
 | [`DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS`](issues/DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS.md) | feature | The documentation site publishes only the latest main, with no documentation per release | draft |  |  | P3 | M | docs;build |  | 2026-11-09 |
 | [`EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE`](issues/EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE.md) | feature | The query and pipeline editor shows a nested pipeline element read-only | draft |  |  | P3 | M | lib/ui |  | 2026-11-17 |

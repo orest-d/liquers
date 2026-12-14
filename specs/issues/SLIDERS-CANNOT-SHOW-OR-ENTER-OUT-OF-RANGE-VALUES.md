@@ -1,7 +1,7 @@
 ---
 id: SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES
 kind: issue
-title: Sliders hide out-of-range values and cannot enter them, and no argument can enforce its range
+title: Sliders hide out-of-range values and cannot enter them
 status: draft
 priority: P2
 complexity: S
@@ -23,18 +23,18 @@ however, treat the range as a hard limit, and do it badly:
 - **HTML** (`liquers-lib/src/ui/web/editor.rs`) renders the sliders as `<input type="range">`,
   which the browser clamps the same way, with no number box at all.
 
-The opposite need has no expression either: an argument whose range is a real constraint (a
-probability in `0..=1`, a count of at least 1) cannot ask for the range to be enforced. The
-`register_command!` DSL, the serde form and `ArgumentInfo::check` have no such option.
+Nor can an argument ask the editor to keep entries inside the range: the `register_command!`
+DSL and the serde form have no option for it. (A range the planner checks is a different thing,
+a property of the argument type: `ARGUMENT-TYPES-HAVE-NO-VALUE-RANGE`.)
 
 ## Impact
 
 What the editor shows disagrees with what the query computes, and a user cannot set through the UI
-a value that the query accepts. A command author who needs a bound must check it by hand in the
-command body.
+a value that the query accepts.
 
 ## Expected behaviour
 
 By default a slider accepts and shows a value outside its range (the slider part stops at the
-bound; the number beside it shows and accepts any value). An argument may opt in to enforcing the
-range, and then an out-of-range value is refused when the query is planned or run.
+bound; the number beside it shows and accepts any value). An argument may opt in to having the
+editor clamp what the user enters. The range never affects the planner: an out-of-range value in
+a query reaches the command, which decides what it means.
