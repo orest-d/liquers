@@ -45,7 +45,7 @@ fn registry() -> CommandMetadataRegistry {
     let mut n = ArgumentInfo::integer_argument("n", false)
         .with_default(10)
         .with_description("Number of rows");
-    n.gui_info = ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1 };
+    n.gui_info = ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1, strict: false };
     head.with_argument(n);
     head.presets.push(CommandPreset::new("head-20", "Twenty rows", "").expect("preset"));
     head.next.push(CommandPreset::new("sort", "Sort", "").expect("next"));
@@ -126,7 +126,7 @@ fn tree_of_the_problem_example() {
 fn effective_widgets_from_type_and_gui_info() {
     let state = editor(EditorKind::Query, "-R/a.csv/-/ns-pl/head/sort/to_csv/is_in-x");
     let tree = state.tree();
-    assert_eq!(field(tree, 1, "n").widget, ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1 });
+    assert_eq!(field(tree, 1, "n").widget, ArgumentGUIInfo::IntegerSlider { min: 0, max: 100, step: 1, strict: false });
     assert_eq!(field(tree, 2, "ascending").widget, ArgumentGUIInfo::Checkbox);
     assert_eq!(field(tree, 2, "weight").widget, ArgumentGUIInfo::FloatField);
     assert_eq!(field(tree, 3, "sep").widget, ArgumentGUIInfo::EnumSelector);
@@ -313,7 +313,7 @@ fn numeric_controller_scales_into_the_argument() {
     assert_eq!(state.tree().text, "-R/a.csv/-/ns-pl/head-50");
     assert!(state.apply(EditorCommand::SetNumeric { index: 1, value: 1.0, max: 1.0 }).is_err());
     let mut sort = ArgumentInfo::float_argument("x", false);
-    sort.gui_info = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 2.0, step: 0.1 };
+    sort.gui_info = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 2.0, step: 0.1, strict: false };
     assert_eq!(scale_numeric(&sort, 5.0, 10.0).expect("float"), serde_json::json!(1.0));
 }
 

@@ -222,10 +222,14 @@ impl EditorView {
                 Some(rest) => reset_all(rest, tree),
                 None => decode_named(name, &field_text).into_iter().collect(),
             },
-            UIEventKind::Change(field) => match field_text(field) {
-                Some(value) => decode_field(field, &value, tree).into_iter().collect(),
-                None => vec![],
-            },
+            UIEventKind::Change(field) => {
+                // A slider's range input commits its value to the argument field it shadows.
+                let target = field.strip_suffix(SLIDER_FIELD_SUFFIX).unwrap_or(field);
+                match field_text(field) {
+                    Some(value) => decode_field(target, &value, tree).into_iter().collect(),
+                    None => vec![],
+                }
+            }
             UIEventKind::Submit => Self::draft_commands(event, tree),
         }
     }
@@ -236,6 +240,10 @@ impl EditorView {
     pub fn draft_commands(event: &UIEvent, tree: &EditorTree) -> Vec<EditorCommand> {
         let mut out = Vec::new();
         for (name, value) in event.fields.iter() {
+            // The number input beside a slider holds the full value; its range input may be clamped.
+            if name.ends_with(SLIDER_FIELD_SUFFIX) {
+                continue;
+            }
             if let Ok(text) = value.try_into_string() {
                 if let Some(command) = decode_field(name, &text, tree) {
                     out.push(command);
@@ -292,6 +300,11 @@ fn reset_all(rest: &str, tree: &EditorTree) -> Vec<EditorCommand> {
         .map(|f| EditorCommand::Reset { path: path.clone(), arg: f.name.clone() })
         .collect()
 }
+
+/// Suffix of the field name of a non-strict slider's range input in the browser markup: the
+/// range input is `<f>~slider` and the number input beside it `<f>`, so an event commits the value
+/// of the input that sent it (the browser clamps a range input; the number input does not).
+pub const SLIDER_FIELD_SUFFIX: &str = "~slider";
 
 /// The id of an argument field: `f:<path>:<arg>`, or `f:<path>:<arg>:<item>` for a variadic item.
 pub fn field_id(path: &NodePath, arg: &str, item: Option<usize>) -> String {

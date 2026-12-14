@@ -577,6 +577,7 @@ deliberately folded behind a broader line.
 - design `simple-value-i32-json-read`
 - design `simple-value-serializer-parity`
 - design `simple-value-untyped-and-scalar-reads`
+- design `slider-range-enforcement`
 - design `soft-consistency-refined-format`
 - design `sql-over-tables`
 - design `sql-several-tables`

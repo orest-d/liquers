@@ -61,7 +61,8 @@ fn float_slider_accepts_negative_bounds_and_default() {
         ArgumentGUIInfo::FloatSlider {
             min: -3.0,
             max: 3.0,
-            step: 0.05
+            step: 0.05,
+            strict: false
         }
     );
     assert_eq!(
@@ -89,7 +90,8 @@ fn integer_slider_and_range_accept_negative_bounds() {
         ArgumentGUIInfo::IntegerSlider {
             min: -10,
             max: 10,
-            step: 1
+            step: 1,
+            strict: false
         }
     );
     assert_eq!(
@@ -98,7 +100,7 @@ fn integer_slider_and_range_accept_negative_bounds() {
     );
     assert_eq!(
         argument(&env, "clamp", "low").gui_info,
-        ArgumentGUIInfo::IntegerRange { min: -100, max: -1 }
+        ArgumentGUIInfo::IntegerRange { min: -100, max: -1, strict: false }
     );
 }
 
@@ -116,7 +118,8 @@ fn float_slider_accepts_integer_literals() {
         ArgumentGUIInfo::FloatSlider {
             min: -3.0,
             max: 3.0,
-            step: 1.0
+            step: 1.0,
+            strict: false
         }
     );
 }

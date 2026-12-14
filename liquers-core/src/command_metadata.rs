@@ -558,24 +558,40 @@ pub enum ArgumentGUIInfo {
     /// UI may interpret the hints differently, e.g. as width_pixels
     CodeArea(usize, usize, String),
     IntegerField,
-    /// Integer range with min and max values, unspecified how it should be rendered
+    /// Integer range with min and max values, unspecified how it should be rendered.
+    ///
+    /// The range of this and the two slider hints is read by editors only: the planner never
+    /// checks it, and a value outside it reaches the command, which decides what it means. By
+    /// default an editor shows and accepts any value; with `strict` it clamps what the user
+    /// enters (an existing value is still shown as it is).
     IntegerRange {
         min: i64,
         max: i64,
+        /// The editor clamps what the user enters to the range.
+        #[serde(default, skip_serializing_if = "is_false")]
+        strict: bool,
     },
     /// Integer range with min and max values, should be rendered as a slider
+    /// (an editor hint; see [`ArgumentGUIInfo::IntegerRange`]).
     IntegerSlider {
         min: i64,
         max: i64,
         step: i64,
+        /// The editor clamps what the user enters to the range.
+        #[serde(default, skip_serializing_if = "is_false")]
+        strict: bool,
     },
-    /// Float entry field    
+    /// Float entry field
     FloatField,
     /// Float range with min and max values, should be rendered as a slider
+    /// (an editor hint; see [`ArgumentGUIInfo::IntegerRange`]).
     FloatSlider {
         min: f64,
         max: f64,
         step: f64,
+        /// The editor clamps what the user enters to the range.
+        #[serde(default, skip_serializing_if = "is_false")]
+        strict: bool,
     },
     /// Used to enter boolean values, should be presented as a checkbox.
     Checkbox,
@@ -618,6 +634,58 @@ pub const DEFAULT_GUI: ArgumentGUIInfo = ArgumentGUIInfo::TextField(40);
 
 fn default_gui() -> ArgumentGUIInfo {
     DEFAULT_GUI.clone()
+}
+
+impl ArgumentGUIInfo {
+    /// Whether this is a range hint with `strict` set: an editor clamps what the user enters.
+    pub fn is_strict(&self) -> bool {
+        match self {
+            ArgumentGUIInfo::IntegerRange { strict, .. }
+            | ArgumentGUIInfo::IntegerSlider { strict, .. }
+            | ArgumentGUIInfo::FloatSlider { strict, .. } => *strict,
+            ArgumentGUIInfo::TextField(_)
+            | ArgumentGUIInfo::CodeField(_, _)
+            | ArgumentGUIInfo::TextArea(_, _)
+            | ArgumentGUIInfo::CodeArea(_, _, _)
+            | ArgumentGUIInfo::IntegerField
+            | ArgumentGUIInfo::FloatField
+            | ArgumentGUIInfo::Checkbox
+            | ArgumentGUIInfo::RadioBoolean { .. }
+            | ArgumentGUIInfo::HorizontalRadioEnum
+            | ArgumentGUIInfo::VerticalRadioEnum
+            | ArgumentGUIInfo::EnumSelector
+            | ArgumentGUIInfo::NodeSelector
+            | ArgumentGUIInfo::ColorString
+            | ArgumentGUIInfo::DateField(_)
+            | ArgumentGUIInfo::Hide
+            | ArgumentGUIInfo::None => false,
+        }
+    }
+
+    /// Whether this is a range hint whose minimum exceeds its maximum.
+    fn has_inverted_range(&self) -> bool {
+        match self {
+            ArgumentGUIInfo::IntegerRange { min, max, .. }
+            | ArgumentGUIInfo::IntegerSlider { min, max, .. } => min > max,
+            ArgumentGUIInfo::FloatSlider { min, max, .. } => min > max,
+            ArgumentGUIInfo::TextField(_)
+            | ArgumentGUIInfo::CodeField(_, _)
+            | ArgumentGUIInfo::TextArea(_, _)
+            | ArgumentGUIInfo::CodeArea(_, _, _)
+            | ArgumentGUIInfo::IntegerField
+            | ArgumentGUIInfo::FloatField
+            | ArgumentGUIInfo::Checkbox
+            | ArgumentGUIInfo::RadioBoolean { .. }
+            | ArgumentGUIInfo::HorizontalRadioEnum
+            | ArgumentGUIInfo::VerticalRadioEnum
+            | ArgumentGUIInfo::EnumSelector
+            | ArgumentGUIInfo::NodeSelector
+            | ArgumentGUIInfo::ColorString
+            | ArgumentGUIInfo::DateField(_)
+            | ArgumentGUIInfo::Hide
+            | ArgumentGUIInfo::None => false,
+        }
+    }
 }
 
 impl Default for ArgumentGUIInfo {
@@ -1016,6 +1084,18 @@ impl ArgumentInfo {
                 name,
                 format!(
                     "Argument '{}' cannot be both multiple and injected",
+                    self.name
+                ),
+            )]);
+        }
+        if self.gui_info.has_inverted_range() {
+            report.extend([Issue::command_registry(
+                IssueSeverity::Warning,
+                realm,
+                namespace,
+                name,
+                format!(
+                    "Argument '{}' has a GUI range whose minimum exceeds its maximum",
                     self.name
                 ),
             )]);
@@ -3103,5 +3183,47 @@ mod tests {
         let r = NodeArgument::new("glb");
         assert!(r.link("a/b").is_err());
         assert!(r.link("").is_err());
+    }
+
+    #[test]
+    fn strict_is_omitted_when_false_and_defaults_to_false() {
+        let loose = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 1.0, step: 0.1, strict: false };
+        let json = serde_json::to_value(&loose).expect("serialize");
+        assert!(json["FloatSlider"].get("strict").is_none());
+        let back: ArgumentGUIInfo =
+            serde_json::from_value(serde_json::json!({"IntegerSlider": {"min": 1, "max": 9, "step": 1}}))
+                .expect("deserialize");
+        assert_eq!(back, ArgumentGUIInfo::IntegerSlider { min: 1, max: 9, step: 1, strict: false });
+        let yaml: ArgumentGUIInfo =
+            serde_yaml::from_str("!IntegerRange { min: 0, max: 5 }").expect("yaml");
+        assert_eq!(yaml, ArgumentGUIInfo::IntegerRange { min: 0, max: 5, strict: false });
+        assert!(!yaml.is_strict());
+    }
+
+    #[test]
+    fn strict_round_trips_when_true() {
+        let strict = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 1.0, step: 0.1, strict: true };
+        let json = serde_json::to_value(&strict).expect("serialize");
+        assert_eq!(json["FloatSlider"]["strict"], serde_json::json!(true));
+        let back: ArgumentGUIInfo = serde_json::from_value(json).expect("deserialize");
+        assert_eq!(back, strict);
+        let yaml = serde_yaml::to_string(&strict).expect("yaml");
+        let back: ArgumentGUIInfo = serde_yaml::from_str(&yaml).expect("from yaml");
+        assert_eq!(back, strict);
+        assert!(back.is_strict());
+    }
+
+    #[test]
+    fn check_warns_when_min_exceeds_max() {
+        let mut metadata = CommandMetadata::new("test");
+        let mut arg = ArgumentInfo::argument("n");
+        arg.gui_info = ArgumentGUIInfo::IntegerSlider { min: 10, max: 0, step: 1, strict: false };
+        metadata.arguments = vec![arg];
+        let report = metadata.check();
+        assert!(!report.has_errors());
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| issue.message().contains("minimum exceeds its maximum")));
     }
 }

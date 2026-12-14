@@ -1312,6 +1312,18 @@ fn json_value_ui(ui: &mut egui::Ui, cx: &mut Cx, view: &mut EditorView, path: &N
     });
 }
 
+/// How a range widget clamps (design `slider-range-enforcement`): a range is an editor hint, so
+/// by default the number beside the slider shows and takes any value (`Never`); a strict range
+/// clamps what the user enters but keeps and shows an existing value (`Edits`). egui's default,
+/// `Always`, is never used: it draws an out-of-range value as the nearer bound.
+fn slider_clamping(widget: &ArgumentGUIInfo) -> egui::SliderClamping {
+    if widget.is_strict() {
+        egui::SliderClamping::Edits
+    } else {
+        egui::SliderClamping::Never
+    }
+}
+
 /// The widget of one value (AC-2): its response, and a command when the value was committed.
 fn widget(
     ui: &mut egui::Ui,
@@ -1344,15 +1356,30 @@ fn widget(
             ui.radio_value(&mut chosen, false, false_label);
             (Some(r), (chosen != on).then(|| commit(if chosen { "t" } else { "f" }.to_string())))
         }
-        ArgumentGUIInfo::IntegerSlider { min, max, .. } | ArgumentGUIInfo::IntegerRange { min, max } => {
+        // The range is an editor hint (design `slider-range-enforcement`): the number beside the
+        // slider shows the real value and, unless strict, takes any value.
+        ArgumentGUIInfo::IntegerSlider { min, max, step, .. } => {
             let mut n: i64 = shown.parse().unwrap_or(*min);
-            let r = ui.add(egui::Slider::new(&mut n, *min..=*max));
+            let slider = egui::Slider::new(&mut n, *min..=*max)
+                .clamping(slider_clamping(&field.widget))
+                .step_by((*step as f64).abs());
+            let r = ui.add(slider);
             let c = r.changed().then(|| commit(n.to_string()));
             (Some(r), c)
         }
-        ArgumentGUIInfo::FloatSlider { min, max, .. } => {
+        ArgumentGUIInfo::IntegerRange { min, max, .. } => {
+            let mut n: i64 = shown.parse().unwrap_or(*min);
+            let r = ui.add(egui::Slider::new(&mut n, *min..=*max).clamping(slider_clamping(&field.widget)));
+            let c = r.changed().then(|| commit(n.to_string()));
+            (Some(r), c)
+        }
+        ArgumentGUIInfo::FloatSlider { min, max, step, .. } => {
             let mut x: f64 = shown.parse().unwrap_or(*min);
-            let r = ui.add(egui::Slider::new(&mut x, *min..=*max));
+            let r = ui.add(
+                egui::Slider::new(&mut x, *min..=*max)
+                    .clamping(slider_clamping(&field.widget))
+                    .step_by(step.abs()),
+            );
             let c = r.changed().then(|| commit(x.to_string()));
             (Some(r), c)
         }
@@ -2141,5 +2168,15 @@ mod tests {
             out_a.commands
         );
         assert!(out_b.commands.is_empty(), "the other editor's field took the typing: {:?}", out_b.commands);
+    }
+
+    #[test]
+    fn slider_clamping_follows_strict() {
+        let loose = ArgumentGUIInfo::FloatSlider { min: 0.0, max: 1.0, step: 0.1, strict: false };
+        let strict = ArgumentGUIInfo::IntegerSlider { min: 0, max: 10, step: 1, strict: true };
+        let range = ArgumentGUIInfo::IntegerRange { min: 0, max: 10, strict: false };
+        assert_eq!(slider_clamping(&loose), egui::SliderClamping::Never);
+        assert_eq!(slider_clamping(&range), egui::SliderClamping::Never);
+        assert_eq!(slider_clamping(&strict), egui::SliderClamping::Edits);
     }
 }

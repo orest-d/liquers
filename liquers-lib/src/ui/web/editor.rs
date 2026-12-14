@@ -9,6 +9,10 @@
 //! [`crate::ui::editor::EditorView::from_ui_event`] decodes back into commands (and
 //! [`crate::ui::editor::EditorView::mode_event`] into a mode). A selector or a checkbox sends
 //! `change:<field>` on the DOM `change` event; Enter in a text field submits every changed field.
+//! A slider's range is an editor hint: unless the hint is `strict`, a number input without bounds
+//! beside the range input shows and takes any value, and the range input is named
+//! `<field>~slider` ([`crate::ui::editor::SLIDER_FIELD_SUFFIX`]) so each input commits its own
+//! value (design `slider-range-enforcement`).
 //! Lists reorder with up and down buttons (`UI-EVENTS-HAVE-NO-POINTER-DRAG-OR-CHANGE-KINDS`).
 //!
 //! Colours and sizes are CSS custom properties of the theme ([`Theme::to_css`]); [`EDITOR_CSS`]
@@ -52,6 +56,7 @@ use super::html::{escape_html, event_attr, field_attr};
 use crate::ui::editor::{
     editor_layout, event_name, field_id, form_rows, header_parts, toolbar_items, CardGroupKind, EditorField,
     EditorMode, EditorNode, EditorTree, FieldValue, HeaderPart, JsonForm, NodePath, StepChip, ToolItem, UpdateMode, RESOURCE_HEADERS,
+    SLIDER_FIELD_SUFFIX,
 };
 use crate::ui::event::UIEventKind;
 use crate::ui::theme::{Density, IconSource, IconVariant, ResolvedIcon, Theme, PHOSPHOR};
@@ -830,6 +835,30 @@ fn windows_html(h: &mut String, tree: &EditorTree) {
     }
 }
 
+/// A slider. The browser clamps a range input to its bounds, so a non-strict slider (the range
+/// is only a hint) also gets a number input without bounds that shows and takes any value. The
+/// range input is named `<name>~slider` ([`SLIDER_FIELD_SUFFIX`]) so each input commits its own
+/// value. A strict slider is the range input alone: what the user enters stays in range.
+fn slider_html(name: &str, shown: &str, min: &str, max: &str, step: &str, strict: bool) -> String {
+    let value = escape_html(shown);
+    if strict {
+        return format!(
+            "<input type=\"range\" min=\"{min}\" max=\"{max}\" step=\"{step}\" value=\"{value}\"{}{}>",
+            field_attr(name),
+            change(name)
+        );
+    }
+    let slider = format!("{name}{SLIDER_FIELD_SUFFIX}");
+    format!(
+        "<input type=\"range\" min=\"{min}\" max=\"{max}\" step=\"{step}\" value=\"{value}\"{}{}>\
+         <input type=\"number\" step=\"any\" value=\"{value}\"{}{}>",
+        field_attr(&slider),
+        change(&slider),
+        field_attr(name),
+        change(name)
+    )
+}
+
 fn input_html(field: &EditorField, name: &str, text: &str) -> String {
     let shown = if text.is_empty() { field.default_text.clone().unwrap_or_default() } else { text.to_string() };
     let attrs = field_attr(name);
@@ -839,20 +868,18 @@ fn input_html(field: &EditorField, name: &str, text: &str) -> String {
             change(name),
             if matches!(shown.as_str(), "true" | "t" | "yes" | "y" | "1") { " checked" } else { "" }
         ),
-        ArgumentGUIInfo::IntegerSlider { min, max, step } => format!(
-            "<input type=\"range\" min=\"{min}\" max=\"{max}\" step=\"{step}\" value=\"{}\"{attrs}{}>",
-            escape_html(&shown),
-            change(name)
-        ),
-        ArgumentGUIInfo::IntegerRange { min, max } => format!(
-            "<input type=\"number\" min=\"{min}\" max=\"{max}\" value=\"{}\"{attrs}{}>",
+        ArgumentGUIInfo::IntegerSlider { min, max, step, strict } => {
+            slider_html(name, &shown, &min.to_string(), &max.to_string(), &step.to_string(), *strict)
+        }
+        ArgumentGUIInfo::FloatSlider { min, max, step, strict } => {
+            slider_html(name, &shown, &min.to_string(), &max.to_string(), &step.to_string(), *strict)
+        }
+        // The range is an editor hint: only a strict one bounds the number input.
+        ArgumentGUIInfo::IntegerRange { min, max, strict } => format!(
+            "<input type=\"number\"{} value=\"{}\"{attrs}{}>",
+            if *strict { format!(" min=\"{min}\" max=\"{max}\"") } else { String::new() },
             escape_html(text),
             event_attr(&UIEventKind::Submit)
-        ),
-        ArgumentGUIInfo::FloatSlider { min, max, step } => format!(
-            "<input type=\"range\" min=\"{min}\" max=\"{max}\" step=\"{step}\" value=\"{}\"{attrs}{}>",
-            escape_html(&shown),
-            change(name)
         ),
         ArgumentGUIInfo::IntegerField | ArgumentGUIInfo::FloatField => format!(
             "<input type=\"number\" value=\"{}\" placeholder=\"{}\"{attrs}{}>",
@@ -1144,6 +1171,84 @@ mod tests {
 
     fn shaped_html(state: &EditorState) -> String {
         editor_html(state.tree(), "Editor", EditorMode::Advanced, Density::Comfortable, &Theme::builtin())
+    }
+
+    fn slider_state(query: &str) -> EditorState {
+        let mut cmr = CommandMetadataRegistry::new();
+        let mut shift = CommandMetadata::new("shift");
+        let mut offset = ArgumentInfo::float_argument("offset", false);
+        offset.gui_info = ArgumentGUIInfo::FloatSlider { min: -3.0, max: 3.0, step: 0.05, strict: false };
+        shift.with_argument(offset);
+        cmr.add_command(&shift);
+        let mut times = CommandMetadata::new("times");
+        let mut n = ArgumentInfo::integer_argument("n", false);
+        n.gui_info = ArgumentGUIInfo::IntegerSlider { min: 1, max: 10, step: 1, strict: true };
+        times.with_argument(n);
+        cmr.add_command(&times);
+        let mut pick = CommandMetadata::new("pick");
+        let mut k = ArgumentInfo::integer_argument("k", false);
+        k.gui_info = ArgumentGUIInfo::IntegerRange { min: 0, max: 5, strict: false };
+        pick.with_argument(k);
+        cmr.add_command(&pick);
+        let mut state = EditorState::new(EditorKind::Query, Arc::new(cmr));
+        let q = liquers_core::parse::parse_query(query).expect("query");
+        state.on_snapshot(&Value::from_query(&q), None).expect("snapshot");
+        state
+    }
+
+    /// slider-range-enforcement AC-3, AC-6, AC-7: a non-strict slider has a number input beside
+    /// it that shows the out-of-range value; a strict one is the range input alone, with the
+    /// query's value; a non-strict range has no bounds.
+    #[test]
+    fn sliders_show_out_of_range_values() {
+        let state = slider_state("shift-7.5/times-50/pick-9");
+        let html = editor_html(state.tree(), "Editor", EditorMode::Advanced, Density::Comfortable, &Theme::builtin());
+        assert!(
+            html.contains("<input type=\"range\" min=\"-3\" max=\"3\" step=\"0.05\" value=\"7.5\" data-lq-field=\"f:0:offset~slider\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("<input type=\"number\" step=\"any\" value=\"7.5\" data-lq-field=\"f:0:offset\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("<input type=\"range\" min=\"1\" max=\"10\" step=\"1\" value=\"50\" data-lq-field=\"f:1:n\""),
+            "{html}"
+        );
+        assert!(!html.contains("f:1:n~slider"), "a strict slider has no number input: {html}");
+        assert!(html.contains("<input type=\"number\" value=\"9\" data-lq-field=\"f:2:k\""), "{html}");
+    }
+
+    /// slider-range-enforcement AC-3: the input that sent the change decides the value; a
+    /// submit takes the number input, never the (clamped) range input.
+    #[test]
+    fn slider_events_commit_the_value_of_their_source() {
+        let fields = |event: UIEvent| {
+            event
+                .with_field("f:0:offset~slider", Value::from("3".to_string()))
+                .with_field("f:0:offset", Value::from("7.5".to_string()))
+        };
+        let mut state = slider_state("shift-1/times-2/pick-3");
+        let tree = state.tree().clone();
+        for command in EditorView::from_ui_event(&fields(UIEvent::new(UIEventKind::Change("f:0:offset".into()))), &tree) {
+            state.apply(command).expect("apply");
+        }
+        assert_eq!(state.tree().text, "shift-7.5/times-2/pick-3");
+
+        let mut state = slider_state("shift-1/times-2/pick-3");
+        let tree = state.tree().clone();
+        let slid = fields(UIEvent::new(UIEventKind::Change("f:0:offset~slider".into())));
+        for command in EditorView::from_ui_event(&slid, &tree) {
+            state.apply(command).expect("apply");
+        }
+        assert_eq!(state.tree().text, "shift-3.0/times-2/pick-3");
+
+        let mut state = slider_state("shift-1/times-2/pick-3");
+        let tree = state.tree().clone();
+        for command in EditorView::from_ui_event(&fields(UIEvent::new(UIEventKind::Submit)), &tree) {
+            state.apply(command).expect("apply");
+        }
+        assert_eq!(state.tree().text, "shift-7.5/times-2/pick-3");
     }
 
     /// composite-variadic-arguments AC-13, AC-14: tuples and dictionaries are tables of whole
