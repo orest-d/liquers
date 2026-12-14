@@ -17,7 +17,7 @@ created: 2026-12-14
 
 Requested by the maintainer on 2026-12-14: "The sliders should (by default) allow values out of
 the slider range. Check if there is an option to enforce the range or make it optional in CMR."
-Phases 1-4 are written. Two decisions are open (§Open decisions); the text follows the
+Phases 1-4 are written. D1 is decided; D2 is open (§Open decisions); the text follows the
 recommended answers.
 
 ## Findings: what exists today
@@ -274,7 +274,7 @@ the default (AC-8).
 
 ## Open decisions
 
-- **D1. Where the option lives.** *Recommended:* a `strict` flag inside the three range variants,
+- **D1. Where the option lives.** *Decided 2026-12-14 by the maintainer: the `strict` flag.* a `strict` flag inside the three range variants,
   written `FloatSlider(0.0, 1.0, 0.01, strict)`. Small, and the range is declared once.
   *Alternative:* a separate argument-level constraint (`range: 0.0..=1.0` beside `gui:`), which
   separates validation from the GUI hint and would let a plain `IntegerField` be bounded, at the
