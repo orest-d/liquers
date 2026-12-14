@@ -18,7 +18,8 @@ created: 2026-12-14
 Requested by the maintainer on 2026-12-14: "The sliders should (by default) allow values out of
 the slider range. Check if there is an option to enforce the range or make it optional in CMR."
 Phases 1-4 are written. Both decisions were taken by the maintainer on 2026-12-14
-(§Decisions): a `strict` flag on the range hint, and an enforced range clamps.
+(§Decisions): an optional `strict` flag on the range hint, off by default; with it, the editor
+clamps what the user enters and the core refuses an out-of-range value from a query or pipeline.
 
 ## Findings: what exists today
 
@@ -45,9 +46,9 @@ Phases 1-4 are written. Both decisions were taken by the maintainer on 2026-12-1
 
 A range on a numeric argument is a *suggestion* for the editor by default: the slider covers the
 usual values, and any other number the query accepts can still be seen and entered. An argument
-whose range is a real constraint opts in with a `strict` flag; the core then clamps a value
-outside the range to the nearer bound before the command runs, and the editor keeps the value
-inside it.
+whose range is a real constraint opts in with the optional `strict` flag (off by default). Then
+clamping is a UI feature: the editor keeps what the user enters inside the range, while a value
+outside it that arrives through a query or a pipeline is an error from the core.
 
 ### Problem Example
 
@@ -71,7 +72,8 @@ After this design:
 // slider handle at its right end.
 offset: f64 = 0.0 (gui: FloatSlider(-3.0, 3.0, 0.05))
 
-// Strict: `sample-1.5` runs `sample` with 1.0 (clamped to the nearer bound); `sample--0.2` with 0.0.
+// Strict: `sample-1.5` fails at planning with
+// "argument 'fraction' of 'sample': 1.5 is outside the range 0..=1".
 fraction: f64 = 0.1 (gui: FloatSlider(0.0, 1.0, 0.01, strict))
 ```
 
@@ -100,32 +102,27 @@ fraction: f64 = 0.1 (gui: FloatSlider(0.0, 1.0, 0.01, strict))
   WHEN `gui_info` is serialized
   THEN `strict` appears only when true (`!FloatSlider { min: 0.0, max: 1.0, step: 0.01, strict: true }`),
   and a declaration that omits it reads as `false`
-- **AC-6** Strict literals are clamped while planning
-  WHEN a strict argument receives a literal outside `min..=max`
-  THEN the plan holds the nearer bound in its place, and the command receives that bound; the
-  query text is not rewritten
-- **AC-7** Strict link values are clamped when run
+- **AC-6** Strict literals are checked while planning
+  WHEN a strict argument receives a literal outside `min..=max`, in a query or as a pipeline
+  step's parameter
+  THEN planning fails with `Error::invalid_argument` naming the command, the argument, the value
+  and the range, at the parameter's position
+- **AC-7** Strict link values are checked when run
   WHEN a strict argument receives its value from a link (`-R-…` / `-q-…`) and it is outside the
   range
-  THEN the command body receives the nearer bound
-- **AC-7a** What cannot be clamped is refused
-  WHEN a strict argument receives a value with no nearer bound (`NaN`) or a float for an integer
-  range that is not integral
-  THEN the action fails with `Error::invalid_argument` naming the command, the argument and the
-  value (strict never rounds)
+  THEN the action fails with the same error before the command body runs
 - **AC-8** Strict defaults are checked at registration
   WHEN a strict argument's default lies outside its range
   THEN `ArgumentInfo::check` reports an error; `register_command!` refuses it at compile time
-  when the default is a literal (a default is the author's value, not input, so it is not
-  clamped)
+  when the default is a literal
 - **AC-9** Strict editors stay in range
   WHEN the egui or HTML editor shows a strict argument
   THEN it clamps edits to the range (egui `SliderClamping::Always`; HTML a range input alone for
   sliders, `min`/`max` on the number input of `IntegerRange`)
 
 Out of scope: a range on an argument without a range GUI hint (a bare `i64` stays unconstrained);
-refusing instead of clamping (decision D2); a warning or trace when a value is clamped; the
-controller mapping `scale_numeric`, which keeps mapping onto the range; `Option<T>` arguments other than checking a present value (`None` passes).
+clamping in the core (D2: the core refuses, only the UI clamps); the controller mapping `scale_numeric`, which keeps
+mapping onto the range; `Option<T>` arguments other than checking a present value (`None` passes).
 
 ### Language Integration
 
@@ -189,28 +186,30 @@ the default (AC-8).
 
 - **Plan time** (`liquers-core/src/plan.rs`, where `Integer`, `IntegerOption`, `Float` and
   `FloatOption` parameters are parsed): after a literal is parsed, if
-  `arginfo.gui_info.is_strict()`, pass the parsed `i64` or `f64` through `clamp_strict_range`
-  (below) and store the result in the `ParameterValue`. The query keeps the typed text; only the
-  plan carries the clamped value.
+  `arginfo.gui_info.is_strict()`, call `check_strict_range` (below) with the parsed `i64` or `f64`;
+  an out-of-range value is
+  `Error::invalid_argument(command, &arginfo.name, "<v> is outside the range <lo>..=<hi>")`
+  `.with_position(pos)`. Integer bounds print without a fraction.
+- **Pipelines** (`liquers-core/src/pipeline/plan.rs`, `single_value`): a pipeline step's literal
+  arrives as JSON and is converted by `convert_scalar`, not `from_string`, so the same check runs
+  on the `ConvertedOverride::Value` it returns. A recipe override value (`OverrideValue`) is
+  checked the same way, so every non-UI route into the plan refuses.
 - **Run time**: where the interpreter stores a link's resolved value for an argument
-  (`CommandArguments::set_value` callers), the value's number goes through the same function and
-  the clamped number replaces it. One shared function in `command_metadata.rs` serves both, and it
-  keeps integers exact: an `i64` above 2^53 does not survive a round trip through `f64`, so a
-  clamp in floats would let `IntegerSlider(0, 9007199254740992, 1, strict)` pass
-  `9007199254740993` through unchanged.
+  (`CommandArguments::set_value` callers), the same check runs on the value's number. One shared
+  function in `command_metadata.rs` serves both, and it keeps integers exact: an `i64` above 2^53
+  does not survive a round trip through `f64`, so a check in floats would let
+  `IntegerSlider(0, 9007199254740992, 1, strict)` accept `9007199254740993`.
 
   ```rust
   pub enum RangeValue { Integer(i64), Float(f64) }
-  /// The value, clamped to the range of a strict range hint; unchanged when not strict.
-  pub fn clamp_strict_range(arginfo: &ArgumentInfo, command: &str, value: RangeValue)
-      -> Result<RangeValue, Error>;
+  pub fn check_strict_range(arginfo: &ArgumentInfo, command: &str, value: RangeValue)
+      -> Result<(), Error>;
   ```
 
-  `IntegerRange` / `IntegerSlider` clamp an `Integer` in `i64`; a `Float` reaching them (a link
-  that yields a float for an integer argument) must be integral, and is then clamped in `f64` and
-  converted (any integral float beyond the bounds clamps to a bound, so no `i64` overflow).
-  `FloatSlider` clamps in `f64`, converting an `Integer` with `as f64` and returning a `Float`.
-  `NaN` is refused (AC-7a); `±inf` clamps to a bound.
+  `IntegerRange` / `IntegerSlider` compare an `Integer` in `i64`; a `Float` reaching them (a link
+  that yields a float for an integer argument) is converted only if it is integral and within
+  `i64`, otherwise refused. `FloatSlider` compares in `f64`, converting an `Integer` with `as f64`
+  (its bounds are floats already, so no precision is lost that the bounds had).
 - **Registration**: `ArgumentInfo::check` adds an `IssueSeverity::Error` for a strict argument
   whose `default` is a number outside the range, and for `min > max` on any range hint.
 
@@ -236,23 +235,19 @@ the default (AC-8).
 - Commands that rely on an editor clamp to keep a value in range lose it unless marked `strict`.
   None in the repository does: the registered ranged arguments (`repeat`'s `times` in the
   examples) all take any value.
-- Clamping is silent: a query that names `sample-1.5` runs with `1.0`, and nothing reports it.
-  The maintainer chose this over refusing (D2). The editor shows the clamped value for a strict
-  argument (egui `Always`, the browser's range input), so the UI and the result agree; only the
-  query text keeps the typed number.
-- `sample-1.5` and `sample-2` are different queries that compute the same value, so they are
-  cached twice. That costs a duplicate result, never a wrong one.
+- A strict float range and a value computed with rounding error (`1.0000000002`) fails; this is
+  the intended meaning of strict (D2).
 
 ## Phase 3: Examples and Tests
 
 - `liquers-core/tests/argument_range.rs` (new):
   `out_of_range_literal_is_accepted_without_strict` (AC-1),
-  `strict_literal_outside_range_is_clamped` (AC-6, both bounds, a command echoing its argument),
-  `strict_link_value_outside_range_is_clamped` (AC-7),
-  `strict_nan_and_non_integral_float_are_refused` (AC-7a),
+  `strict_literal_outside_range_fails_at_planning` (AC-6, checks message and position),
+  `strict_link_value_outside_range_fails_before_the_body` (AC-7),
   `strict_default_outside_range_is_reported` (AC-8, `ArgumentInfo::check`),
+  `strict_pipeline_literal_outside_range_fails_at_planning` (AC-6 through `plan_pipeline`),
   `strict_integer_check_is_exact_above_2_pow_53` (max `9007199254740992`, value
-  `9007199254740993` becomes `9007199254740992`).
+  `9007199254740993` refused).
 - `liquers-macro/src/registration.rs` tests: `gui_hints_accept_strict` and
   `gui_hints_reject_an_unknown_trailing_word` (AC-4); `strict_literal_default_outside_range_is_a_compile_error`
   as a `trybuild`-free check of the parse result.
@@ -271,11 +266,11 @@ the default (AC-8).
 
 ## Phase 4: Implementation Plan
 
-1. Add `strict` to the three variants, `is_strict`, `RangeValue`, `clamp_strict_range`; fix every match
+1. Add `strict` to the three variants, `is_strict`, `RangeValue`, `check_strict_range`; fix every match
    (compiler-driven). Run `cargo test -p liquers-core`.
 2. Macro: parse `strict`, emit the field, compile-time default check; tests.
    `cargo test -p liquers-macro`.
-3. Plan-time and run-time clamping; `ArgumentInfo::check`; `liquers-core/tests/argument_range.rs`.
+3. Plan-time and run-time checks; `ArgumentInfo::check`; `liquers-core/tests/argument_range.rs`.
 4. egui and HTML editors, the `~slider` field in `EditorView::from_ui_event` / `draft_commands`;
    their tests. `cargo test -p liquers-lib --lib --tests`.
 5. `bash scripts/check-build-matrix.sh` (a `match` over `ArgumentGUIInfo` changes in gated
@@ -289,9 +284,10 @@ the default (AC-8).
 
 Both taken by the maintainer on 2026-12-14.
 
-- **D1. Where the option lives: a `strict` flag inside the three range variants**, written
-  `FloatSlider(0.0, 1.0, 0.01, strict)`. Rejected: a separate argument-level `range:` constraint
-  beside `gui:`, which would bound a plain field too but declare the bounds twice with a slider.
-- **D2. What enforcing means: clamp to the nearer bound.** Rejected: refusing an out-of-range
-  value with an error. Clamping never fails on an ordinary number; only a value with no nearer
-  bound (`NaN`, a non-integral float for an integer range) is refused (AC-7a).
+- **D1. Where the option lives: an optional `strict` flag inside the three range variants**,
+  written `FloatSlider(0.0, 1.0, 0.01, strict)`, `false` when omitted (not strict). Rejected: a
+  separate argument-level `range:` constraint beside `gui:`, which would bound a plain field too
+  but declare the bounds twice with a slider.
+- **D2. What enforcing means: clamping is a UI feature.** A value entered in the editor is clamped
+  to the range (AC-9); a value that arrives through a query or a pipeline (a literal, a link, a
+  pipeline step's parameter) is refused with an error (AC-6, AC-7). The core never clamps.
