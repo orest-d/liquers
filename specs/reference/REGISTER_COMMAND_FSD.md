@@ -3,7 +3,7 @@ title: register_command! Macro Functional Specification
 kind: reference
 audience: internal
 area: [macro, core/commands]
-reviewed: 2026-12-12
+reviewed: 2026-12-14
 ---
 # register_command! Macro Functional Specification
 
@@ -372,10 +372,10 @@ Runtime rules:
 | `TextArea` | `TextArea 80, 10` | Multi-line text (width, height) |
 | `CodeArea` | `CodeArea 80, 20, "sql"` | Multi-line code editor |
 | `IntegerField` | `IntegerField` | Integer input |
-| `IntegerRange` | `IntegerRange(0, 100)` | Integer with min/max |
-| `IntegerSlider` | `IntegerSlider(0, 100, 1)` | Slider (min, max, step) |
+| `IntegerRange` | `IntegerRange(0, 100)`, `IntegerRange(0, 100, strict)` | Integer with min/max |
+| `IntegerSlider` | `IntegerSlider(0, 100, 1)`, `IntegerSlider(0, 100, 1, strict)` | Slider (min, max, step) |
 | `FloatField` | `FloatField` | Float input |
-| `FloatSlider` | `FloatSlider(0.0, 1.0, 0.1)` | Float slider |
+| `FloatSlider` | `FloatSlider(0.0, 1.0, 0.1)`, `FloatSlider(0.0, 1.0, 0.1, strict)` | Float slider |
 | `Checkbox` | `Checkbox` | Boolean checkbox |
 | `RadioBoolean` | `RadioBoolean("Yes", "No")` | Boolean as radio buttons |
 | `HorizontalRadioEnum` | `HorizontalRadioEnum` | Enum as horizontal radios |
@@ -390,6 +390,14 @@ Runtime rules:
 Numeric bounds and steps may be negative (`FloatSlider(-3.0, 3.0, 0.05)`, `IntegerRange(-100, -1)`),
 and a float position also takes an integer literal (`FloatSlider(-3, 3, 1)`). The same holds for
 default values (`= -1.5`) and enum values (`{"quiet" => -6}`). Widths are unsigned.
+
+The range of `IntegerRange`, `IntegerSlider` and `FloatSlider` is an **editor hint**: the planner,
+pipelines and the interpreter never check it, and a value outside it reaches the command, which
+decides what it means. By default an editor shows and accepts any value (the slider stops at the
+bound, the number beside it does not). The optional trailing word `strict` (off by default) makes
+the editor clamp what the user enters; a value already in the query is still shown as it is. A
+default outside the range is allowed. A range the planner checks would belong on the argument type
+(`ARGUMENT-TYPES-HAVE-NO-VALUE-RANGE`).
 
 When enum metadata is present and `gui:` is omitted, defaults are:
 - up to 3 alternatives: `VerticalRadioEnum`
@@ -776,6 +784,7 @@ pub fn register_commands(mut env: DefaultEnvironment<Value>) -> Result<DefaultEn
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-14 | §GUI Info Variants: the optional `strict` word of the range hints; a GUI range is an editor hint the planner never checks. | `design/slider-range-enforcement/` |
 | 2026-12-12 | §GUI Info Variants: signed numeric literals in bounds, steps, defaults and enum values. | `design/register-command-signed-literals/` |
 | 2026-11-25 | §Parameter Metadata: `form: recipe` and its type rule. | `design/node-argument-recipe-form/` |
 | 2026-11-25 | §Variadic Parameters: shapes of a `multiple` argument (tuples, a custom element type, a dictionary, a JSON value), the `columns:` key and the new compile-time rejections. | `design/composite-variadic-arguments/` |

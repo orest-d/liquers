@@ -486,7 +486,7 @@ SIMPLE-VALUE-I32-JSON-READS-BACK-AS-I64,issue,liquers-lib's base value reads an 
 SIMPLE-VALUE-READS-TEXT-SCALARS-AS-TEXT,issue,"liquers-lib's base value reads a scalar written as text back as Text, where core reads its type",closed,local,,ready,eligible,P3,S,lib/value,,,,simple-value-untyped-and-scalar-reads,,2026-10-07,specs/issues/SIMPLE-VALUE-READS-TEXT-SCALARS-AS-TEXT.md
 SIMPLE-VALUE-WRITES-FEWER-FORMATS-THAN-DECLARED,issue,liquers-lib's base value declares formats its serializer refuses,closed,local,,ready,not-eligible,P3,S,lib/value,,,,simple-value-serializer-parity,,2026-09-25,specs/issues/SIMPLE-VALUE-WRITES-FEWER-FORMATS-THAN-DECLARED.md
 SKILL-REFERENCES-TEACH-REMOVED-SYNC-STORE-WRAPPER,issue,liquers-project references still teach the removed AsyncStoreWrapper and old design paths,closed,local,,,,P2,S,docs,,,,,,2026-10-08,specs/issues/SKILL-REFERENCES-TEACH-REMOVED-SYNC-STORE-WRAPPER.md
-SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES,issue,Sliders hide out-of-range values and cannot enter them,draft,local,,ready,eligible,P2,S,core/commands;macro;lib/ui,,,,slider-range-enforcement,,2026-12-14,specs/issues/SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES.md
+SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES,issue,Sliders hide out-of-range values and cannot enter them,closed,local,,ready,eligible,P2,S,core/commands;macro;lib/ui,,,,slider-range-enforcement,,2026-12-14,specs/issues/SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES.md
 SOFT-CONSISTENCY-CHECK-MISREADS-A-REFINED-DATA-FORMAT,issue,set_state logs a spurious media-type warning for a refined data format such as csv:comma,closed,local,,ready,eligible,P3,S,core/assets,,,,soft-consistency-refined-format,,2026-10-26,specs/issues/SOFT-CONSISTENCY-CHECK-MISREADS-A-REFINED-DATA-FORMAT.md
 SPECS-FRONT-MATTER-IS-NOT-VALID-YAML,issue,Nine specs documents have front-matter that a YAML parser rejects,closed,local,,ready,eligible,P3,S,docs,,,,front-matter-yaml-agreement,,2026-10-19,specs/issues/SPECS-FRONT-MATTER-IS-NOT-VALID-YAML.md
 SQL-COMMAND-CANNOT-JOIN-SEVERAL-TABLES,feature,"A SQL query cannot read more than one table, so stored entries cannot be joined",draft,local,,needs-decision,not-eligible,P3,M,lib/polars;core/commands,,,,sql-several-tables,,2026-10-21,specs/issues/SQL-COMMAND-CANNOT-JOIN-SEVERAL-TABLES.md
@@ -1004,7 +1004,7 @@ SIDECAR-COLLIDING-KEYS,design,Sidecar-colliding keys refused by the path builder
 SIMPLE-VALUE-I32-JSON-READ,design,liquers-lib's base value reads an I32 written as JSON back as I32,complete,local,,ready,eligible,P3,S,lib/value,,210,,simple-value-i32-json-read,,2026-10-26,specs/design/simple-value-i32-json-read/DESIGN.md
 SIMPLE-VALUE-SERIALIZER-PARITY,design,SimpleValue serializes every format its shared TypeInfo declares,complete,local,,ready,not-eligible,P3,S,lib/value,,,,simple-value-serializer-parity,,2026-10-06,specs/design/simple-value-serializer-parity/DESIGN.md
 SIMPLE-VALUE-UNTYPED-AND-SCALAR-READS,design,liquers-lib's base value reads untyped files as Bytes and textual scalars as their type,complete,local,,ready,eligible,P2,S,lib/value,,91,,simple-value-untyped-and-scalar-reads,,2026-10-08,specs/design/simple-value-untyped-and-scalar-reads/DESIGN.md
-SLIDER-RANGE-ENFORCEMENT,design,Slider ranges are editor hints that accept out-of-range values unless strict,in_review,local,implementation,ready,eligible,P2,S,core/commands;macro;lib/ui,,,,slider-range-enforcement,,2026-12-14,specs/design/slider-range-enforcement/DESIGN.md
+SLIDER-RANGE-ENFORCEMENT,design,Slider ranges are editor hints that accept out-of-range values unless strict,complete,local,,ready,eligible,P2,S,core/commands;macro;lib/ui,,300,,slider-range-enforcement,,2026-12-14,specs/design/slider-range-enforcement/DESIGN.md
 SOFT-CONSISTENCY-REFINED-FORMAT,design,The write-path soft consistency check derives the expected media type from the base format,complete,local,,ready,eligible,P3,S,core/assets,,199,,soft-consistency-refined-format,,2026-10-26,specs/design/soft-consistency-refined-format/DESIGN.md
 SQL-OVER-TABLES,design,SQL over a table — the ns-pl/sql command on polars' SQL engine,in_review,local,implementation,needs-decision,not-eligible,P2,M,lib/polars;lib/commands,,,,sql-over-tables,,2026-10-21,specs/design/sql-over-tables/DESIGN.md
 SQL-SEVERAL-TABLES,design,SQL over several named tables — joins in ns-pl/sql,in_review,local,implementation,needs-decision,not-eligible,P3,M,lib/polars;core/commands,,,,sql-several-tables,,2026-10-26,specs/design/sql-several-tables/DESIGN.md
@@ -1121,7 +1121,7 @@ ASSET_LIFECYCLE,reference,Asset Evaluation — Flows and Public Surface,current,
 ASSET_SET_OPERATION,reference,Asset Set Operation Specification,current,local,,,,,,core/assets,,,,,2026-10-27,,specs/reference/ASSET_SET_OPERATION.md
 ASSETS,reference,Assets Specification,current,local,,,,,,core/assets,,,,,2026-11-17,,specs/reference/ASSETS.md
 COMMAND_ALIASES,reference,Command Aliases,current,local,,,,,,core/commands;core/plan,,,,,2026-11-04,,specs/reference/COMMAND_ALIASES.md
-COMMAND_DECLARATION,reference,Command Declaration Format,current,local,,,,,,core/commands;web;py,,,,,2026-11-25,,specs/reference/COMMAND_DECLARATION.md
+COMMAND_DECLARATION,reference,Command Declaration Format,current,local,,,,,,core/commands;web;py,,,,,2026-12-14,,specs/reference/COMMAND_DECLARATION.md
 CONFORMANCE_TERMS,reference,Conformance Terms,overdue,local,,,,,,docs,,,,,2026-09-02,,specs/reference/CONFORMANCE_TERMS.md
 DEPENDENCIES_STATUS,reference,Status::Dependencies Specification,current,local,,,,,,core/assets,,,,,2026-11-17,,specs/reference/DEPENDENCIES_STATUS.md
 ENVIRONMENT_CONFIG,reference,Environment Configuration,current,local,,,,,,core/context;core/store;core/assets,,,,,2026-11-09,,specs/reference/ENVIRONMENT_CONFIG.md
@@ -1138,7 +1138,7 @@ REALMS,reference,Realms,current,local,,,,,,core/plan;core/commands;store/config,
 RECIPE_TREES,reference,Recipe Trees,current,local,,,,,,core/assets;core/plan;core/commands;core/validate,,,,,2026-11-26,,specs/reference/RECIPE_TREES.md
 RECIPES_AND_PLANS,reference,Recipes and Plans Reference,current,local,,,,,,core/plan;core/query;core/assets;core/context,,,,,2026-11-25,,specs/reference/RECIPES_AND_PLANS.md
 RECORD_STREAMS,reference,Record Streams,current,local,,,,,,records;lib/value;lib/commands;web,,,,,2026-11-03,,specs/reference/RECORD_STREAMS.md
-REGISTER_COMMAND_FSD,reference,register_command! Macro Functional Specification,current,local,,,,,,macro;core/commands,,,,,2026-12-12,,specs/reference/REGISTER_COMMAND_FSD.md
+REGISTER_COMMAND_FSD,reference,register_command! Macro Functional Specification,current,local,,,,,,macro;core/commands,,,,,2026-12-14,,specs/reference/REGISTER_COMMAND_FSD.md
 SEARCH,reference,Search,current,local,,,,,,records;lib/commands,,,,,2026-10-17,,specs/reference/SEARCH.md
 STORE_CONFIG_FSD,reference,Store Configuration Functional Specification,current,local,,,,,,store/config,,,,,2026-11-01,,specs/reference/STORE_CONFIG_FSD.md
 STORE_SEMANTICS,reference,Store Behavioural Semantics,current,local,,,,,,core/store;store/backends;web,,,,,2026-10-27,,specs/reference/STORE_SEMANTICS.md

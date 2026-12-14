@@ -4,8 +4,8 @@ kind: design
 title: Slider ranges are editor hints that accept out-of-range values unless strict
 form: compact
 workflow: liquers-project
-status: in_review
-phase: implementation
+status: complete
+gh_pr: [300]
 readiness: ready
 autofix: eligible
 area: [core/commands, macro, lib/ui]
@@ -21,6 +21,11 @@ Phases 1-4 are written and every decision is taken (§Decisions): the range of a
 interpreted by the GUI only, never by the planner; an optional `strict` flag, off by default,
 makes the editor clamp what the user enters. A range the planner checks belongs on the argument
 *type* and is filed separately as `ARGUMENT-TYPES-HAVE-NO-VALUE-RANGE`.
+
+Implemented in PR #300 together with the design, on the maintainer's request ("proceed all",
+2026-12-14). The editor tests are in `liquers-lib/src/ui/web/editor.rs` (both the markup and the
+event decoding of AC-3), not in `view.rs` as Phase 3 first planned. Phase 5: the two reference
+documents of `affects_docs` are updated; no user-guide chapter describes the slider syntax.
 
 ## Findings: what exists today
 

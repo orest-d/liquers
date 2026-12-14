@@ -120,7 +120,9 @@ pub use tree::{
     DirectoryListing, EditorField, EditorNode, EditorTree, FieldValue, JsonForm, NodeContext,
     NodePath, PathStep, Picker, PresetEntry, SpanTarget, TextSpan, RESOURCE_HEADERS,
 };
-pub use view::{event_name, field_id, find_node, open_card, CardMenu, EditorView, FocusTarget};
+pub use view::{
+    event_name, field_id, find_node, open_card, CardMenu, EditorView, FocusTarget, SLIDER_FIELD_SUFFIX,
+};
 
 #[cfg(test)]
 mod tests;

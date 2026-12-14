@@ -2,7 +2,7 @@
 id: SLIDERS-CANNOT-SHOW-OR-ENTER-OUT-OF-RANGE-VALUES
 kind: issue
 title: Sliders hide out-of-range values and cannot enter them
-status: draft
+status: closed
 priority: P2
 complexity: S
 area: [core/commands, macro, lib/ui]
@@ -38,3 +38,11 @@ By default a slider accepts and shows a value outside its range (the slider part
 bound; the number beside it shows and accepts any value). An argument may opt in to having the
 editor clamp what the user enters. The range never affects the planner: an out-of-range value in
 a query reaches the command, which decides what it means.
+
+## Resolution
+
+Fixed in PR #300 (design `slider-range-enforcement`). The range hints gained an optional `strict`
+flag (`FloatSlider(0.0, 1.0, 0.01, strict)`, off by default). egui sliders use
+`SliderClamping::Never`, or `Edits` when strict; the HTML editor puts an unbounded number input
+beside a non-strict slider (the range input is the `<field>~slider` field). The planner still
+never checks a GUI range; `liquers-core/tests/argument_range.rs` pins that.

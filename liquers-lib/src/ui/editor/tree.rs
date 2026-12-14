@@ -637,7 +637,7 @@ pub fn scale_numeric(argument: &ArgumentInfo, value: f64, max: f64) -> Result<Js
         ArgumentType::Integer | ArgumentType::IntegerOption
     );
     let json = match (effective_gui(argument), integer) {
-        (ArgumentGUIInfo::IntegerRange { min, max }, _)
+        (ArgumentGUIInfo::IntegerRange { min, max, .. }, _)
         | (ArgumentGUIInfo::IntegerSlider { min, max, .. }, _) => {
             Json::from(min + ((max - min) as f64 * fraction).round() as i64)
         }

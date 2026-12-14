@@ -32,6 +32,20 @@ fn parse_signed_i64(input: ParseStream) -> syn::Result<i64> {
     }
 }
 
+/// Parses the optional trailing `, strict` of a range GUI hint (`IntegerSlider(0, 10, 1, strict)`):
+/// the editor then clamps what the user enters. Any other word is an error naming `strict`.
+fn parse_strict(input: ParseStream) -> syn::Result<bool> {
+    if input.is_empty() {
+        return Ok(false);
+    }
+    input.parse::<syn::Token![,]>()?;
+    let word: syn::Ident = input.parse()?;
+    if word != "strict" {
+        return Err(syn::Error::new(word.span(), "expected `strict`"));
+    }
+    Ok(true)
+}
+
 /// Parses a float with an optional leading minus; an integer literal is accepted too, so
 /// `FloatSlider(-3, 3, 0.5)` means `FloatSlider(-3.0, 3.0, 0.5)`.
 fn parse_signed_f64(input: ParseStream) -> syn::Result<f64> {
@@ -483,12 +497,14 @@ enum ArgumentGUIInfo {
     IntegerRange {
         min: i64,
         max: i64,
+        strict: bool,
     },
     /// Integer range with min and max values, should be rendered as a slider
     IntegerSlider {
         min: i64,
         max: i64,
         step: i64,
+        strict: bool,
     },
     /// Float entry field    
     FloatField,
@@ -497,6 +513,7 @@ enum ArgumentGUIInfo {
         min: f64,
         max: f64,
         step: f64,
+        strict: bool,
     },
     /// Used to enter boolean values, should be presented as a checkbox.
     Checkbox,
@@ -2069,7 +2086,8 @@ impl Parse for ArgumentGUIInfo {
                 let min = parse_signed_i64(&content)?;
                 content.parse::<syn::Token![,]>()?;
                 let max = parse_signed_i64(&content)?;
-                Ok(ArgumentGUIInfo::IntegerRange { min, max })
+                let strict = parse_strict(&content)?;
+                Ok(ArgumentGUIInfo::IntegerRange { min, max, strict })
             }
             "IntegerSlider" => {
                 let content;
@@ -2079,7 +2097,8 @@ impl Parse for ArgumentGUIInfo {
                 let max = parse_signed_i64(&content)?;
                 content.parse::<syn::Token![,]>()?;
                 let step = parse_signed_i64(&content)?;
-                Ok(ArgumentGUIInfo::IntegerSlider { min, max, step })
+                let strict = parse_strict(&content)?;
+                Ok(ArgumentGUIInfo::IntegerSlider { min, max, step, strict })
             }
             "FloatField" => Ok(ArgumentGUIInfo::FloatField),
             "FloatSlider" => {
@@ -2090,7 +2109,8 @@ impl Parse for ArgumentGUIInfo {
                 let max = parse_signed_f64(&content)?;
                 content.parse::<syn::Token![,]>()?;
                 let step = parse_signed_f64(&content)?;
-                Ok(ArgumentGUIInfo::FloatSlider { min, max, step })
+                let strict = parse_strict(&content)?;
+                Ok(ArgumentGUIInfo::FloatSlider { min, max, step, strict })
             }
             "Checkbox" => Ok(ArgumentGUIInfo::Checkbox),
             "RadioBoolean" => {
@@ -2141,17 +2161,17 @@ impl ToTokens for ArgumentGUIInfo {
             ArgumentGUIInfo::IntegerField => {
                 quote! { liquers_core::command_metadata::ArgumentGUIInfo::IntegerField }
             }
-            ArgumentGUIInfo::IntegerRange { min, max } => {
-                quote! { liquers_core::command_metadata::ArgumentGUIInfo::IntegerRange { min: #min, max: #max } }
+            ArgumentGUIInfo::IntegerRange { min, max, strict } => {
+                quote! { liquers_core::command_metadata::ArgumentGUIInfo::IntegerRange { min: #min, max: #max, strict: #strict } }
             }
-            ArgumentGUIInfo::IntegerSlider { min, max, step } => {
-                quote! { liquers_core::command_metadata::ArgumentGUIInfo::IntegerSlider { min: #min, max: #max, step: #step } }
+            ArgumentGUIInfo::IntegerSlider { min, max, step, strict } => {
+                quote! { liquers_core::command_metadata::ArgumentGUIInfo::IntegerSlider { min: #min, max: #max, step: #step, strict: #strict } }
             }
             ArgumentGUIInfo::FloatField => {
                 quote! { liquers_core::command_metadata::ArgumentGUIInfo::FloatField }
             }
-            ArgumentGUIInfo::FloatSlider { min, max, step } => {
-                quote! { liquers_core::command_metadata::ArgumentGUIInfo::FloatSlider { min: #min, max: #max, step: #step } }
+            ArgumentGUIInfo::FloatSlider { min, max, step, strict } => {
+                quote! { liquers_core::command_metadata::ArgumentGUIInfo::FloatSlider { min: #min, max: #max, step: #step, strict: #strict } }
             }
             ArgumentGUIInfo::Checkbox => {
                 quote! { liquers_core::command_metadata::ArgumentGUIInfo::Checkbox }
@@ -3964,7 +3984,8 @@ mod tests {
             ArgumentGUIInfo::FloatSlider {
                 min: -3.0,
                 max: 3.0,
-                step: 0.05
+                step: 0.05,
+                strict: false
             }
         );
         let gui: ArgumentGUIInfo = syn::parse_quote! { FloatSlider(-3, 3, 1) };
@@ -3973,7 +3994,8 @@ mod tests {
             ArgumentGUIInfo::FloatSlider {
                 min: -3.0,
                 max: 3.0,
-                step: 1.0
+                step: 1.0,
+                strict: false
             }
         );
         let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerSlider(-10, 10, 1) };
@@ -3982,7 +4004,8 @@ mod tests {
             ArgumentGUIInfo::IntegerSlider {
                 min: -10,
                 max: 10,
-                step: 1
+                step: 1,
+                strict: false
             }
         );
         let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerRange(-9223372036854775808, -1) };
@@ -3990,11 +4013,39 @@ mod tests {
             gui,
             ArgumentGUIInfo::IntegerRange {
                 min: i64::MIN,
-                max: -1
+                max: -1,
+                strict: false
             }
         );
         // A float is still not an integer bound.
         assert!(syn::parse2::<ArgumentGUIInfo>(quote! { IntegerSlider(-1.5, 10, 1) }).is_err());
+    }
+
+    #[test]
+    fn gui_hints_accept_strict() {
+        let gui: ArgumentGUIInfo = syn::parse_quote! { FloatSlider(0.0, 1.0, 0.01, strict) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::FloatSlider { min: 0.0, max: 1.0, step: 0.01, strict: true }
+        );
+        let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerSlider(0, 10, 1, strict) };
+        assert_eq!(
+            gui,
+            ArgumentGUIInfo::IntegerSlider { min: 0, max: 10, step: 1, strict: true }
+        );
+        let gui: ArgumentGUIInfo = syn::parse_quote! { IntegerRange(-5, 5, strict) };
+        assert_eq!(gui, ArgumentGUIInfo::IntegerRange { min: -5, max: 5, strict: true });
+        let tokens = gui.to_token_stream().to_string();
+        assert!(tokens.contains("strict : true"), "{tokens}");
+    }
+
+    #[test]
+    fn gui_hints_reject_an_unknown_trailing_word() {
+        let error = syn::parse2::<ArgumentGUIInfo>(quote! { IntegerSlider(0, 10, 1, clamp) })
+            .expect_err("unknown word");
+        assert!(error.to_string().contains("expected `strict`"), "{error}");
+        assert!(syn::parse2::<ArgumentGUIInfo>(quote! { FloatSlider(0.0, 1.0, 0.1, 2.0) }).is_err());
+        assert!(syn::parse2::<ArgumentGUIInfo>(quote! { IntegerRange(0, 10, strict, strict) }).is_err());
     }
 
     #[test]

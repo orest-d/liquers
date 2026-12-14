@@ -3,7 +3,7 @@ title: Command Declaration Format
 kind: reference
 audience: internal
 area: [core/commands, web, py]
-reviewed: 2026-11-25
+reviewed: 2026-12-14
 ---
 # Command Declaration Format
 
@@ -280,7 +280,7 @@ shared. `impl_version` is supplied at registration.
 | `shape` | `shape` | How the parameters of a `multiple` argument form its value: absent for a plain list, `{tuples: [<type>, …]}` (2 to 4 scalar types), `map` (key and value pairs, values of the argument's type) or `json` (a JSON value). See `REGISTER_COMMAND_FSD.md` §Variadic Parameters |
 | `columns` | `columns` | Names of a tuple's components; empty, or one per component |
 | `injected` | `injected` | Supplied from the context, never from the query; may follow `multiple` |
-| `gui_info` | `gui_info` | Preferred entry widget |
+| `gui_info` | `gui_info` | Preferred entry widget. The range hints take an optional `strict: true` (`!FloatSlider { min: 0.0, max: 1.0, step: 0.1, strict: true }`; omitted when false): the editor then clamps what the user enters. The planner never checks a GUI range |
 | `hints`, `presets` | same | `hints` here are **usage** hints and reach the metadata — §6 |
 
 **Argument types.** The canonical names are `string`, `int`, `int_opt`, `float`, `float_opt`,
@@ -531,6 +531,7 @@ so no query parameter is consumed by either — that is conventions.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-14 | `gui_info`: the optional `strict` field of the range hints. | `design/slider-range-enforcement/` |
 | 2026-11-25 | Argument fields `shape` and `columns`, and their stage 4 rules. | `design/composite-variadic-arguments/` |
 | 2026-11-04 | §4.1 `definition: Pipeline`; pipeline defaults (`!pipeline`). | phase-5, `design/composite-command-definition/` |
 | 2026-10-18 | Reviewed against `liquers-py` (phase-5). §9: how the shipped Python integration differs from the worked example (no `arguments=` on its decorators; the context passed positionally). | `design/liquers-py/` (phase-5) |
