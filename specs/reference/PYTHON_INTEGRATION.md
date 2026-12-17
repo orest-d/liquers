@@ -3,7 +3,7 @@ title: Python Integration
 kind: reference
 audience: both
 area: [py, core/value, core/error, lib/value, core/store, store/config, core/assets, lib/ui, lib/egui]
-reviewed: 2026-11-16
+reviewed: 2026-12-07
 ---
 # Python Integration
 
@@ -777,7 +777,7 @@ reports it, `Environment.liquers_version` in Python and `liquersVersion` in Java
 and `lq.__version__` is its PEP 440 form (`-alpha.N` becomes `aN`, `-beta.N` `bN`, `-rc.N`
 `rcN`). `__version__` stays out of `__all__` (`OBJECT08`).
 
-**Wheels.** Fifteen per release, all built with `--profile wheel` (release, stripped, thin LTO, one
+**Wheels.** Fifteen in a `full` release, two in a `windows` one (below), all built with `--profile wheel` (release, stripped, thin LTO, one
 codegen unit) and the crate's default features:
 
 | Platform | Runner | Builds |
@@ -787,7 +787,8 @@ codegen unit) and the crate's default features:
 | Windows x86_64, arm64 | `windows-2025`, `windows-11-arm` (on arm64, LLVM's `clang-cl` for `aws-lc-sys` and `ring`) | the same three |
 
 Everything else installs from the sdist, which needs Rust 1.95 and a C compiler: CPython
-3.10-3.13, PyPy 3.11+, macOS x86_64, musllinux. `abi3t` is not used: the wheel maturin builds for
+3.10-3.13, PyPy 3.11+, macOS x86_64, musllinux, and, in a `windows` release, every platform but
+Windows and the free-threaded interpreters. `abi3t` is not used: the wheel maturin builds for
 it does not import (`PY-ABI3T-WHEEL-NOT-USED`). The Linux abi3 wheel measured 30.9 MB compressed.
 
 **Extras and `require`.** `[project.optional-dependencies]` declares `polars`, `images` (pillow),
@@ -818,14 +819,23 @@ not committed.
 
 **The release pipeline** (`.github/workflows/liquers-py-release.yml`). On a `liquers-py-v*` tag:
 `lock` (one `Cargo.lock`; `scripts/check-workspace-metadata.py` checks the tag against the
-workspace version and every crate's inherited version and license), `notices`, `sdist`, the
-fifteen `wheels`, `dist` (exactly the expected set), `test` (each wheel installed in a fresh venv
+workspace version and every crate's inherited version and license, and resolves the release scope
+into the wheel matrix), `notices`, `sdist`, the scope's `wheels`, `dist` (exactly the scope's set), `test` (each wheel installed in a fresh venv
 on its own runner, running `liquers-py/tests/package/`), `test-sdist` (the sdist built from source on
 Linux and imported), then `github-release`, `testpypi` (whose
 uploaded files are compared with the built ones), and `pypi`. Publishing uses trusted publishing,
 and the `pypi` job waits for the protected `pypi` environment's reviewer: **a release reaches PyPI
 only when Orest approves it.** A manual run, or a pull request changing the workflow, builds and
-tests everything and publishes nothing. `liquers-py-package.yml` builds and tests the Linux x86_64
+tests and publishes nothing, unless it runs on a tag with its `publish` input checked; after `pypi`,
+`pypi-usage` reports the project's storage on PyPI (`scripts/pypi-usage.py`, a warning above 80% of
+the 10 GB limit; deleting old releases is manual, in PyPI's web interface).
+
+**Release scope.** `scripts/check-wheel.py` defines two: `full`, the table above, and `windows`,
+the `cp314-abi3` wheels of Windows x86_64 and arm64 only. The `lock` job takes it from a manual
+run's `scope` input, else the repository variable `LIQUERS_PY_RELEASE_SCOPE`, else `full`, prints
+the matrix with `check-wheel.py --matrix`, and `dist` checks the set with `--scope`. Both scopes
+publish the sdist. A release cannot be widened afterwards (PyPI refuses new files for a release
+older than 14 days), so a wider scope comes with a new version. `liquers-py-package.yml` builds and tests the Linux x86_64
 abi3 wheel on pull requests that touch packaging.
 
 **Cutting a release.** Raise `[workspace.package] version`, commit, push a tag
@@ -1194,6 +1204,7 @@ stop the others: it goes to `sys.unraisablehook`.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-07 | §12: release scopes `full` and `windows`, chosen per run; `pypi-usage` storage report; deleting old releases is manual. | `PY-NO-PUBLISHED-WHEELS` (restricted first release) |
 | 2026-11-16 | §19 Accessors: `lq.Accessor` and its results in `liquers.accessors`; per-wrapper tokens; where events and callbacks run. §1, §2: the module and its classes. §6: `StatusConflictError.token`. | `design/settable-value-accessor/`; `liquers-py/tests/test_ACCESSOR_use.py` |
 | 2026-11-15 | §1: the native extension is the private package `_liquers`, reached only through `liquers/_backend.py`; sixteen public submodules mirror the Rust modules; every class reports its submodule. §6: `liquers.error` installs the error classes. §13: one stub per submodule; stubtest and mypy cover `_liquers`. §14, §18: `liquers.data_nodes`, `liquers.lui`. | `design/py-package-submodules/`; `liquers-py/tests/test_LAYOUT_submodules.py` |
 | 2026-11-14 | §18 Idle: `wait_idle` and `wait_idle_async` are refused inside any Python command, `async def` ones included (a Codex review of PR #268 found an async command's `wait_idle_async` deadlocked). §1: `_ui.py` holds the mark. | `liquers-py/tests/test_UIUSE_model.py` `test_UIUSE_wait_idle_async_inside_an_async_command_raises` |
