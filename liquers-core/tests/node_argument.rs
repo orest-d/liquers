@@ -212,6 +212,28 @@ async fn recipe_form_name_gives_the_recipe() -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
+/// A recipe whose first action names a node and is followed by another action: the predecessor
+/// boundary would be evaluated without the recipe's working directory, so it is not cut
+/// (`CUT-PREDECESSOR-LOSES-THE-CWD-OF-A-NODE-NAME`).
+#[tokio::test]
+async fn node_name_in_the_first_of_several_actions() -> Result<(), Box<dyn std::error::Error>> {
+    let store = AsyncMemoryStore::new(&Key::new());
+    seed(&store, "scenes/car/wheel.glb", "wheel").await?;
+    store
+        .set(
+            &parse_key("scenes/car/recipes.yaml")?,
+            "recipes:\n  - {query: locate-wheel/attach-wheel/axle.txt, title: Axle}\n".as_bytes(),
+            &Metadata::new(),
+        )
+        .await?;
+    let envref = make_env(store)?;
+    assert_eq!(
+        text(&envref, "-R/scenes/car/axle.txt").await?,
+        "scenes/car/wheel.glb+wheel"
+    );
+    Ok(())
+}
+
 mod expiry {
     //! node-argument-recipe-form AC-7, on both built-in managers.
     use liquers_core::{

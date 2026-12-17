@@ -2766,6 +2766,11 @@ impl Plan {
             }
             let reason = if candidate.payload_required.is_required() {
                 "requires an evaluation payload".to_string()
+            } else if Self::names_a_node(&candidate.steps) {
+                // The boundary is evaluated as a query of its own, with no working directory, so
+                // a Node argument given by name could not be resolved there
+                // (`CUT-PREDECESSOR-LOSES-THE-CWD-OF-A-NODE-NAME`).
+                "names a node, which needs the working directory".to_string()
             } else if volatile_from.is_some_and(|step| cut_at > step) {
                 "reads a volatile dependency".to_string()
             } else if candidate.is_volatile {
@@ -2820,6 +2825,53 @@ impl Plan {
         self.steps = head;
         self.check_consistent()?;
         Ok(true)
+    }
+
+    /// Whether an action of `steps` (or of a nested plan) has a Node argument given by name.
+    fn names_a_node(steps: &[Step]) -> bool {
+        fn named(parameter: &ParameterValue) -> bool {
+            match parameter {
+                ParameterValue::NodeLink(_, _, _, _) => true,
+                ParameterValue::MultipleParameters(_, values) => values.iter().any(named),
+                ParameterValue::DefaultValue(_, _)
+                | ParameterValue::DefaultLink(_, _)
+                | ParameterValue::ParameterValue(_, _, _)
+                | ParameterValue::ParameterLink(_, _, _)
+                | ParameterValue::OverrideValue(_, _)
+                | ParameterValue::OverrideLink(_, _)
+                | ParameterValue::Placeholder(_)
+                | ParameterValue::EnumLink(_, _, _)
+                | ParameterValue::Injected(_)
+                | ParameterValue::ParameterPipeline(_, _, _)
+                | ParameterValue::OverridePipeline(_, _)
+                | ParameterValue::DefaultPipeline(_, _)
+                | ParameterValue::InputState(_)
+                | ParameterValue::FrameArgument(_, _)
+                | ParameterValue::None => false,
+            }
+        }
+        steps.iter().any(|step| match step {
+            Step::Action { parameters, .. } => parameters.0.iter().any(named),
+            Step::Plan(plan) => Self::names_a_node(&plan.steps),
+            Step::PipelineCommand { plan, .. } => Self::names_a_node(&plan.steps),
+            Step::GetAsset(_)
+            | Step::GetAssetBinary(_)
+            | Step::GetAssetMetadata(_)
+            | Step::GetAssetRecipe(_)
+            | Step::GetAssetDirectory(_)
+            | Step::GetResource(_)
+            | Step::GetResourceMetadata(_)
+            | Step::GetResourceDirectory(_)
+            | Step::Evaluate(_)
+            | Step::UseQueryValue(_)
+            | Step::UseValue(_)
+            | Step::Filename(_)
+            | Step::Info(_)
+            | Step::Warning(_)
+            | Step::Error(_)
+            | Step::SetCwd(_)
+            | Step::UseKeyValue(_) => false,
+        })
     }
 
     /// Whether `steps`, apart from `SetCwd`, are exactly one step reading a key: the asset, its
