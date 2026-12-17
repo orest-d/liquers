@@ -6,7 +6,7 @@ status: draft
 priority: P3
 complexity: S
 area: [lib/egui]
-design:
+design: recipes-export-to-file
 created: 2026-11-24
 github:
 ---
