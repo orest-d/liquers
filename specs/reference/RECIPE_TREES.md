@@ -3,7 +3,7 @@ title: Recipe Trees
 kind: reference
 audience: internal
 area: [core/assets, core/plan, core/commands, core/validate]
-reviewed: 2026-11-26
+reviewed: 2026-12-17
 ---
 # Recipe Trees
 
@@ -108,6 +108,10 @@ working directory; a bare name with none fails with `KeyNotAbsolute` naming the 
 node (`Error::node_needs_cwd`), so an ad-hoc query sets one: `-R-cwd/scenes/car/-R/./body.glb/-/attach-wheel`.
 A link given to a Node argument needs no working directory, and outside a strict folder any link
 is accepted.
+A query prefix whose actions name a node by its bare name is never cut off as a predecessor
+boundary (`Plan::cut_predecessor`): the boundary would be evaluated as a query of its own, without
+the recipe's working directory, so `field-wavy/polygonise` in a recipe is planned whole
+(`issues/CUT-PREDECESSOR-LOSES-THE-CWD-OF-A-NODE-NAME.md`).
 
 ## Strict mode
 
@@ -253,3 +257,4 @@ notice "Not a valid recipe tree: plain recipes" with the first findings and stay
 | 2026-11-25 | §Node arguments: the `recipe` form; a Node name of every form is an edge (key-form names had none). | `design/node-argument-recipe-form/` |
 | 2026-11-26 | An invalid strict folder is downgraded to plain recipes, not refused; unplannable recipes with a filename are error assets; `.node` files; roots are display hints (`RecipeList::roots`, `UnknownRoot` a warning, `RootsBesideResult` not reported); the editor normalises lists, keeps a result, makes names unique (`unique_filename`, `add_empty`); `save` skips unstored files. | `design/strict-tree-editing/` |
 | 2026-11-26 | `TreeEditor::resolve` is public: a command given a node name finds its filename. | `design/recipes-editor-open-action/` |
+| 2026-12-17 | §Node arguments: a prefix naming a node by its bare name is not cut as a predecessor boundary, which lost the working directory. | `issues/CUT-PREDECESSOR-LOSES-THE-CWD-OF-A-NODE-NAME.md` |
