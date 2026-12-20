@@ -363,9 +363,13 @@ impl Recipe {
     /// `None` when the query has no filename. An absent format means "no format was chosen", so
     /// the value's own default applies when it is serialized (`State::effective_data_format`);
     /// declaring a placeholder such as `bin` here would override that default with a format the
-    /// value usually cannot be written in.
+    /// value usually cannot be written in. The extension
+    /// [`crate::metadata::NODE_EXTENSION`] declares no format either (`1.node` is written in its
+    /// value's default format and read back by its metadata).
     pub fn data_format(&self) -> Result<Option<String>, Error> {
-        self.extension()
+        Ok(self
+            .extension()?
+            .filter(|e| e != crate::metadata::NODE_EXTENSION))
     }
 
     //TODO: specify icons in recipes.yaml?
@@ -2475,6 +2479,17 @@ mod test {
         let named = super::Recipe::new("a/b/out.csv".to_string(), String::new(), String::new())?;
         assert_eq!(named.data_format()?.as_deref(), Some("csv"));
         assert_eq!(named.get_asset_info()?.data_format.as_deref(), Some("csv"));
+        Ok(())
+    }
+
+    /// A `.node` recipe declares no data format, so its value is written in the value's default
+    /// format (`issues/NODE-RECIPE-DECLARES-THE-NODE-FORMAT.md`).
+    #[test]
+    fn node_recipe_declares_no_data_format() -> Result<(), crate::error::Error> {
+        let node = super::Recipe::new("a/b/1.node".to_string(), String::new(), String::new())?;
+        assert_eq!(node.extension()?.as_deref(), Some("node"));
+        assert_eq!(node.data_format()?, None);
+        assert_eq!(node.get_asset_info()?.data_format, None);
         Ok(())
     }
 

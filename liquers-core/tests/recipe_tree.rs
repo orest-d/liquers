@@ -294,6 +294,28 @@ async fn node_file_round_trips_by_metadata() -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
+/// A computed `.node` node is stored in its value's default format and read back by its metadata
+/// (`issues/NODE-RECIPE-DECLARES-THE-NODE-FORMAT.md`): the recipe's extension declares no format.
+#[tokio::test]
+async fn computed_node_file_is_stored_in_the_value_format() -> Result<(), Box<dyn std::error::Error>> {
+    let store = AsyncMemoryStore::new(&Key::new());
+    seed(&store, "p/body.glb", "body").await?;
+    seed_yaml(
+        &store,
+        "p/recipes.yaml",
+        "tree: {dependencies: strict}\nrecipes:\n  - {query: body.glb}\n  - {query: \"-R/./body.glb/-/attach-body/1.node\"}\n",
+    )
+    .await?;
+    let envref = make_env(store)?;
+    assert_eq!(text(&envref, "-R/p/1.node").await?, "body+body");
+    let key = parse_key("p/1.node")?;
+    let store = envref.get_async_store();
+    let (bytes, metadata) = store.get(&key).await?;
+    assert_eq!(bytes, b"body+body");
+    assert_ne!(metadata.get_data_format(), "node");
+    Ok(())
+}
+
 /// strict-tree-editing AC-12: a `.node` file whose metadata names no type is not guessed at.
 #[tokio::test]
 async fn node_file_without_metadata_fails_clearly() -> Result<(), Box<dyn std::error::Error>> {

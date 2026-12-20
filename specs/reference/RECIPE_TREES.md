@@ -3,7 +3,7 @@ title: Recipe Trees
 kind: reference
 audience: internal
 area: [core/assets, core/plan, core/commands, core/validate]
-reviewed: 2026-12-17
+reviewed: 2026-12-20
 ---
 # Recipe Trees
 
@@ -74,7 +74,7 @@ no recipe: written data is `Source`, never `Override`.
 
 **`.node` files.** `metadata::NODE_EXTENSION` (`node`) is valid for any node, whatever its
 type. `{query: 1.node}` is an **empty node**, not a source: it evaluates to the empty value (`None`)
-and is what the editor's New creates. The extension seeds no data format (level 2), so a `.node`
+and is what the editor's New creates. The extension seeds no data format (level 2), neither in metadata nor in a recipe (`Recipe::data_format`), so a `.node`
 value is written in its type's default format and read back by its metadata; a `.node` key whose
 metadata names no type fails with "A .node file is read by its metadata…". A Node argument accepts
 a `.node` file whatever its `ext:` (`attach-1.node` links `-R/./1.node`), and
@@ -258,3 +258,4 @@ notice "Not a valid recipe tree: plain recipes" with the first findings and stay
 | 2026-11-26 | An invalid strict folder is downgraded to plain recipes, not refused; unplannable recipes with a filename are error assets; `.node` files; roots are display hints (`RecipeList::roots`, `UnknownRoot` a warning, `RootsBesideResult` not reported); the editor normalises lists, keeps a result, makes names unique (`unique_filename`, `add_empty`); `save` skips unstored files. | `design/strict-tree-editing/` |
 | 2026-11-26 | `TreeEditor::resolve` is public: a command given a node name finds its filename. | `design/recipes-editor-open-action/` |
 | 2026-12-17 | §Node arguments: a prefix naming a node by its bare name is not cut as a predecessor boundary, which lost the working directory. | `issues/CUT-PREDECESSOR-LOSES-THE-CWD-OF-A-NODE-NAME.md` |
+| 2026-12-20 | §Nodes and names: a computed `.node` recipe declares no data format either (`Recipe::data_format`), so its value is stored in its default format. | `issues/NODE-RECIPE-DECLARES-THE-NODE-FORMAT.md` |
