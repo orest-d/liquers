@@ -63,7 +63,7 @@ walkthrough
 | R16 | The architecture supports thin and thick clients and lets an application choose per data type and use case. The standard web client is "reasonably thick" and under 5 MB: records yes, polars no | Orest 2026-11-23 |
 | R17 | Resizable horizontal and vertical layouts and a docking layout are part of the standard set, in every frontend, with the sizes and the arrangement saved and restored. A custom layout can be defined without changing the core (§10.10) | Orest 2026-11-25, from the DPL project |
 | R18 | Modal and popup windows are supported, with more than one level of modality. The number of instances of a window type can be limited, for example at most one "New file" window on the screen (§10.11) | Orest 2026-11-25 |
-| R19 | Context actions are supported on keys and on recipe-tree nodes: the user points at one and picks from the actions that apply, for example in a popup menu. The context reaches the action's query or pipeline as a prefix (a key, with an optional key directive such as `-R-cwd`), through a prefix command, or by filling in a supplied command or pipeline (§19.1) | Orest 2026-12-20 |
+| R19 | Context actions are supported on keys, recipe-tree nodes, queries and UI elements, and on several of them at once: the user points at one and picks from the actions that apply, for example in a popup menu. Whenever possible a context action is representable as a fully resolved query. The context reaches the action's query or pipeline as a prefix (a key, with an optional key directive such as `-R-cwd`), through a prefix command, or by filling in a supplied command or pipeline; a complex context fills a parametrized pipeline (§19.1) | Orest 2026-12-20 |
 
 ## 2. Answer in short
 
@@ -1641,8 +1641,10 @@ as contexts:
   folder, named by its bare name (`wheel` for `wheel.glb`). The context of a node is its folder,
   which is the working directory, together with its name.
 
-"Node" is read here as a recipe-tree node, the sense the rest of the specs give it. A node of the
-UI tree (an element, §10) may want the same mechanism; whether it does is a question below.
+- **A query**, for example the query a view is showing.
+- **A UI element** (§10), passed as its handle, so an element's own popup menu is the same
+  mechanism.
+- **Several of these at once**: a multiple selection, or a selection with a target (below).
 
 **Three ways the context reaches the action.** An action declares which one it uses. The
 examples use `open_editor` and `context_key` as stand-ins for commands that do not exist; each
@@ -1704,17 +1706,46 @@ query was checked with `liquers-validate` and plans as shown.
   the composed query runs where queries run (§16). Whether applicability is decided in the client
   (from metadata it already has) or asked from the server is open.
 
-**Questions for Orest.**
+**Orest's answers (2026-12-20).** The questions CA-1 to CA-4 asked first are answered:
 
-- **CA-1.** Is "node" meant as a recipe-tree node, as read here? Should a node of the UI tree (an
-  element, with its handle) also be a context, so that an element's own popup menu is the same
-  mechanism?
-- **CA-2.** Several selected keys or nodes as one context (delete five files): in scope, and is a
-  prefix command the form for it?
-- **CA-3.** May a command declare itself a context action in its registration (a hint such as
-  `hint context: "key"`), or are context actions always declared by the UI or the application?
-- **CA-4.** Is the action's query composed in the client and sent as a query, or sent as
-  "action X on context Y" and composed on the server, where the realm and the registry are known?
+- **CA-1. What a context is.** Besides a key and a recipe-tree node with its working directory,
+  a context may be a query, a UI element (passed as its handle), or several such things. In every
+  case a context action should, **whenever possible, be representable as a fully resolved
+  query**: the action list and its composition are a convenience, and what runs, is shown, logged
+  or saved is an ordinary query.
+- **CA-2. Multiple selection.** Supported, but exceptional, and it needs support on the command
+  side. The preferred form is a list of keys, or a form similar to `-R-dir` (a folder listing as
+  the state). A command that consumes such a context has to be able to process it, so it has to be
+  **enabled** for multiple selection. One popup menu may hold actions for a single selection and
+  actions for a multiple selection side by side; while several things are selected, the
+  single-selection actions are disabled or hidden.
+- **CA-3. Who declares actions.** Context actions and whole menus may be **created dynamically by
+  commands**: the set of actions is computed, not only declared. Declaring a command as a context
+  action in its command metadata may be useful, but needs a discussion before it is designed.
+- **CA-4. Where the query is composed.** Both places may be possible. The set of context queries
+  is **a function of the context**; the context may be a key, a query, a node with its working
+  directory, or several of these.
+
+**Complex contexts.** A context can be more than a selection. An orthodox (two-panel) file
+commander has a multiple selection in one panel and a target folder in the other; a copy is an
+action of both. For such cases, and as the general form, a context action can be a
+**parametrized pipeline**: a pipeline whose placeholders (`reference/PIPELINES.md` §1, §4) the
+context fills, one placeholder per part of the context (`selection`, `target`). The three forms
+of passing a context above are then special cases: a prefix is a placeholder at the head, a
+prefix command and a filled-in command are placeholders in an argument. With the selection read
+as a folder listing, a copy could resolve to
+`-R-dir/data/-/copy_to-~X~-R-key/backup~E` (`copy_to` a stand-in; the query plans).
+
+**Still open, for the design.**
+
+- How a command that creates context actions dynamically is called (with the context as its
+  input, returning a menu value?) and how its result is cached, since it runs each time a menu
+  opens.
+- Whether and how command metadata declares a context action (CA-3, to be discussed), and how a
+  command declares that it accepts a multiple selection.
+- The exact multiple-selection form: a list of keys as a value, a `-R-dir`-like listing, or both.
+- Which parts of a complex context a parametrized pipeline may name, and how a frontend knows
+  which part each element supplies (the focused panel, the other panel).
 
 ## 20. Persistence and addresses
 
@@ -1988,8 +2019,8 @@ Raised by spike S1 (findings §8), to be decided before D1's architecture:
 - **Windows** (§10.11, R18): levels of modality and instance limits are noted as requirements and
   are not designed.
 
-- **Context actions** (§19.1, R19): noted as a requirement, not designed; its questions CA-1 to
-  CA-4 are in §19.1.
+- **Context actions** (§19.1, R19): noted as a requirement, not designed. Orest answered CA-1 to
+  CA-4 on 2026-12-20; what remains open is listed in §19.1.
 
 For the spikes and the sub-designs, not blocking approval:
 
