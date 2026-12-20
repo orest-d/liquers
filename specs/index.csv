@@ -1104,7 +1104,7 @@ ASSET_SET_OPERATION,reference,Asset Set Operation Specification,current,local,,,
 ASSETS,reference,Assets Specification,current,local,,,,,,core/assets,,,,,2026-11-17,,specs/reference/ASSETS.md
 COMMAND_ALIASES,reference,Command Aliases,current,local,,,,,,core/commands;core/plan,,,,,2026-11-04,,specs/reference/COMMAND_ALIASES.md
 COMMAND_DECLARATION,reference,Command Declaration Format,current,local,,,,,,core/commands;web;py,,,,,2026-11-25,,specs/reference/COMMAND_DECLARATION.md
-CONFORMANCE_TERMS,reference,Conformance Terms,current,local,,,,,,docs,,,,,2026-09-02,,specs/reference/CONFORMANCE_TERMS.md
+CONFORMANCE_TERMS,reference,Conformance Terms,overdue,local,,,,,,docs,,,,,2026-09-02,,specs/reference/CONFORMANCE_TERMS.md
 DEPENDENCIES_STATUS,reference,Status::Dependencies Specification,current,local,,,,,,core/assets,,,,,2026-11-17,,specs/reference/DEPENDENCIES_STATUS.md
 ENVIRONMENT_CONFIG,reference,Environment Configuration,current,local,,,,,,core/context;core/store;core/assets,,,,,2026-11-09,,specs/reference/ENVIRONMENT_CONFIG.md
 IMAGE_COMMAND_LIBRARY,reference,Image Command Library Specification,current,local,,,,,,lib/image,,,,,2026-11-03,,specs/reference/IMAGE_COMMAND_LIBRARY.md
