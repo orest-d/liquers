@@ -63,6 +63,7 @@ walkthrough
 | R16 | The architecture supports thin and thick clients and lets an application choose per data type and use case. The standard web client is "reasonably thick" and under 5 MB: records yes, polars no | Orest 2026-11-23 |
 | R17 | Resizable horizontal and vertical layouts and a docking layout are part of the standard set, in every frontend, with the sizes and the arrangement saved and restored. A custom layout can be defined without changing the core (§10.10) | Orest 2026-11-25, from the DPL project |
 | R18 | Modal and popup windows are supported, with more than one level of modality. The number of instances of a window type can be limited, for example at most one "New file" window on the screen (§10.11) | Orest 2026-11-25 |
+| R19 | Context actions are supported on keys and on recipe-tree nodes: the user points at one and picks from the actions that apply, for example in a popup menu. The context reaches the action's query or pipeline as a prefix (a key, with an optional key directive such as `-R-cwd`), through a prefix command, or by filling in a supplied command or pipeline (§19.1) | Orest 2026-12-20 |
 
 ## 2. Answer in short
 
@@ -1623,6 +1624,98 @@ input map (core): keymap, MIDI map, gestures   ── runs where the device is
 - Text input stays native: a text field is the toolkit's own (the browser's `<input>`, egui's
   `TextEdit`), so IME, spell-check and accessibility work.
 
+### 19.1 Context actions (noted 2026-12-20)
+
+Requirement R19, a note from Orest (2026-12-20). Not designed yet; this section records what was
+asked and what the design has to cover.
+
+**What is asked.** The user points at something, a key or a node, and picks one of the actions
+that apply to it. A **context action** is a query or a pipeline run with that thing as its
+**context**. Several context actions are usually offered together, for example as a popup menu,
+and a menu may hold actions of different kinds side by side. Both keys and nodes are supported
+as contexts:
+
+- **A key**: a store entry or a resource, for example a row of a store browser, a file in a
+  folder listing, an asset in an asset list, or the key a viewer is showing.
+- **A node** of a recipe tree (`reference/RECIPE_TREES.md`): a recipe or a stored file of one
+  folder, named by its bare name (`wheel` for `wheel.glb`). The context of a node is its folder,
+  which is the working directory, together with its name.
+
+"Node" is read here as a recipe-tree node, the sense the rest of the specs give it. A node of the
+UI tree (an element, §10) may want the same mechanism; whether it does is a question below.
+
+**Three ways the context reaches the action.** An action declares which one it uses. The
+examples use `open_editor` and `context_key` as stand-ins for commands that do not exist; each
+query was checked with `liquers-validate` and plans as shown.
+
+1. **As a prefix.** The context is written in front of the action's query, as a resource segment
+   whose header carries the key directive the action needs:
+
+   | Context | Action | Composed query | The action receives |
+   |---|---|---|---|
+   | key `data/sales.csv` | `ns-pl/from_csv/head` | `-R/data/sales.csv/-/ns-pl/from_csv/head` | the value at the key |
+   | key `data/sales.csv` | `open_editor` | `-R-key/data/sales.csv/-/open_editor` | the key itself, nothing is read |
+   | key `data/sales.csv` | `-R/./sales.csv/-/ns-pl/from_csv` | `-R-cwd/data/-R/./sales.csv/-/ns-pl/from_csv` | the key's folder as the working directory |
+   | node `wheel` in `scenes/car` | `open_editor` | `-R-recipe/scenes/car/wheel.glb/-/open_editor` | the node's recipe |
+   | node `wheel` in `scenes/car` | `open_editor` | `-R-cwd/scenes/car/-R-key/./wheel.glb/-/open_editor` | the node's key, relative to its folder |
+
+   The directive is part of the action, not of the context: the same key may be offered to one
+   action as a value (`-R/`) and to another as a key (`-R-key/`). A prefix is the simplest form
+   and needs nothing from the action but a query that is valid after a resource segment.
+
+2. **Through a prefix command.** A command at the head of the action receives the context as an
+   argument and turns it into the state, or into the working directory, for the rest of the
+   query: `-R-cwd/scenes/car/-/context_key-wheel/…`. This fits a context that is not a single key,
+   such as a node, which needs its folder and its name, or several selected keys. A Node argument
+   (`ArgumentType::Node`, form `resource`, `key` or `recipe`) already gives a command a node of
+   the working folder, so a node context may need no new command at all.
+
+3. **By filling in a supplied command or pipeline.** The action is a command or a pipeline with
+   a hole, and the context is put into it: an argument of a command (a `Key` argument, a Node
+   argument), or a `{placeholder: context}` source in a pipeline (`reference/PIPELINES.md` §1),
+   for example `{action: attach, arguments: {part: {placeholder: context}}}`. This is the form for
+   an action that takes the context somewhere other than at its head.
+
+**What the design has to cover.**
+
+- **Declaring an action**: its label, icon, description, keyboard shortcut, the context kinds it
+  accepts (key, node, or both), how the context is passed (one of the three forms above), and
+  which contexts it applies to (by extension, value type, data format, status, store capability,
+  realm). An action that applies but cannot run now is shown disabled, with the reason.
+- **Where actions come from**: built in (the recipe panel's View, Metadata, Edit, Evaluate,
+  Rename, Duplicate, Delete… of `reference/UI_INTERFACE_FSD.md` are the first example), declared
+  by an application in its `UISpec`, contributed by commands (a command whose first argument or
+  state takes a key or a node could declare itself a context action), and chosen by the type of
+  the value, which ties this to the viewer and editor extension
+  ([presentation-extension](./presentation-extension.md)) and to command specialization by input
+  type.
+- **Presentation**: a popup menu (a non-blocking `Overlay`, §10.11) opened by right-click in egui,
+  by the context-menu event or a row's `⋯` button in the page, by long press on touch, and by a key
+  in a terminal; groups, separators and submenus; a default action for double-click and Enter.
+  Menus, palettes and the keymap list the same actions (§19): the command palette, opened on a
+  context, offers that context's actions.
+- **Where the result goes**: into the element that offered the menu, into a new view (a tab, a
+  window), or nowhere, for an action that only has an effect (rename, delete). Today's
+  `UiAction::Query` binds a query to the element that owns the control; a context action needs at
+  least that, plus a target.
+- **Safety**: an action that deletes or overwrites asks for confirmation; the composed query is a
+  query like any other, so it can be shown, validated before it runs and refused by the realm.
+- **Split mode**: the action list is data, so a client part shows the menu without a round trip;
+  the composed query runs where queries run (§16). Whether applicability is decided in the client
+  (from metadata it already has) or asked from the server is open.
+
+**Questions for Orest.**
+
+- **CA-1.** Is "node" meant as a recipe-tree node, as read here? Should a node of the UI tree (an
+  element, with its handle) also be a context, so that an element's own popup menu is the same
+  mechanism?
+- **CA-2.** Several selected keys or nodes as one context (delete five files): in scope, and is a
+  prefix command the form for it?
+- **CA-3.** May a command declare itself a context action in its registration (a hint such as
+  `hint context: "key"`), or are context actions always declared by the UI or the application?
+- **CA-4.** Is the action's query composed in the client and sent as a query, or sent as
+  "action X on context Y" and composed on the server, where the realm and the registry are known?
+
 ## 20. Persistence and addresses
 
 The old UI had two mechanisms that were never reconciled: create a view from an application
@@ -1894,6 +1987,9 @@ Raised by spike S1 (findings §8), to be decided before D1's architecture:
 
 - **Windows** (§10.11, R18): levels of modality and instance limits are noted as requirements and
   are not designed.
+
+- **Context actions** (§19.1, R19): noted as a requirement, not designed; its questions CA-1 to
+  CA-4 are in §19.1.
 
 For the spikes and the sub-designs, not blocking approval:
 
