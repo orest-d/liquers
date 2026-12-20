@@ -8,10 +8,10 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 279
+Total rows: 280
 - P1: 1
 - P2: 69
-- P3: 209
+- P3: 210
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -285,6 +285,7 @@ Total rows: 279
 | [`NO-SQL-ENGINE-IN-WASM-BUILDS`](issues/NO-SQL-ENGINE-IN-WASM-BUILDS.md) | feature | SQL over records is unavailable in wasm builds, where polars does not build | draft |  |  | P3 | L | records;lib/commands;web |  | 2026-10-21 |
 | [`PY-WEB-SERVER-CANNOT-TAKE-PYTHON-HANDLERS`](issues/PY-WEB-SERVER-CANNOT-TAKE-PYTHON-HANDLERS.md) | feature | A Liquers server started from Python cannot route a request to a Python handler or middleware | draft |  |  | P3 | L | py;axum |  | 2026-11-06 |
 | [`RECIPE-TREE-CANNOT-BE-EXPORTED-AS-AN-ARCHIVE`](issues/RECIPE-TREE-CANNOT-BE-EXPORTED-AS-AN-ARCHIVE.md) | feature | A recipe tree cannot be exported with its source data as one archive, or imported elsewhere | draft |  |  | P3 | L | core/store;core/assets |  | 2026-11-22 |
+| [`STORE-NATIVE-VERSIONS-NOT-SUPPORTED`](issues/STORE-NATIVE-VERSIONS-NOT-SUPPORTED.md) | feature | A store that keeps versions of its data, such as git, cannot be asked for one, and its own version is not used | draft |  |  | P3 | L | core/store;core/query;store/backends;core/assets |  | 2026-12-20 |
 | [`UI-EVENTS-HAVE-NO-POINTER-DRAG-OR-CHANGE-KINDS`](issues/UI-EVENTS-HAVE-NO-POINTER-DRAG-OR-CHANGE-KINDS.md) | feature | UI events cannot express field changes, focus, drag-and-drop or pointer input | draft |  |  | P3 | L | lib/ui | [phase1](design/ui-events/phase1-high-level-design.md)  [phase2](design/ui-events/phase2-architecture.md)  [phase3](design/ui-events/phase3-examples.md)  [phase4](design/ui-events/phase4-implementation.md)  | 2026-10-30 |
 | [`VALUE-ACCESSOR-CANNOT-LOCK`](issues/VALUE-ACCESSOR-CANNOT-LOCK.md) | feature | An asset or value accessor cannot be locked against other writers | draft |  |  | P3 | L | core/assets;core/context |  | 2026-11-15 |
 | [`WEB-CANCELLATION-INERT`](issues/WEB-CANCELLATION-INERT.md) | issue | Web cancellation surface exists but does nothing | accepted |  |  | P3 | L | core/assets;web |  | 2026-08-08 |
