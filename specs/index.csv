@@ -305,6 +305,7 @@ NO-SQL-QUERY-CAPABILITY-OVER-STORED-AND-DERIVED-DATA,feature,No SQL query capabi
 NO-TEMPLATE-EDITOR-UI,feature,Templates and queries have no editor with highlighting and diagnostics,draft,local,,needs-decision,not-eligible,P3,L,lib/ui;lib/egui,,,,template-editor-ui,,2026-10-13,specs/issues/NO-TEMPLATE-EDITOR-UI.md
 NO-WRITE-PATH-FROM-RECORDS-INTO-A-RELATIONAL-DATABASE,feature,"Records cannot be written into a relational database (no INSERT, UPDATE, DELETE or transactions)",draft,local,,phase2-blocked,not-eligible,P3,XL,records;lib/commands;store/backends,,,,relational-database-writes,,2026-10-21,specs/issues/NO-WRITE-PATH-FROM-RECORDS-INTO-A-RELATIONAL-DATABASE.md
 NODE-ARGUMENT-CANNOT-PASS-A-RECIPE,feature,A Node argument cannot pass a node's recipe,closed,local,,ready,not-eligible,P3,S,core/commands;macro;core/assets,,,,node-argument-recipe-form,,2026-11-25,specs/issues/NODE-ARGUMENT-CANNOT-PASS-A-RECIPE.md
+NODE-RECIPE-DECLARES-THE-NODE-FORMAT,issue,"A computed .node node is serialized in the format ""node"" and so is never stored",closed,local,,,,P2,S,core/assets,,,,,,2026-12-20,specs/issues/NODE-RECIPE-DECLARES-THE-NODE-FORMAT.md
 NULL-CELL-READS-AS-THE-TEXT-NONE,issue,"A null record cell read as optional text gives Some(""None"") instead of None",closed,local,,ready,not-eligible,P3,S,lib/value;records,,,,null-cell-string-option,,2026-09-27,specs/issues/NULL-CELL-READS-AS-THE-TEXT-NONE.md
 OPENDAL-LOCALFS-TEST-SILENT-ON-WRONG-VALUE-TYPE,issue,test_opendal_localfs passes even if -R-dir/src does not return AssetInfo,closed,local,,covered,not-eligible,P3,S,store/backends,,,,opendal-localfs-assetinfo-test,,2026-08-26,specs/issues/OPENDAL-LOCALFS-TEST-SILENT-ON-WRONG-VALUE-TYPE.md
 OPENSSL-BUILD-REQUIREMENT-IS-STALE,issue,The build documents a system OpenSSL requirement that nothing in the workspace links,closed,local,,,,P3,S,build;docs,,,,,,2026-11-01,specs/issues/OPENSSL-BUILD-REQUIREMENT-IS-STALE.md
@@ -1137,7 +1138,7 @@ POSITIONING,reference,Positioning and Marketing Plan (draft),current,local,,,,,,
 PROJECT_OVERVIEW,reference,Liquers Project Overview,current,local,,,,,,core/query;core/plan;core/assets;core/store;core/value,,,,,2026-11-04,,specs/reference/PROJECT_OVERVIEW.md
 PYTHON_INTEGRATION,reference,Python Integration,current,local,,,,,,py;core/value;core/error;lib/value;core/store;store/config;core/assets;lib/ui;lib/egui,,,,,2026-11-16,,specs/reference/PYTHON_INTEGRATION.md
 REALMS,reference,Realms,current,local,,,,,,core/plan;core/commands;store/config,,,,,2026-11-04,,specs/reference/REALMS.md
-RECIPE_TREES,reference,Recipe Trees,current,local,,,,,,core/assets;core/plan;core/commands;core/validate,,,,,2026-12-17,,specs/reference/RECIPE_TREES.md
+RECIPE_TREES,reference,Recipe Trees,current,local,,,,,,core/assets;core/plan;core/commands;core/validate,,,,,2026-12-20,,specs/reference/RECIPE_TREES.md
 RECIPES_AND_PLANS,reference,Recipes and Plans Reference,current,local,,,,,,core/plan;core/query;core/assets;core/context,,,,,2026-11-25,,specs/reference/RECIPES_AND_PLANS.md
 RECORD_STREAMS,reference,Record Streams,current,local,,,,,,records;lib/value;lib/commands;web,,,,,2026-11-03,,specs/reference/RECORD_STREAMS.md
 REGISTER_COMMAND_FSD,reference,register_command! Macro Functional Specification,current,local,,,,,,macro;core/commands,,,,,2026-12-14,,specs/reference/REGISTER_COMMAND_FSD.md
