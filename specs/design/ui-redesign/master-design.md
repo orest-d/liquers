@@ -1632,8 +1632,7 @@ asked and what the design has to cover.
 **What is asked.** The user points at something, a key or a node, and picks one of the actions
 that apply to it. A **context action** is a query or a pipeline run with that thing as its
 **context**. Several context actions are usually offered together, for example as a popup menu,
-and a menu may hold actions of different kinds side by side. Both keys and nodes are supported
-as contexts:
+and a menu may hold actions of different kinds side by side. A context is one of:
 
 - **A key**: a store entry or a resource, for example a row of a store browser, a file in a
   folder listing, an asset in an asset list, or the key a viewer is showing.
