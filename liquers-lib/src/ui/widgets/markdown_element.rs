@@ -176,8 +176,12 @@ impl UIElement for MarkdownElement {
 
     #[cfg(feature = "webui")]
     fn render_web(&self, _app_state: &dyn AppState) -> String {
-        // pulldown-cmark converts markdown → HTML, escaping text content itself.
-        let parser = pulldown_cmark::Parser::new(&self.markdown_text);
+        // pulldown-cmark converts markdown → HTML, escaping text content itself. Tables and
+        // strikethrough are on, as in egui_commonmark, so both front ends show the same Markdown
+        // (`commands_doc` writes its argument lists as tables).
+        let options =
+            pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH;
+        let parser = pulldown_cmark::Parser::new_ext(&self.markdown_text, options);
         let mut body = String::new();
         pulldown_cmark::html::push_html(&mut body, parser);
         format!(
@@ -365,6 +369,19 @@ mod tests {
         // markdown_text is persistent
         let value = restored.get_value().expect("value preserved");
         assert_eq!(value.try_into_string().expect("string"), "# Title\n\nBody");
+    }
+
+    #[cfg(feature = "webui")]
+    #[test]
+    fn test_render_web_draws_tables() {
+        let elem = MarkdownElement::new(
+            "T".to_string(),
+            "| a | b |\n|---|---|\n| 1 | ~~2~~ |\n".to_string(),
+        );
+        let html = elem.render_web(&crate::ui::app_state::DirectAppState::new());
+        assert!(html.contains("<table>"), "{html}");
+        assert!(html.contains("<td>1</td>"), "{html}");
+        assert!(html.contains("<del>2</del>"), "{html}");
     }
 
     #[test]
