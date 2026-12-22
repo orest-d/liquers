@@ -3,8 +3,7 @@ id: CANCEL-SUPERSEDED-EVALUATIONS
 kind: design
 title: A keyed asset's run that goes stale is cancelled or detached, by policy
 workflow: liquers-project
-status: in_review
-phase: documentation
+status: complete
 area: [core/assets]
 issues: [SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED, CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED]
 merged: 2026-12-22
