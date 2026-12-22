@@ -8,13 +8,14 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 280
-- P1: 1
+Total rows: 281
+- P1: 2
 - P2: 69
 - P3: 210
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [`SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED`](issues/SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED.md) | issue | An evaluation whose result nobody will use any more is never cancelled, so newer results wait for it | draft |  |  | P1 | L | lib/ui;core/assets | [phase1](design/cancel-superseded-evaluations/phase1-high-level-design.md)  [phase2](design/cancel-superseded-evaluations/phase2-architecture.md)  [phase3](design/cancel-superseded-evaluations/phase3-examples.md)  [phase4](design/cancel-superseded-evaluations/phase4-implementation.md)  [phase5](design/cancel-superseded-evaluations/phase5-documentation.md)  | 2026-12-22 |
 | [`UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE`](issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md) | feature | The UI is one module of liquers-lib with one element trait for every technique and no client-server protocol | draft |  |  | P1 | XL | lib/ui;web;axum | [idea](design/ui-redesign/idea-map.md)  [plan.md](design/ui-redesign/plan.md)  | 2026-11-17 |
 | [`YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT`](issues/YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT.md) | issue | A plain .yaml schema file cannot be linked into to_record's schema argument | draft | needs-decision | not-eligible | P2 | S | records;lib/value | [design](design/schema-argument-structured-link/DESIGN.md) | 2026-10-20 |
 | [`MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE`](issues/MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE.md) | issue | register_command! with the value state keyword does not compile outside liquers-core | draft |  |  | P2 | S | macro |  | 2026-11-10 |
