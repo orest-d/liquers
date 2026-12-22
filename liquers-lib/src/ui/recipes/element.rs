@@ -84,6 +84,10 @@ pub struct RecipesElement {
     /// What a row click runs instead of the recipe form (design `recipes-editor-open-action`).
     #[serde(default)]
     open_command: Option<OpenCommand>,
+    /// What the row menu's View runs on the node before showing it (design
+    /// `recipes-editor-view-command`); none shows the node's value as it is.
+    #[serde(default)]
+    view_command: Option<OpenCommand>,
     /// The form recipes are written in (design `editor-query-form`); `keep` when absent.
     #[serde(default)]
     stored_form: StoredForm,
@@ -109,6 +113,7 @@ impl RecipesElement {
             view: RecipesView::Outline,
             continuous: true,
             open_command: None,
+            view_command: None,
             stored_form: StoredForm::Keep,
             state: None,
             bound: false,
@@ -150,6 +155,24 @@ impl RecipesElement {
     /// What a row click runs, if not the recipe form.
     pub fn open_command(&self) -> Option<&OpenCommand> {
         self.open_command.as_ref()
+    }
+
+    /// The row menu's View runs `ns-<namespace>/<name>` on the node's value and shows its result,
+    /// `-R/<key>/-/ns-<namespace>/<name>/q/ns-lui/add-child`, instead of showing the value as it
+    /// is (builder style; design `recipes-editor-view-command`). An application whose values need
+    /// a command to be drawn, such as a 3D view of a mesh, names that command here.
+    pub fn with_view_command(mut self, namespace: impl Into<String>, name: impl Into<String>) -> Self {
+        let command = OpenCommand::new(namespace, name);
+        if let Some(state) = self.state.take() {
+            self.state = Some(state.with_view_command(Some(command.clone())));
+        }
+        self.view_command = Some(command);
+        self
+    }
+
+    /// What the row menu's View runs on the node, if anything.
+    pub fn view_command(&self) -> Option<&OpenCommand> {
+        self.view_command.as_ref()
     }
 
     /// Writes recipes in `form` from their next edit (builder style; design `editor-query-form`).
@@ -198,6 +221,7 @@ impl RecipesElement {
                         .with_display(self.label, self.view)
                         .with_continuous(self.continuous)
                         .with_open_command(self.open_command.clone())
+                        .with_view_command(self.view_command.clone())
                         .with_stored_form(self.stored_form),
                 );
             }

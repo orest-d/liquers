@@ -865,3 +865,44 @@ fn override_turns_a_pipeline_recipe_back_into_a_query() {
     assert!(form.form_note().is_some());
     assert_eq!(form.query_editor().tree().text, "-R/data/x.csv/-/head/head/a.csv");
 }
+
+// Design `recipes-editor-view-command`.
+
+/// AC-1: with no view command, View shows the node's value as it is.
+#[test]
+fn view_without_view_command_shows_the_value() {
+    let mut state = panel(FLAT);
+    match state.apply(RecipesCommand::View("a.csv".into())).expect("view") {
+        RecipesEffect::Submit(query) => assert_eq!(query, "-R/scenes/car/a.csv/-/ns-lui/add-child"),
+        other => panic!("expected a submit, got {other:?}"),
+    }
+}
+
+/// AC-2: with a view command, View runs it on the node's value and shows the result.
+#[test]
+fn view_with_view_command_runs_it_on_the_value() {
+    let mut state = RecipesState::new(registry())
+        .with_folder(Some("scenes/car".into()))
+        .with_view_command(Some(OpenCommand::new("dpl", "view")));
+    state.on_snapshot(&Value::from(FLAT), Some(fp(1))).expect("snapshot");
+    let expected = "-R/scenes/car/a.csv/-/ns-dpl/view/q/ns-lui/add-child";
+    match state.apply(RecipesCommand::View("a.csv".into())).expect("view") {
+        RecipesEffect::Submit(query) => assert_eq!(query, expected),
+        other => panic!("expected a submit, got {other:?}"),
+    }
+    assert!(liquers_core::parse::parse_query(expected).is_ok());
+}
+
+/// AC-3: the view command is saved with the element; an element saved before loads with none.
+#[test]
+fn view_command_survives_serialization() {
+    let element = RecipesElement::new("Recipes", crate::ui::editor::EditorBinding::Memory(String::new()))
+        .with_view_command("dpl", "view");
+    let json = serde_json::to_string(&element).expect("serialize");
+    let loaded: RecipesElement = serde_json::from_str(&json).expect("deserialize");
+    assert_eq!(loaded.view_command(), Some(&OpenCommand::new("dpl", "view")));
+    let mut old: serde_json::Value = serde_json::from_str(&json).expect("json");
+    old.as_object_mut().expect("object").remove("view_command");
+    let loaded: RecipesElement = serde_json::from_value(old).expect("old form");
+    assert_eq!(loaded.view_command(), None);
+}

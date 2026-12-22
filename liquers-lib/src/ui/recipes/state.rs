@@ -52,6 +52,12 @@ impl OpenCommand {
     pub fn query(&self, key: &str) -> String {
         format!("-R-key/{key}/-/ns-{}/{}", self.namespace, self.name)
     }
+
+    /// The query running the command on the value of the node with key text `key` (the row
+    /// menu's View with a view command; design `recipes-editor-view-command`).
+    pub fn value_query(&self, key: &str) -> String {
+        format!("-R/{key}/-/ns-{}/{}", self.namespace, self.name)
+    }
 }
 
 /// An edit or action of the recipes panel, from a renderer.
@@ -176,6 +182,7 @@ pub struct RecipesState {
     write_error: Option<String>,
     /// What a click on a row runs, when not the recipe form.
     open_command: Option<OpenCommand>,
+    view_command: Option<OpenCommand>,
     /// The row last clicked while there is an open command, drawn selected.
     selected: Option<String>,
     /// The form recipes are written in (design `editor-query-form`).
@@ -227,6 +234,7 @@ impl RecipesState {
             message: None,
             write_error: None,
             open_command: None,
+            view_command: None,
             selected: None,
             stored_form: StoredForm::Keep,
         }
@@ -252,6 +260,13 @@ impl RecipesState {
         self
     }
 
+    /// The command the row menu's View runs on the node's value before showing it (builder
+    /// style; design `recipes-editor-view-command`).
+    pub fn with_view_command(mut self, view_command: Option<OpenCommand>) -> Self {
+        self.view_command = view_command;
+        self
+    }
+
     /// Writes recipes in `form` from their next edit (builder style; design `editor-query-form`).
     pub fn with_stored_form(mut self, form: StoredForm) -> Self {
         self.set_stored_form(form);
@@ -273,6 +288,11 @@ impl RecipesState {
     /// The command a row click runs, if not the recipe form.
     pub fn open_command(&self) -> Option<&OpenCommand> {
         self.open_command.as_ref()
+    }
+
+    /// What the row menu's View runs on the node, if anything.
+    pub fn view_command(&self) -> Option<&OpenCommand> {
+        self.view_command.as_ref()
     }
 
     /// Whether the row of `file` is drawn selected: its recipe window is open, or it is the row
@@ -903,7 +923,11 @@ impl RecipesState {
                 self.edit(|e| e.set_result(file.as_deref()).map(|_| ()))
             }
             RecipesCommand::View(filename) => {
-                Ok(RecipesEffect::Submit(format!("-R/{}/-/ns-lui/add-child", self.key(&filename)?)))
+                let key = self.key(&filename)?;
+                Ok(RecipesEffect::Submit(match &self.view_command {
+                    Some(command) => format!("{}/q/ns-lui/add-child", command.value_query(&key)),
+                    None => format!("-R/{key}/-/ns-lui/add-child"),
+                }))
             }
             RecipesCommand::Metadata(filename) => {
                 Ok(RecipesEffect::Submit(format!("-R-meta/{}/-/ns-lui/add-child", self.key(&filename)?)))
