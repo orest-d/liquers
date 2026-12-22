@@ -6,7 +6,8 @@ workflow: liquers-project
 status: in_review
 phase: high-level
 area: [core/assets]
-issues: [SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED]
+issues: [SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED, CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED]
+merged: 2026-12-22
 affects_docs: [specs/reference/ASSETS.md, specs/reference/ASSET_LIFECYCLE.md, specs/reference/DEPENDENCIES_STATUS.md, specs/guides/COMMAND_DESIGN_GUIDE.md]
 created: 2026-12-22
 ---

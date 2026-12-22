@@ -374,7 +374,6 @@ deliberately folded behind a broader line.
 - design `build-sysinfo-rustc-compatibility`
 - design `cancel-point-of-no-return`
 - design `cancel-superseded-evaluations`
-- design `cascade-marks-in-flight-dependent-stale`
 - design `central-storage-model`
 - design `column-mut-zero-copy-validity`
 - design `column-slice-shared-buffers`

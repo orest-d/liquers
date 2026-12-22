@@ -6,7 +6,7 @@ status: draft
 priority: P2
 complexity: M
 area: [core/assets]
-design: cascade-marks-in-flight-dependent-stale
+design: cancel-superseded-evaluations
 created: 2026-10-21
 github:
 ---

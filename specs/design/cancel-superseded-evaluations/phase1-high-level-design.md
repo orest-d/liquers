@@ -55,8 +55,8 @@ Should be, with the default cancel time window of 10 s:
   recipe and inputs, and the old run is handled by the stale-run policy (AC-2 to AC-5)
 - **AC-2** Not started yet
   WHEN the stale asset is `None`, `Recipe` or `Submitted`
-  THEN it is not run with the old recipe: it is dropped from the queue (or re-planned) and the
-  current recipe is used
+  THEN it is always cancelled and removed from the queue, whatever the window: it would only
+  produce an expired result. The next `get` starts a run with the current recipe
 - **AC-3** Young run is cancelled
   WHEN the stale run started (`JobStarted`) less than the cancel time window ago
   THEN it is cancelled (`Cancelled`, `asset-cancellation-outcome`) and its job slot is freed as soon
@@ -77,14 +77,22 @@ Should be, with the default cancel time window of 10 s:
 - **AC-7** An expired run never replaces a valid result
   WHEN a detached run finishes, at any time
   THEN neither the store nor the manager's map entry for `K` changes
-- **AC-8** Configurable window
-  WHEN the environment configuration sets the cancel time window (default 10 s; `0` = always
-  detach, never cancel) and a recipe sets its own
-  THEN the recipe's value applies to its key, otherwise the environment's
+- **AC-8** Configurable window, owned by the asset manager
+  WHEN the environment configuration sets the asset manager's cancel time window
+  (`AssetManagerOptions`, next to `job_capacity`; default 10 s; `0` = always detach, never cancel)
+  THEN the policy uses it for every key; a recipe cannot override it
 - **AC-9** Both managers
   WHEN AC-1 to AC-7 run under the inline (`ImmediateEnvironment`) manager
   THEN the same outcome; a run there has no queue, so AC-2 does not arise
-- **AC-10** Commands that do not poll
+- **AC-10** A cascade reaches a running dependent (folded in from
+  `cascade-marks-in-flight-dependent-stale`)
+  WHEN an expiry cascade (a new version of an input, an explicit `expire`, a deadline, `remove`, or
+  a transitive cascade that changes no version) reaches a keyed dependent that is in flight,
+  through a dependency its run has recorded
+  THEN the same as AC-1 (subject to open question 1); through a dependency the run never recorded,
+  nothing happens and the run finishes `Ready`; a `Ready` or `Override` dependent is expired with a
+  `Cascaded` reason, as today
+- **AC-11** Commands that do not poll
   WHEN a cancelled command never polls `Context::is_cancelled`
   THEN it runs to the end and its result is discarded, as today; `COMMAND_DESIGN_GUIDE.md` says
   that such a command holds a job slot that a current result waits for
@@ -106,15 +114,14 @@ Non-goals:
   asset, applies the stale-run policy instead of being refused (AC-1); a per-key record of the
   detached run (AC-4 to AC-7); `get` and finalization honour it.
 - **Recipes (`liquers-core/src/recipes.rs`)**: `register_recipe_version` stays the single place
-  a recipe change enters the graph; `Recipe` gains an optional cancel time window (AC-8).
-- **Configuration (`environment_builder.rs`, `AssetManagerOptions`)**: the environment's window,
+  a recipe change enters the graph; no recipe field is added.
+- **Configuration (`environment_builder.rs`, `AssetManagerOptions`)**: the asset manager's window,
   reachable from the configuration document like `job_capacity` (AC-8).
 - **Commands**: no signature change.
 
 ## Crate Placement
 
-`liquers-core` only. `liquers-lib`, `liquers-py` and DPL pick the behaviour up unchanged; a
-`recipes.yaml` may set the new field.
+`liquers-core` only. `liquers-lib`, `liquers-py` and DPL pick the behaviour up unchanged.
 
 ## Language Integration
 
@@ -126,8 +133,7 @@ not needed, it uses the inline manager and gets AC-9 unchanged. Integration guid
 
 - Reference: `specs/reference/ASSETS.md` (stale-run policy, detached runs, at most two runs per
   key), `specs/reference/ASSET_LIFECYCLE.md` (a running asset can now leave the map),
-  `specs/reference/DEPENDENCIES_STATUS.md` (a cascade to a running dependent), the recipe field in
-  the recipe reference, and the configuration reference for the window
+  `specs/reference/DEPENDENCIES_STATUS.md` (a cascade to a running dependent), and the configuration reference for the window
 - Guide: `specs/guides/COMMAND_DESIGN_GUIDE.md` (why a long command polls for cancellation)
 - API docs: `liquers-core/src/assets.rs`, `liquers-core/src/environment_builder.rs`
 - User guides: rust `07-assets.md` (cancellation, stale runs); python and web: the configuration
@@ -135,31 +141,30 @@ not needed, it uses the inline manager and gets AC-9 unchanged. Integration guid
 
 ## Open Questions
 
-1. **Inputs as well as recipes.** Recommended: apply the policy to any expiry that reaches a running
-   keyed asset through something its run read (a changed recipe version is one such dependency),
-   so one rule covers recipe edits and input edits. Alternative: recipe changes only; an input
-   change keeps today's "finish, then expire" (`cascade-marks-in-flight-dependent-stale`).
-2. **Relation to `cascade-marks-in-flight-dependent-stale`.** That design marks a running
-   dependent stale so that it finishes `Expired`. Recommended: fold it into this design (its mark
-   becomes the trigger for the policy, its AC-3 "only a dependency the run recorded" is kept) and
-   close it as superseded. Alternative: implement it first and build this on top.
-3. **Window per recipe.** Recommended: an optional field on `Recipe`, overriding the environment's
-   value (AC-8). Alternative: environment only.
-4. **When the window counts from.** Recommended: from `JobStarted`; a job still waiting in the
-   queue counts as not started (AC-2).
-5. **A stuck detached run.** AC-5 keeps the detached run, which can be stuck (a network wait), so
-   every later change cancels the newer run instead. Recommended: accept it for now; AC-6 ends the
-   detached run once any current run finishes, and a run that never finishes is a timeout matter
-   (`environment-orderly-shutdown`, command timeouts). Alternative: a detached run older than some
-   limit is cancelled in favour of the newer one.
+1. **Inputs as well as recipes.** Orest's first answer (2026-12-22): only when the change of an
+   input causes a change of the recipe. But core does know about inputs without a recipe change:
+   the dependency manager records every dependency a keyed run reads (`DependencyRecord`), and
+   `set` / `set_state` / `expire` of an input key cascades to its dependents
+   (`expire_dependencies_result`), as it already does for a finished dependent; folding in
+   `cascade-marks-in-flight-dependent-stale` (AC-10) is exactly that case. Recommended: one policy
+   for both (AC-10 as written). Alternative: the policy for recipe changes only, and an input change
+   keeps the folded design's outcome (the run finishes, `Expired`, unmapped only when it ends).
+
+Decided by Orest, 2026-12-22:
+
+- **Fold in `cascade-marks-in-flight-dependent-stale`**: done (AC-10); that design is superseded.
+- **Window**: environment configuration only, owned by the asset manager (AC-8).
+- **The window counts from the start of the run**; a job that has not started is always cancelled
+  and removed from the queue (AC-2).
+- **A stuck detached run** keeps the newer stale runs from finishing (AC-5): an accepted limitation
+  for now, filed as `A-STUCK-DETACHED-RUN-BLOCKS-NEWER-STALE-RUNS`.
 
 ## Design Dependencies
 
 - `asset-cancellation-outcome`, `cancel-point-of-no-return` (complete): reused unchanged.
 - `runtime-dependency-record-superseded-check` (complete): its finalization check stays as the
   safety net for a change that arrives during finalization.
-- `cascade-marks-in-flight-dependent-stale` (in review): **overlaps** (same change site,
-  `expire_dependencies_result`); open question 2.
+- `cascade-marks-in-flight-dependent-stale`: **merged** into this design (AC-10), now superseded.
 - `set_binary`'s replacement of an in-flight asset (`cancel_for_replacement`, `Removed`): the
   model for detaching (unmap, close the metadata saver).
 - `environment-orderly-shutdown` (in review): independent; Quit is not part of this design.

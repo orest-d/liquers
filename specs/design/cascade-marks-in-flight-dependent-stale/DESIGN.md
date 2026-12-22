@@ -3,15 +3,18 @@ id: CASCADE-MARKS-IN-FLIGHT-DEPENDENT-STALE
 kind: design
 title: An expiry cascade that reaches a running dependent marks it stale instead of being dropped
 form: compact
-status: in_review
-phase: implementation
-readiness: needs-decision
-autofix: not-eligible
+status: superseded
+superseded_by: cancel-superseded-evaluations
 area: [core/assets]
 issues: [CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED]
 created: 2026-10-26
 ---
 # An expiry cascade that reaches a running dependent marks it stale instead of being dropped
+
+> **Superseded (2026-12-22)** by `cancel-superseded-evaluations`, which Orest decided to fold this
+> design into. Its acceptance criteria moved to that design's AC-10; the outcome of a stale run is
+> now the stale-run policy (cancel inside the cancel time window, otherwise detach and finish
+> `Expired`). The text below is kept as history.
 
 Bulk design (`specs/guides/autonomous_bulk_design.md`), 2026-10-26: Phases 1-4 written, not
 approved, nothing implemented.
