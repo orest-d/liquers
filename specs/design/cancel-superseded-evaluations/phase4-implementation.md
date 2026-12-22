@@ -15,7 +15,7 @@ preflight issue blocks.
 - [x] Step 3: supersession in the expiry cascade — 81c56e1
 - [x] Step 4: detached finalization, and cancelling the detached run on a valid result — 81c56e1
 - [x] Step 5: integration tests `stale_run_policy.rs` — 81c56e1
-- [x] Step 6: documentation (references, guides, module docs, user guides) — docs commit
+- [x] Step 6: documentation (references, guides, module docs, user guides) — 6921a72
 
 ## Implementation Steps
 
