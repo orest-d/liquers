@@ -129,7 +129,7 @@ It matches the status explicitly:
   - if `detached_runs()` is `None`, or the age is under the window, or `has(key)` (AC-5): cancel,
     with `cancel_for_replacement` + `notify_removed` (AC-3, AC-5);
   - otherwise: `detach_for_replacement` + `try_insert` + `notify_removed` (AC-4).
-- Every other status: `expire_from_cascade` as today (`mark_expired_status`).
+- Every other status: `mark_expired_status`, as `expire_without_cascade` does today.
 
 Non-keyed dependents in `expired.assets` that are running are only marked (they get the stale route
 at finalization), as the folded design specified. This design does not cancel them.
