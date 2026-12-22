@@ -3,7 +3,7 @@ title: UI Interface Specification
 kind: reference
 audience: internal
 area: [lib/ui]
-reviewed: 2026-12-07
+reviewed: 2026-12-22
 ---
 # UI Interface Specification
 
@@ -642,6 +642,14 @@ a node name as an argument (`-R-key/<folder>/-/ns-<namespace>/<command>-<name>`,
 `TreeEditor::resolve`): an empty name means the key is the node. The open command is serialized
 with the element.
 
+**View command.** The row menu's View (`RecipesCommand::View`, browser `rc:view:<file>`) submits
+`-R/<folder>/<file>/-/ns-lui/add-child`, which shows the node's value as it is. A host whose values
+need a command to be drawn names it with `RecipesElement::with_view_command(namespace, name)`
+(design `design/recipes-editor-view-command/`): View then submits
+`-R/<folder>/<file>/-/ns-<namespace>/<name>/q/ns-lui/add-child`, so the window shows the command's
+result (DPL: `view`, a 3D view of a mesh). The view command is serialized with the element; an
+element saved before it loads with none.
+
 **Stored form.** `lui/recipes_editor-<namespace>-<command>-<query_form>-<max_query_length>` and
 `lui/recipe_editor-<query_form>-<max_query_length>` (or `with_stored_form` on either element) set
 the [stored form](#editors) of every recipe form they open (design `design/editor-query-form/`);
@@ -1081,3 +1089,4 @@ Candidate universal operations identified across use cases:
 | 2026-12-06 | Editors: editor and preview panes (`SplitLayout`, `show_split`, `split_html`, `lq:split`, the editor's and the console's toggles and saved fields). That paragraph reviewed against the implementation. | `design/editor-preview-split/` |
 | 2026-11-26 | Recipe editors: the open command (`lui/recipes_editor` `namespace` / `command`, `RecipesCommand::Edit`, `rc:edit`, marked rows). That paragraph reviewed against the implementation. | `design/recipes-editor-open-action/` |
 | 2026-12-07 | `UIElement::fits_window_to_content`: a `windows` layout's egui window fits its content and is not resizable. | `issues/UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT.md` |
+| 2026-12-22 | Recipe editors: the view command (`RecipesElement::with_view_command`, the row menu's View). That paragraph reviewed against the implementation. | `design/recipes-editor-view-command/` |

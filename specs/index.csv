@@ -958,6 +958,7 @@ RECIPE-PROVIDER-LISTING-CONTRACT,design,"Recipe-provider listing contract — li
 RECIPE-PROVIDER-SELECTION,design,Selecting a recipe provider by name,complete,local,,,,P0,S,core/assets;web,,48,,recipe-provider-selection,,2026-08-29,specs/design/recipe-provider-selection/DESIGN.md
 RECIPE-TREE,design,"Self-contained recipe trees - a recipes folder as one checked, editable tree of assets",complete,local,,ready,not-eligible,P2,XL,core/assets;core/validate;core/commands;macro;lib/ui,,281,,recipe-tree,,2026-11-22,specs/design/recipe-tree/DESIGN.md
 RECIPES-EDITOR-OPEN-ACTION,design,Let a host choose what a click on a recipes-editor row does,approved,local,documentation,,,P2,S,lib/ui;lib/egui,,,,recipes-editor-open-action,,2026-11-26,specs/design/recipes-editor-open-action/DESIGN.md
+RECIPES-EDITOR-VIEW-COMMAND,design,Let a host choose what the recipes editor's View runs on a node,complete,local,,,,,,lib/ui,,,,recipes-editor-view-command,,2026-12-22,specs/design/recipes-editor-view-command/DESIGN.md
 RECIPES-EDITOR,design,"Recipe and recipes editors - a recipe form, a folder outline (list or tree), a dependencies view and a YAML view",complete,local,,,,P3,L,lib/ui;lib/egui;core/value;core/assets,,,,recipes-editor,,2026-11-24,specs/design/recipes-editor/DESIGN.md
 RECIPES-YAML-READ-ERRORS-PROPAGATE,design,"A recipes.yaml that exists but cannot be read is an error, not an empty recipe list",complete,local,,ready,eligible,P2,S,core/assets,,194,,recipes-yaml-read-errors-propagate,,2026-10-26,specs/design/recipes-yaml-read-errors-propagate/DESIGN.md
 RECORD-BATCH-PRIVATE-FIELDS,design,"RecordBatch keeps its validated fields private, and materialized batches carry no placeholder chunk id",in_review,local,implementation,needs-decision,not-eligible,P3,M,records,,,,record-batch-private-fields,,2026-10-21,specs/design/record-batch-private-fields/DESIGN.md
@@ -1147,7 +1148,7 @@ STORE_CONFIG_FSD,reference,Store Configuration Functional Specification,current,
 STORE_SEMANTICS,reference,Store Behavioural Semantics,current,local,,,,,,core/store;store/backends;web,,,,,2026-10-27,,specs/reference/STORE_SEMANTICS.md
 TEMPLATE_LANGUAGE,reference,Template Language,current,local,,,,,,core/query;lib/commands,,,,,2026-11-04,,specs/reference/TEMPLATE_LANGUAGE.md
 THEME,reference,UI Themes,current,local,,,,,,lib/ui;lib/egui,,,,,2026-11-24,,specs/reference/THEME.md
-UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-12-07,,specs/reference/UI_INTERFACE_FSD.md
+UI_INTERFACE_FSD,reference,UI Interface Specification,current,local,,,,,,lib/ui,,,,,2026-12-22,,specs/reference/UI_INTERFACE_FSD.md
 VALUE_ACCESSORS,reference,Value Accessors,current,local,,,,,,core/value;core/assets;core/query;lib/value;axum;py;web,,,,,2026-12-06,,specs/reference/VALUE_ACCESSORS.md
 VALUE_TYPE_SYSTEM,reference,Value Type System,current,local,,,,,,core/value;lib/value,,,,,2026-11-16,,specs/reference/VALUE_TYPE_SYSTEM.md
 VISION,reference,Liquers Vision and Strategy,current,local,,,,,,docs,,,,,2026-10-15,,specs/reference/VISION.md
