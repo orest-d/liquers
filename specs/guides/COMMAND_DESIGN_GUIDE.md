@@ -3,7 +3,7 @@ title: Command Design Guide
 kind: guide
 audience: internal
 area: [core/commands]
-reviewed: 2026-11-04
+reviewed: 2026-12-22
 ---
 # Command Design Guide
 
@@ -36,6 +36,14 @@ to learn the outcome. Subscribers see exactly one terminal status per run.
 
 A completed run wins over a late cancel by design: cancelling exists to save work, not to throw
 away work that is already done.
+
+**Why polling matters in an interactive application.** The asset manager cancels a run whose
+recipe or input changed while it ran, if the run is younger than the cancel time window
+(`ASSETS.md` §A run that goes stale). A command that never checks is not interrupted: it runs to
+its end, its result is discarded, and until then it holds a job slot that the current result may
+be waiting for. A user who drags a slider through many values waits for all of them. A long loop
+should call `context.check_cancelled()` (below) between units of work. A synchronous Python
+command is in the same position (`PY-SYNC-COMMAND-RUNS-ON-AFTER-CANCEL`).
 
 ### Checking for cancellation in a command
 
@@ -217,6 +225,7 @@ output is not worth keeping*.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | §Cooperative cancellation: why a long command polls (superseded runs hold a job slot). | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-11-04 | §Aliases: alias, pipeline command or Rust. | phase-5, `design/composite-command-definition/` |
 | 2026-10-27 | §Sync versus async: a command's `Ok` return commits the run until the next step that can suspend. | `design/cancel-point-of-no-return/` (`CANCEL-CAN-OVERTAKE-A-RETURNED-COMMAND`) |
 | 2026-10-18 | "When to design a command as an alias", *A bridge*: `liquers-py` no longer aliases a `pycall` command; it registers a closure per Python function. | `design/liquers-py/` (phase-5) |

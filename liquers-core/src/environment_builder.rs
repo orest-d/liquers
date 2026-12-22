@@ -21,6 +21,52 @@
 //! environment (`DefaultAssetManager<E>` where `E` owns an `Arc<DefaultAssetManager<E>>`), so
 //! naming it directly produces an infinitely recursive type. A kind that is not parameterized by
 //! `E` breaks the recursion and carries the manager as a generic associated type.
+//!
+//! # Main components
+//!
+//! - [`EnvironmentBuilder`]: collects the store, recipe providers, commands and options, and
+//!   [`build`](EnvironmentBuilder::build)s a started environment.
+//! - [`AssetManagerKind`] with [`Queued`] (native, job queue) and [`Inline`] (spawn-free, wasm32);
+//!   [`DefaultKind`] picks the one for the target.
+//! - [`AssetManagerOptions`]: the manager's policies, also read from the `assets:` section of a
+//!   configuration document: job capacity, dependency audit, version verification, external
+//!   changes, caching strategies, and the stale-run policy's cancel time window
+//!   ([`AssetManagerOptions::stale_run_cancel_window`]; a run whose recipe or input changed is
+//!   cancelled inside it and left to finish `Expired` after it).
+//!
+//! # Where it is used
+//!
+//! Every host builds its environment here: `liquers-lib`'s `DefaultEnvironment`, `liquers-axum`,
+//! `liquers-py`'s `Environment` and `liquers-web` (with [`Inline`]). Tests use it to pick a
+//! manager kind and its options.
+//!
+//! # Related concepts
+//!
+//! - [`crate::environment_config`]: the configuration document whose `assets:` section
+//!   deserializes into [`AssetManagerOptions`].
+//! - [`crate::assets`]: what the options govern, including §A run that goes stale of
+//!   `specs/reference/ASSETS.md`.
+//! - [`crate::context::Environment::try_to_ref`]: the readiness sequence the builder delegates to.
+//!
+//! # Examples
+//!
+//! ```
+//! # use std::time::Duration;
+//! # use liquers_core::assets::AssetManager;
+//! # use liquers_core::environment_builder::{AssetManagerOptions, EnvironmentBuilder};
+//! # use liquers_core::value::Value;
+//! # #[tokio::main]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // Let a superseded run that has been going for 30 s or more finish instead of cancelling it.
+//! let window = Duration::from_secs(30);
+//! let options = AssetManagerOptions::default().with_stale_run_cancel_window(window);
+//! let envref = EnvironmentBuilder::<Value>::new()
+//!     .with_asset_manager_options(options)
+//!     .build()?;
+//! assert!(envref.get_asset_manager().is_started());
+//! assert_eq!(envref.get_asset_manager().stale_run_cancel_window(), window);
+//! # Ok(()) }
+//! ```
 
 use std::marker::PhantomData;
 use std::sync::Arc;

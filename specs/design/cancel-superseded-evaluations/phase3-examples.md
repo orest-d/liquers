@@ -14,7 +14,7 @@ and one hour means always cancel. Commands are gated, so the order of events is 
 | 1 | Example | a recipe rewritten while its key runs | supersession, cancel | AC-1, AC-3 |
 | 2 | Example | an input rewritten while a dependent runs | the same policy for inputs | AC-10 |
 | 3 | Test | `stale01_recipe_change_cancels_a_young_run` | | AC-1, AC-3 |
-| 4 | Test | `stale02_a_job_not_started_is_cancelled` | | AC-2 |
+| 4 | Test | `stale02_a_job_not_started_runs_the_current_recipe` | | AC-2 |
 | 5 | Test | `stale03_an_old_run_is_detached_and_ends_expired` | | AC-4, AC-7 |
 | 6 | Test | `stale04_a_further_change_cancels_the_newer_stale_run` | | AC-5 |
 | 7 | Test | `stale05_a_ready_result_cancels_the_detached_run` | | AC-6 |
@@ -86,9 +86,9 @@ trigger is an input's new version, not a recipe's (Orest: one policy for both).
 - Integration, `liquers-core/tests/stale_run_policy.rs`, multi-thread runtime (sync commands block
   a worker), helpers as in `asset_cancellation.rs` (`within`, `wait_started`, `wait_finished`):
   - `stale01_recipe_change_cancels_a_young_run` (AC-1, AC-3): Example 1.
-  - `stale02_a_job_not_started_is_cancelled` (AC-2): `job_capacity` 1 and another key holding the
-    slot; `out.txt` is `Submitted` when its recipe changes. It ends `Cancelled`, `slow-30` never
-    sets `started`, and the new run returns `"slow 40"`.
+  - `stale02_a_job_not_started_runs_the_current_recipe` (AC-2): `job_capacity` 1 and another key holding the
+    slot; `out.txt` is `Submitted` when its recipe changes. It keeps its place, `slow-30` never
+    sets `started`, and the same asset returns `"slow 40"` (AC-2 as revised).
   - `stale03_an_old_run_is_detached_and_ends_expired` (AC-4, AC-7): window 0. After the rewrite,
     the old asset is unmapped and still running. Its gate opens first: it ends `Expired` with a
     `Direct { StaleDependency }` reason, `poll_state_any_status` gives `"slow 30"`, and the store has

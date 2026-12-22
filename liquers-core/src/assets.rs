@@ -26,6 +26,7 @@
 //! - [`AssetRef`]: the handle a caller reads, waits on and cancels.
 //! - [`ClosureAsset`]: an ad-hoc asset that runs a Rust closure with an asset's context.
 //! - [`DefaultAssetManager`] (queued, native) and [`ImmediateAssetManager`] (inline, wasm32).
+//! - [`DetachedRuns`]: a manager's detached runs, at most one per key (the stale-run policy).
 //!
 //! # Where it is used
 //!
@@ -335,6 +336,15 @@
 //! seconds for the run to finish and returns `Ok(())` on timeout. Replacing an asset
 //! (`set`, `set_state`, `remove`, `to_override`) uses
 //! [`AssetRef::cancel_for_replacement`], which discards the run's late result.
+//!
+//! A run that goes stale is superseded: when new content reaches something a running keyed asset
+//! has read (its own recipe's version, or a dependency it waited for), the manager unmaps it at
+//! once, so the next request starts a current run. A run younger than
+//! [`AssetManager::stale_run_cancel_window`] is cancelled; an older one is detached
+//! ([`AssetManager::detached_runs`]) and finishes `Expired` without writing, until the key's next
+//! valid result cancels it. A key never has more than two runs. Deadlines, explicit expiries,
+//! audits and removals keep the stale-dependency route for a running dependent instead
+//! (`specs/reference/ASSETS.md` §A run that goes stale).
 //!
 //! # Manager implementations
 //!

@@ -25,6 +25,24 @@ Rejected alternatives:
   which is what a subscriber should do.
 - **A per-recipe window**: rejected by Orest (2026-12-22). The asset manager owns the policy.
 
+## Revisions during implementation (2026-12-22)
+
+- **Recipe changes are checked directly.** A run's edge to its recipe enters the graph only when
+  the run completes, so the cascade never reaches a running asset through it.
+  `register_recipe_version` compares the new version with `AssetData::consumed_recipe_version` of
+  the key's mapped asset and calls `supersede_key_asset` itself.
+- **`consumed` holds what was read, with its version** (`Vec<DependencyRecord>`), recorded in
+  `Context::wait_for_dependency_recording` (and the hand-off and own-recipe paths), not in
+  `Context::add_dependency`, which also records planned dependencies before they are read. A change
+  supersedes the run only if the run read a known, different version (`AssetData::consumed_stale`);
+  a recorded unknown version is no evidence, and the completion-time check stays as the net.
+- **Only content changes supersede** (`is_content_change`: `Updated`, `UpdatedInStore`). Other
+  causes mark a running dependent stale (`AssetRef::mark_stale_if_running`), preserving the
+  stale-dependency policy's guarantee against re-execution loops (Phase 1 AC-10).
+- **Not-started assets are left alone** (Phase 1 AC-2).
+- `DetachedRuns`' methods are `pub` (an external manager can use the same type), plus `all()` for a
+  future shutdown.
+
 ## Known-Issue Preflight
 
 | Issue | Status | Priority | Impact on this design | Fix first? | Blocking? | Action |

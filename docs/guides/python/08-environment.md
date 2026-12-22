@@ -2,7 +2,7 @@
 title: The environment
 status: ready
 sources: [reference/ENVIRONMENT_CONFIG.md, guides/PYTHON_GUIDE.md, reference/PYTHON_INTEGRATION.md]
-reviewed: 2026-11-15
+reviewed: 2026-12-22
 ---
 # 8. The environment
 
@@ -104,6 +104,7 @@ recipes:                    # where recipes come from (chapter 7)
 assets:                     # how results are evaluated and kept (chapter 7)
   job_capacity: 8
   dependency_audit: on_load
+  stale_run_cancel_window_ms: 10000   # a changed recipe cancels runs younger than this
 default_namespaces: [pl]    # namespaces searched without an `ns-` in the query
 command_registry: commands.yaml   # descriptions of your commands (below)
 python:                     # this package's settings

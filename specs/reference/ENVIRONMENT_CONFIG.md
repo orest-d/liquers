@@ -3,7 +3,7 @@ title: Environment Configuration
 kind: reference
 audience: both
 area: [core/context, core/store, core/assets]
-reviewed: 2026-11-09
+reviewed: 2026-12-22
 ---
 # Environment Configuration
 
@@ -45,6 +45,7 @@ assets:
   recipe_cache_strategy: all    # none | result | all
   query_cache_strategy: all     # none | result | all
   cut_predecessors: true        # false: never cut (debugging)
+  stale_run_cancel_window_ms: 10000  # 0: always let a stale run finish
 default_namespaces: [pl]        # searched after any ns, then root
 ```
 
@@ -68,6 +69,7 @@ is omitted when the options are serialized.
 | `recipe_cache_strategy` | `none` \| `result` \| `all` | `all` | How much a **recipe** evaluation keeps for reuse when the recipe's own `cached:` is absent or `default`. `all`: the keyed result and every intermediate (predecessor boundary, link) it creates are registered. `result`: only the keyed result; a missing intermediate is computed unregistered. `none`: nothing new is registered. An intermediate that already exists is reused under every strategy. |
 | `query_cache_strategy` | `none` \| `result` \| `all` | `all` | The same, for a top-level **ad-hoc query** (no key). A query whose last command declares `cached: false` is never registered, whatever this says. |
 | `cut_predecessors` | `true` \| `false` | `true` | `false` never cuts a predecessor boundary, so plans run fully expanded and reuse no intermediate. A debugging aid, to check whether cutting changes a result. |
+| `stale_run_cancel_window_ms` | integer (ms) | `10000` | The stale-run policy: a running keyed asset whose recipe or input changed is cancelled if it started less than this ago, otherwise left to finish `Expired` without writing (ASSETS §A run that goes stale). `0` never cancels a started run. |
 
 The strategy is a property of each asset, recorded when it is created: a keyed asset takes its
 recipe's `cached:` or `recipe_cache_strategy`, a top-level query takes `query_cache_strategy`, and
@@ -88,9 +90,10 @@ reused or registered is decided when it executes. See
 [RECIPES_AND_PLANS §Predecessor boundaries](./RECIPES_AND_PLANS.md#predecessor-boundaries) and
 [ASSETS §When an asset is kept for reuse](./ASSETS.md#when-an-asset-is-kept-for-reuse).
 
-All six settings apply to both built-in kinds (`Queued`, `Inline`). In code they are
+All seven settings apply to both built-in kinds (`Queued`, `Inline`). In code they are
 `AssetManagerOptions::with_dependency_audit`, `with_verify_versions`, `with_external_change`,
-`with_recipe_cache_strategy`, `with_query_cache_strategy` and `with_cut_predecessors`, and a
+`with_recipe_cache_strategy`, `with_query_cache_strategy`, `with_cut_predecessors` and
+`with_stale_run_cancel_window`, and a
 manager reports them through the `AssetManager` accessors of the same names (the trait provides
 defaults equal to today's behaviour, so a custom manager need not implement them).
 
@@ -328,6 +331,7 @@ and the default gains `manifest`.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | `assets` gains `stale_run_cancel_window_ms` (default 10000). | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-11-09 | §The configuration document: `ConfigDocument` (one file per host: environment keys, `command_registry`, host sections; `load` by extension, `take_section`, `finish` refusing an unknown section, paths relative to the document); §Format: unknown top-level keys are refused by a `ConfigDocument`. | phase-5, `design/configuration-document/` |
 | 2026-11-01 | `default_namespaces`: namespaces searched after a query's `ns`, root appended unless listed, replacing the command registry's chain; field row, sample, `with_config` equivalence, the empty-entry build failure. | `design/plan-default-namespaces/` |
 | 2026-11-01 | §The recipe provider chain: one entry type may repeat with different arguments, only an identical entry is refused; repeated types name their members `type#position`; integration entry types (Python) in the entries table, replacing the `{type: python, …}` placeholder. | `design/liquers-py-recipes/` (phase-5) |

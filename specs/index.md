@@ -8,14 +8,13 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 284
-- P1: 2
-- P2: 71
+Total rows: 282
+- P1: 1
+- P2: 70
 - P3: 211
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [`SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED`](issues/SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED.md) | issue | A keyed asset whose recipe or input changes while it runs keeps serving the stale run | draft |  |  | P1 | L | core/assets | [phase1](design/cancel-superseded-evaluations/phase1-high-level-design.md)  [phase2](design/cancel-superseded-evaluations/phase2-architecture.md)  [phase3](design/cancel-superseded-evaluations/phase3-examples.md)  [phase4](design/cancel-superseded-evaluations/phase4-implementation.md)  [phase5](design/cancel-superseded-evaluations/phase5-documentation.md)  | 2026-12-22 |
 | [`UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE`](issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md) | feature | The UI is one module of liquers-lib with one element trait for every technique and no client-server protocol | draft |  |  | P1 | XL | lib/ui;web;axum | [idea](design/ui-redesign/idea-map.md)  [plan.md](design/ui-redesign/plan.md)  | 2026-11-17 |
 | [`YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT`](issues/YAML-SCHEMA-FILE-CANNOT-BE-LINKED-AS-SCHEMA-TEXT.md) | issue | A plain .yaml schema file cannot be linked into to_record's schema argument | draft | needs-decision | not-eligible | P2 | S | records;lib/value | [design](design/schema-argument-structured-link/DESIGN.md) | 2026-10-20 |
 | [`LIVE-PREVIEW-STARTS-AN-EVALUATION-PER-SLIDER-STEP`](issues/LIVE-PREVIEW-STARTS-AN-EVALUATION-PER-SLIDER-STEP.md) | issue | An editor in Live preview starts one evaluation for every step of an egui slider drag | draft |  |  | P2 | S | lib/ui;lib/egui |  | 2026-12-22 |
@@ -44,7 +43,6 @@ Total rows: 284
 | [`STORE-WRITE-HAS-NO-PRECONDITION`](issues/STORE-WRITE-HAS-NO-PRECONDITION.md) | issue | A store write has no precondition, so concurrent writers clobber silently | draft | needs-decision | not-eligible | P2 | M | core/store | [design](design/store-conditional-write/DESIGN.md) | 2026-09-15 |
 | [`VALUE-SERIALIZATION-HAS-NO-INCREMENTAL-WRITER`](issues/VALUE-SERIALIZATION-HAS-NO-INCREMENTAL-WRITER.md) | feature | Value serialization has no incremental writer | draft | needs-decision | not-eligible | P2 | M | core/value | [design](design/value-serialization-writer/DESIGN.md) | 2026-09-17 |
 | [`AGENT-WORKBENCH-SURFACE`](issues/AGENT-WORKBENCH-SURFACE.md) | feature | Agents get only memory tools — no general surface to evaluate, validate, inspect or propose | draft |  |  | P2 | M | mcp;core/validate;docs |  | 2026-10-15 |
-| [`CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED`](issues/CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED.md) | issue | An expiry cascade that reaches a registered dependent still evaluating is dropped, so it finishes Ready on a superseded input | draft |  |  | P2 | M | core/assets | [phase1](design/cancel-superseded-evaluations/phase1-high-level-design.md)  [phase2](design/cancel-superseded-evaluations/phase2-architecture.md)  [phase3](design/cancel-superseded-evaluations/phase3-examples.md)  [phase4](design/cancel-superseded-evaluations/phase4-implementation.md)  [phase5](design/cancel-superseded-evaluations/phase5-documentation.md)  | 2026-10-21 |
 | [`EXPRESSION-DEPENDENCY-RECORD-IS-LOST-ON-RELOAD`](issues/EXPRESSION-DEPENDENCY-RECORD-IS-LOST-ON-RELOAD.md) | issue | A keyed asset that read a key only through a non-keyed expression is not expired by that key after a reload | draft |  |  | P2 | M | core/assets |  | 2026-10-20 |
 | [`MANIFEST-TEMPLATE-BATCH-ONLY-AT-THE-END-OF-THE-QUERY`](issues/MANIFEST-TEMPLATE-BATCH-ONLY-AT-THE-END-OF-THE-QUERY.md) | feature | A records manifest template can put the batch offset and size only at the end of its query | draft |  |  | P2 | M | records;core/plan |  | 2026-11-02 |
 | [`PY-SHUTDOWN-AFTER-EVALUATE-LOSES-THE-STORE-WRITE`](issues/PY-SHUTDOWN-AFTER-EVALUATE-LOSES-THE-STORE-WRITE.md) | issue | shutdown right after an evaluation loses the store write of a keyed result | draft |  |  | P2 | M | py |  | 2026-11-09 |

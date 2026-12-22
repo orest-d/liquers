@@ -55,8 +55,10 @@ Should be, with the default cancel time window of 10 s:
   recipe and inputs, and the old run is handled by the stale-run policy (AC-2 to AC-5)
 - **AC-2** Not started yet
   WHEN the stale asset is `None`, `Recipe` or `Submitted`
-  THEN it is always cancelled and removed from the queue, whatever the window: it would only
-  produce an expired result. The next `get` starts a run with the current recipe
+  THEN it keeps its place in the queue and, when it starts, resolves the current recipe and reads
+  the current inputs, so it never produces an expired result. (Revised during implementation,
+  2026-12-22: a keyed asset resolves its recipe only when its run starts, so a waiting job is not
+  stale; cancelling it, as first written, would only lose its place.)
 - **AC-3** Young run is cancelled
   WHEN the stale run started (`JobStarted`) less than the cancel time window ago
   THEN it is cancelled (`Cancelled`, `asset-cancellation-outcome`) and its job slot is freed as soon
@@ -86,12 +88,14 @@ Should be, with the default cancel time window of 10 s:
   THEN the same outcome; a run there has no queue, so AC-2 does not arise
 - **AC-10** A cascade reaches a running dependent (folded in from
   `cascade-marks-in-flight-dependent-stale`)
-  WHEN an expiry cascade (a new version of an input, an explicit `expire`, a deadline, `remove`, or
-  a transitive cascade that changes no version) reaches a keyed dependent that is in flight,
-  through a dependency its run has recorded
-  THEN the same as AC-1; through a dependency the run never recorded,
-  nothing happens and the run finishes `Ready`; a `Ready` or `Override` dependent is expired with a
-  `Cascaded` reason, as today
+  WHEN an expiry cascade reaches a keyed dependent that is in flight, through a dependency its run
+  has already read
+  THEN on new content (`Updated`, `UpdatedInStore`, also transitively) the same as AC-1; on any
+  other cause (a deadline, an explicit `expire`, an audit, a removal) the run takes the
+  stale-dependency route and finishes `Expired`, so a dependency whose deadline is shorter than its
+  dependent's run cannot cancel it over and over (revised during implementation, 2026-12-22);
+  through a dependency the run has not read, nothing happens; a `Ready` or `Override` dependent is
+  expired with a `Cascaded` reason, as today
 - **AC-11** Commands that do not poll
   WHEN a cancelled command never polls `Context::is_cancelled`
   THEN it runs to the end and its result is discarded, as today; `COMMAND_DESIGN_GUIDE.md` says

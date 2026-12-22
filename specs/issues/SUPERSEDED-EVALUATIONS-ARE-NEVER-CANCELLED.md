@@ -2,7 +2,7 @@
 id: SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED
 kind: issue
 title: A keyed asset whose recipe or input changes while it runs keeps serving the stale run
-status: draft
+status: closed
 priority: P1
 complexity: L
 area: [core/assets]
@@ -47,3 +47,7 @@ DPL thread "Find freezes and node errors in egui" (DPL PR orest-d/dpl#40), 2026-
 Orest the same day (the recipe update event and the cancel-or-finish policy are core; UI
 cancellation is not). UI-side parts: `LIVE-PREVIEW-STARTS-AN-EVALUATION-PER-SLIDER-STEP`. Quit:
 `environment-orderly-shutdown`.
+
+## Resolution
+
+Fixed by `cancel-superseded-evaluations` (2026-12-22): a recipe or input change supersedes a running keyed asset that read it; the stale-run policy cancels it inside `stale_run_cancel_window_ms` or lets it finish `Expired` without writing.

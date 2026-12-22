@@ -3,7 +3,7 @@ title: Assets Specification
 kind: reference
 audience: internal
 area: [core/assets]
-reviewed: 2026-11-17
+reviewed: 2026-12-22
 ---
 # Assets Specification
 
@@ -503,6 +503,42 @@ makes it explicitly, through the `*_any_status` reads or `to_override`.
 
 `AssetRef::save_to_store` deliberately bypasses this gate via `AssetData::binary_unchecked`:
 persisting is not a read of the exposed value, and `set_state` persists at statuses the gate hides.
+
+## A run that goes stale
+
+A keyed run whose recipe or input changes while it runs can no longer produce a current result.
+The asset manager acts on it at once (`specs/design/cancel-superseded-evaluations/`).
+
+**What supersedes a run.** New content at something the run has **read**: a new version of its
+own recipe (`register_recipe_version`, after an edit of `recipes.yaml` through the manager), or an
+`Updated` / `UpdatedInStore` cascade reaching it through a dependency it waited for
+(`Context::wait_for_dependency`). The run's reads are kept on the asset (`AssetData::consumed`,
+with the version read), because the graph's edges can be left over from an earlier run and a
+planned dependency may not have been read yet. With a version to compare, the run is stale only if
+it read a known, different version. Other causes (a deadline, an explicit `expire`, an audit, a
+removal) keep the stale-dependency route for a running dependent: it finishes `Expired` with
+`Direct { StaleDependency }`, so a dependency with a short deadline cannot cancel its dependent
+over and over. A run that has not started (`None`, `Recipe`, `Submitted`) is left alone: it reads
+the current recipe and inputs when it starts.
+
+**What happens to it.** The run is unmapped from its key at once, so the next `get` builds a fresh
+asset; its subscribers get `Removed`, and a stored `Ready` copy of the key is marked `Expired`.
+Then the **stale-run policy** decides, by the run's age (from its first move into `Dependencies`
+or `Processing`) against the manager's cancel time window
+(`AssetManagerOptions::stale_run_cancel_window_ms`, default 10 s; `assets:` in the configuration
+document):
+
+| The run | Outcome |
+|---|---|
+| younger than the window | cancelled (`Cancelled`, cause "superseded"); its job slot is freed as soon as its command stops |
+| at least the window old, and the key has no detached run | **detached**: it runs on, finishes `Expired` with `Direct { StaleDependency }`, writes nothing to the store, registers nothing in the graph; a holder of its `AssetRef` can read the value (`poll_state_any_status`) |
+| at least the window old, but the key already has a detached run | cancelled: a key never has more than two runs, one detached and one current |
+
+The detached run is cancelled when the key gets a valid result (its current run finishes `Ready`,
+or `set_binary` / `set_state` / `remove`). A manager keeps its detached runs in `DetachedRuns`
+(`AssetManager::detached_runs`); a manager that keeps none (the trait's default) cancels every
+superseded run. A command that never polls `Context::is_cancelled` runs to its end either way, and
+its result is discarded.
 
 ## Content changed outside Liquers
 
@@ -1313,6 +1349,7 @@ each with an `ExpiryReason` (§Why an asset is `Expired`). The rules are in
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | New §A run that goes stale: a recipe or input change supersedes a running keyed asset that read it; the stale-run policy (cancel inside `stale_run_cancel_window_ms`, otherwise detach, at most one detached run per key, cancelled by a valid result); other causes keep the stale-dependency route for a running dependent. | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-11-17 | §Why an asset is `Expired`: `Updated` also covers an edited or removed recipe, rooted at `-R-recipe/<key>`. | `design/recipe-dependency-versions/` |
 | 2026-11-04 | §Closure assets: `AssetManager::closure_asset` runs a Rust closure as an ad-hoc asset. | `design/ad-hoc-closure-asset/` |
 | 2026-10-27 | An inferred record at a recipe key is read as a file with no metadata (reuse and the version check follow `ExternalChangePolicy`); `remove` deletes such an entry as a dropped computed value, dependents not expired. | `design/storage-none-computed-values/` |

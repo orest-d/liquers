@@ -10,12 +10,12 @@ preflight issue blocks.
 
 ## Progress
 
-- [ ] Step 1: configuration option, trait accessors and `DetachedRuns`
-- [ ] Step 2: run bookkeeping on `AssetData` (`run_started`, `consumed`, `detached`)
-- [ ] Step 3: supersession in the expiry cascade
-- [ ] Step 4: detached finalization, and cancelling the detached run on a valid result
-- [ ] Step 5: integration tests `stale_run_policy.rs`
-- [ ] Step 6: documentation (references, guides, module docs, user guides)
+- [x] Step 1: configuration option, trait accessors and `DetachedRuns` — 81c56e1
+- [x] Step 2: run bookkeeping on `AssetData` (`run_started`, `consumed`, `detached`) — 81c56e1
+- [x] Step 3: supersession in the expiry cascade — 81c56e1
+- [x] Step 4: detached finalization, and cancelling the detached run on a valid result — 81c56e1
+- [x] Step 5: integration tests `stale_run_policy.rs` — 81c56e1
+- [x] Step 6: documentation (references, guides, module docs, user guides) — docs commit
 
 ## Implementation Steps
 
@@ -105,6 +105,6 @@ still persist, so Steps 3 and 4 land together in one commit if they are split fo
   `specs/command_registry.yaml` change (no command changes).
 
 ## Phase 5 Entry Criteria
-- [ ] Implementation finished and validated
+- [x] Implementation finished and validated
 - [ ] User and review comments answered
-- [ ] Documentation checkable against implemented and tested behaviour
+- [x] Documentation checkable against implemented and tested behaviour

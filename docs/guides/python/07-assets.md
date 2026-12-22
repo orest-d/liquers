@@ -2,7 +2,7 @@
 title: Recipes, assets and caching
 status: ready
 sources: [reference/ASSETS.md, reference/ASSET_LIFECYCLE.md, reference/RECIPES_AND_PLANS.md, guides/DEPENDENCY_CONSISTENCY_GUIDE.md, reference/ENVIRONMENT_CONFIG.md, guides/PYTHON_GUIDE.md]
-reviewed: 2026-11-15
+reviewed: 2026-12-22
 ---
 # 7. Recipes, assets and caching
 
@@ -133,6 +133,14 @@ env.shutdown()
 Cancelling is cooperative. `cancel()` marks the asset as cancelled, and a command finds out by
 calling `context.is_cancelled()`. A command that never asks runs to its end, and its result is
 thrown away. An async command is interrupted at its next `await` (chapter 5).
+
+You do not cancel an evaluation whose recipe or input changed: the environment does. When a
+recipe is rewritten through the environment, or a value the evaluation has already read is set
+anew, the next request for the key starts a fresh evaluation. The old one is cancelled if it
+started less than ten seconds ago (`stale_run_cancel_window_ms` in the `assets` section, chapter
+8); an older one may finish, ends `Expired` and stores nothing. A synchronous Python command that
+never calls `context.is_cancelled()` keeps running on its thread until it returns, so check it in
+long loops.
 
 While `evaluate` or `get()` waits, other Python threads keep running, and Ctrl-C interrupts the
 wait with `KeyboardInterrupt`. Interrupting a wait does not stop the computation; `cancel()`

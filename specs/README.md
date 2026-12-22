@@ -337,7 +337,6 @@ question are both measure-first items.
 <!-- BEGIN generated: issues -->
 | Issue | Pri | Cx | Design |
 |---|---|---|---|
-| [`SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED`](issues/SUPERSEDED-EVALUATIONS-ARE-NEVER-CANCELLED.md) | P1 | L | `cancel-superseded-evaluations` |
 | [`UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE`](issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md) | P1 | XL | `ui-redesign` |
 <!-- END generated: issues -->
 

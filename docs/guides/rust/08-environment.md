@@ -2,7 +2,7 @@
 title: The environment
 status: ready
 sources: [guides/ENVIRONMENT_CONSTRUCTION_GUIDE.md, reference/ENVIRONMENT_CONFIG.md, reference/PROJECT_OVERVIEW.md]
-reviewed: 2026-11-10
+reviewed: 2026-12-22
 ---
 # 8. The environment
 
@@ -226,7 +226,9 @@ program that wants to choose at run time writes both branches.
 **Options.** `AssetManagerOptions` carries the settings of section 7.10. Each has a setter
 (`with_job_capacity`, `with_query_cache_strategy`, …), and a kind refuses an option it cannot
 honour when the environment is built: `job_capacity` on `Inline` is an error and not a silently
-ignored wish.
+ignored wish. `with_stale_run_cancel_window` sets how long an evaluation must have been running
+before a change of its recipe or input lets it finish instead of cancelling it (section 7.7;
+`stale_run_cancel_window_ms` in the configuration, default 10 000).
 
 **Capacity.** `job_capacity` limits how many assets are evaluated at once. A synchronous command
 occupies a thread of the runtime while it runs, so on a runtime with few threads many
