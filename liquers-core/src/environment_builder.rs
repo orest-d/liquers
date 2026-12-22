@@ -83,7 +83,18 @@ pub struct AssetManagerOptions {
     /// plain `bool` would default to "never cut".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cut_predecessors: Option<bool>,
+    /// The stale-run policy's cancel time window, in milliseconds. When a recipe or input change
+    /// reaches a running keyed asset, a run that started less than this ago is cancelled; an
+    /// older one is detached and allowed to finish as `Expired`, writing nothing
+    /// (`specs/design/cancel-superseded-evaluations/`). `None` means
+    /// [`DEFAULT_STALE_RUN_CANCEL_WINDOW_MS`]; `Some(0)` detaches every started run. An integer,
+    /// so this type keeps its `Eq`. Read it through [`Self::stale_run_cancel_window`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale_run_cancel_window_ms: Option<u64>,
 }
+
+/// The default of [`AssetManagerOptions::stale_run_cancel_window_ms`]: ten seconds.
+pub const DEFAULT_STALE_RUN_CANCEL_WINDOW_MS: u64 = 10_000;
 
 /// When recorded dependency versions are verified against current ones.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +182,20 @@ impl AssetManagerOptions {
     /// Whether predecessor boundaries are cut; `true` unless set to `false`.
     pub fn cut_predecessors(&self) -> bool {
         self.cut_predecessors.unwrap_or(true)
+    }
+
+    /// Sets the stale-run policy's cancel time window (stored in whole milliseconds).
+    pub fn with_stale_run_cancel_window(mut self, window: std::time::Duration) -> Self {
+        self.stale_run_cancel_window_ms = Some(u64::try_from(window.as_millis()).unwrap_or(u64::MAX));
+        self
+    }
+
+    /// The stale-run policy's cancel time window; ten seconds unless set.
+    pub fn stale_run_cancel_window(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(
+            self.stale_run_cancel_window_ms
+                .unwrap_or(DEFAULT_STALE_RUN_CANCEL_WINDOW_MS),
+        )
     }
 }
 
@@ -1072,6 +1097,26 @@ mod tests {
         assert!(yaml.contains("external_change: corrupted"), "{yaml}");
         let back: AssetManagerOptions = serde_yaml::from_str(&yaml).expect("parse");
         assert_eq!(back, options);
+    }
+
+    /// AC-8 of `cancel-superseded-evaluations`: ten seconds when absent, `0` accepted, and the
+    /// field round-trips through the `assets:` YAML (absent when unset).
+    #[test]
+    fn stale_run_cancel_window_default_and_yaml() {
+        let default = AssetManagerOptions::default();
+        assert_eq!(default.stale_run_cancel_window(), std::time::Duration::from_secs(10));
+        let yaml = serde_yaml::to_string(&default).expect("serialize");
+        assert!(!yaml.contains("stale_run_cancel_window_ms"), "{yaml}");
+
+        let zero: AssetManagerOptions =
+            serde_yaml::from_str("stale_run_cancel_window_ms: 0").expect("deserialize");
+        assert_eq!(zero.stale_run_cancel_window(), std::time::Duration::ZERO);
+        let yaml = serde_yaml::to_string(&zero).expect("serialize");
+        assert!(yaml.contains("stale_run_cancel_window_ms: 0"), "{yaml}");
+
+        let set = AssetManagerOptions::default()
+            .with_stale_run_cancel_window(std::time::Duration::from_millis(2500));
+        assert_eq!(set.stale_run_cancel_window_ms, Some(2500));
     }
 
     #[test]

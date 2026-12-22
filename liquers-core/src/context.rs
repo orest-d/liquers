@@ -881,6 +881,27 @@ impl<E: Environment> Context<E> {
                 .await?;
         }
         if let Some(dep_key) = dep_key {
+            // The run has now read this dependency (and, for a non-keyed one, what it read): a
+            // change to any of it supersedes the run (`specs/design/cancel-superseded-evaluations/`).
+            // Recorded here, on the read, not where a record is scheduled: a planned dependency
+            // that has not been read yet will be read at its current version.
+            // The dependency's key is read before this asset's lock is taken: holding one asset's
+            // `data` lock while waiting for another's is how lock-order inversions start.
+            let dependency_is_keyed = asset.key().await.is_some();
+            {
+                let mut data = self.assetref.data.write().await;
+                data.note_consumed(DependencyRecord::new(
+                    dep_key.clone(),
+                    state.metadata.version().unwrap_or_else(Version::unknown),
+                ));
+                if !dependency_is_keyed {
+                    if let Metadata::MetadataRecord(record) = &*state.metadata {
+                        for inherited in &record.dependencies {
+                            data.note_consumed(inherited.clone());
+                        }
+                    }
+                }
+            }
             // A non-keyed dependency (a cut predecessor, a link, a query a command evaluates) is
             // not a node anything is expired through: the records its run added stay on its own
             // asset. They are inherited here, so the dependent records what the expanded plan
