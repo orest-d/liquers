@@ -97,6 +97,10 @@ pub struct EditorElement {
     /// The preview pane hidden.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     preview_hidden: bool,
+    /// A change elsewhere drops pending edits and ends the preview
+    /// ([`EditorElement::with_reload_on_change`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reload_on_change: bool,
     /// The theme last seen through the context, for renderers that get no context.
     #[serde(skip)]
     theme: Option<ThemeState>,
@@ -140,6 +144,7 @@ impl EditorElement {
             split: SplitLayout::default(),
             editor_hidden: false,
             preview_hidden: false,
+            reload_on_change: false,
             theme: None,
             state: None,
             view: EditorView::default(),
@@ -219,6 +224,22 @@ impl EditorElement {
     pub fn with_follow(mut self, handle: UIHandle) -> Self {
         self.follow = Some(handle);
         self
+    }
+
+    /// A change of the value elsewhere while edits are pending reloads it, drops the edits (the
+    /// editor says so) and ends the preview, instead of keeping them until the next write reports a
+    /// conflict (builder style). Saved with the element.
+    pub fn with_reload_on_change(mut self, on: bool) -> Self {
+        self.reload_on_change = on;
+        if let Some(state) = self.state.take() {
+            self.state = Some(state.with_reload_on_change(on));
+        }
+        self
+    }
+
+    /// Whether a change elsewhere drops pending edits.
+    pub fn reloads_on_change(&self) -> bool {
+        self.reload_on_change
     }
 
     /// Starts in `mode` (builder style).
@@ -363,7 +384,8 @@ impl EditorElement {
                     EditorState::new(self.kind, registry.clone())
                         .with_update_modes(self.update_modes())
                         .with_update_mode(mode)
-                        .with_stored_form(self.stored_form),
+                        .with_stored_form(self.stored_form)
+                        .with_reload_on_change(self.reload_on_change),
                 );
             }
         }
@@ -518,6 +540,7 @@ impl EditorElement {
     fn on_accessor(&mut self, update: &AccessorUpdate, ctx: &UIContext) {
         let mut effect = EditorEffect::None;
         let mut written = false;
+        let mut dropped = false;
         if let Some(state) = &mut self.state {
             match update {
                 AccessorUpdate::Bound { address, writable } => {
@@ -533,7 +556,10 @@ impl EditorElement {
                     }
                 }
                 AccessorUpdate::Snapshot { value, fingerprint } => {
+                    let was_pending = state.is_pending();
                     let _ = state.on_snapshot(value, *fingerprint);
+                    // Pending edits dropped for a change elsewhere: their preview ends too.
+                    dropped = was_pending && !state.is_pending();
                     if let EditorBinding::Memory(_) = &self.binding {
                         // The fallback after a reload, for a memory or code-made binding.
                         if let Some(v) = state.value() {
@@ -545,7 +571,11 @@ impl EditorElement {
                     effect = state.on_written(*fingerprint);
                     written = true;
                 }
-                AccessorUpdate::Conflict { value, fingerprint } => state.on_conflict(value, *fingerprint),
+                AccessorUpdate::Conflict { value, fingerprint } => {
+                    state.on_conflict(value, *fingerprint);
+                    // The refused version is gone: its preview ends with it.
+                    dropped = true;
+                }
                 AccessorUpdate::Failed(error) => {
                     if state.value().is_none() {
                         state.set_read_only(Some(error.to_string()));
@@ -558,6 +588,8 @@ impl EditorElement {
         let reloaded = matches!(update, AccessorUpdate::Snapshot { .. } | AccessorUpdate::Failed(_));
         if reloaded && self.revert_pending {
             self.revert_pending = false;
+            self.end_preview(ctx);
+        } else if dropped {
             self.end_preview(ctx);
         }
         if written {
