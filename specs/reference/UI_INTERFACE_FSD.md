@@ -3,7 +3,7 @@ title: UI Interface Specification
 kind: reference
 audience: internal
 area: [lib/ui]
-reviewed: 2026-12-07
+reviewed: 2026-12-22
 ---
 # UI Interface Specification
 
@@ -426,8 +426,12 @@ folder }`; `AppRunner` answers with `UpdateMessage::Accessor(AccessorUpdate)` (`
 `Written`, `Conflict` with the live value, `Failed`) and `UpdateMessage::Directory`. The runner
 keeps one watched accessor per handle and turns each `Changed` event into a fresh snapshot, so a
 second editor of the same recipe follows. A write is `set_if` against the fingerprint the copy was
-loaded from: a conflict reloads the live value and reports the refused text. At most one write is
-in flight; edits made meanwhile are written when it completes.
+loaded from: a conflict reloads the live value, reports the refused text and ends a Live preview
+(`lq:preview-end` to a followed recipe view). At most one write is in flight; edits made meanwhile
+are written when it completes. A change elsewhere while edits are pending is not loaded: the edits
+are kept and the next write reports the conflict, unless the element was built
+`with_reload_on_change(true)` (saved as `reload_on_change`), which reloads the value at once, drops
+the pending edits, says so with the dropped text and ends their preview.
 
 **Stored form.** A query editor writes its value as a query or as a pipeline by its
 `StoredForm` (design `design/editor-query-form/`): `Keep` (the default) writes the form the value
@@ -641,6 +645,14 @@ open command takes the node as its input key; by convention it also accepts the 
 a node name as an argument (`-R-key/<folder>/-/ns-<namespace>/<command>-<name>`, resolved with
 `TreeEditor::resolve`): an empty name means the key is the node. The open command is serialized
 with the element.
+
+**View command.** The row menu's View (`RecipesCommand::View`, browser `rc:view:<file>`) submits
+`-R/<folder>/<file>/-/ns-lui/add-child`, which shows the node's value as it is. A host whose values
+need a command to be drawn names it with `RecipesElement::with_view_command(namespace, name)`
+(design `design/recipes-editor-view-command/`): View then submits
+`-R/<folder>/<file>/-/ns-<namespace>/<name>/q/ns-lui/add-child`, so the window shows the command's
+result (DPL: `view`, a 3D view of a mesh). The view command is serialized with the element; an
+element saved before it loads with none.
 
 **Stored form.** `lui/recipes_editor-<namespace>-<command>-<query_form>-<max_query_length>` and
 `lui/recipe_editor-<query_form>-<max_query_length>` (or `with_stored_form` on either element) set
@@ -1063,6 +1075,7 @@ Candidate universal operations identified across use cases:
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | §Editors: a conflict ends the Live preview; `EditorElement::with_reload_on_change` drops pending edits on a change elsewhere. | DPL issue `LIQUERS-EDITOR-CONFLICT-LEAVES-THE-PREVIEW` |
 | 2026-11-23 | §Editors: Node arguments — `NodeSelector`, `AppMessage::NodeContext` / `RenameData`, `EditorCommand::RenameNode`. | `design/recipe-tree/` |
 | 2026-03-02 | Present at repository import; content unchanged since. Not reviewed against the implementation. | migration |
 | 2026-10-30 | Event Handling: implemented UI events (`UIEvent`, `data-lq-*` markup, keyboard precedence, limits). Only that section was reviewed against the implementation. | ui-events |
@@ -1081,3 +1094,4 @@ Candidate universal operations identified across use cases:
 | 2026-12-06 | Editors: editor and preview panes (`SplitLayout`, `show_split`, `split_html`, `lq:split`, the editor's and the console's toggles and saved fields). That paragraph reviewed against the implementation. | `design/editor-preview-split/` |
 | 2026-11-26 | Recipe editors: the open command (`lui/recipes_editor` `namespace` / `command`, `RecipesCommand::Edit`, `rc:edit`, marked rows). That paragraph reviewed against the implementation. | `design/recipes-editor-open-action/` |
 | 2026-12-07 | `UIElement::fits_window_to_content`: a `windows` layout's egui window fits its content and is not resizable. | `issues/UI-WINDOWS-LAYOUT-CANNOT-FIT-A-WINDOW-TO-ITS-CONTENT.md` |
+| 2026-12-22 | Recipe editors: the view command (`RecipesElement::with_view_command`, the row menu's View). That paragraph reviewed against the implementation. | `design/recipes-editor-view-command/` |
