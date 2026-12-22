@@ -402,6 +402,9 @@ pub struct EditorState {
     write_in_flight: bool,
     /// The value changed elsewhere while edits were pending: the next write is a conflict.
     remote_changed: bool,
+    /// A change elsewhere reloads the value and drops pending edits, instead of keeping them for
+    /// a conflict at the next write ([`Self::with_reload_on_change`]).
+    reload_on_change: bool,
     read_only: bool,
     typed_text: Option<(String, String)>,
     picker: Option<(Option<NodePath>, String)>,
@@ -434,6 +437,7 @@ impl EditorState {
             update_modes: UpdateMode::ALL.to_vec(),
             write_in_flight: false,
             remote_changed: false,
+            reload_on_change: false,
             read_only: false,
             typed_text: None,
             picker: None,
@@ -459,6 +463,19 @@ impl EditorState {
     /// The folder set by [`Self::set_node_context`].
     pub fn node_context(&self) -> Option<&NodeContext> {
         self.node_context.as_ref()
+    }
+
+    /// A change elsewhere while edits are pending reloads the value and drops the edits, saying
+    /// so, instead of keeping them until the next write reports a conflict (builder style). For a
+    /// host where the edits cannot be kept usefully, such as a recipe whose view follows it.
+    pub fn with_reload_on_change(mut self, on: bool) -> Self {
+        self.reload_on_change = on;
+        self
+    }
+
+    /// Whether a change elsewhere drops pending edits ([`Self::with_reload_on_change`]).
+    pub fn reloads_on_change(&self) -> bool {
+        self.reload_on_change
     }
 
     /// Writes a query editor's value in `form` (builder style; design `editor-query-form`).
@@ -619,6 +636,12 @@ impl EditorState {
         if self.root.is_some() && fingerprint.is_some() && fingerprint == self.fingerprint {
             return Ok(());
         }
+        let mut dropped = None;
+        if self.pending && !self.write_in_flight && self.reload_on_change {
+            // The pending edits give way to the value written elsewhere.
+            dropped = self.root.as_ref().and_then(|r| r.text().ok());
+            self.pending = false;
+        }
         if self.pending || self.write_in_flight {
             self.remote_changed = true;
             self.message = Some((
@@ -637,6 +660,12 @@ impl EditorState {
                 self.fingerprint = fingerprint;
                 self.typed_text = None;
                 self.remote_changed = false;
+                if let Some(lost) = dropped {
+                    self.message = Some((
+                        NodePath::default(),
+                        format!("The value was changed elsewhere and has been reloaded. Your unapplied version was: {lost}"),
+                    ));
+                }
                 self.rebuild();
                 Ok(())
             }

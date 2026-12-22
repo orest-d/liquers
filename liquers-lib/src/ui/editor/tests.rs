@@ -1691,3 +1691,93 @@ fn editor_egui_draws_split() {
         .join("|");
     assert!(text.contains("previewed"), "the preview is drawn: {text}");
 }
+
+/// `with_reload_on_change`: a change elsewhere while edits are pending reloads the value and drops
+/// the edits, saying so; without it the edits are kept for a conflict at the next write.
+#[test]
+fn reload_on_change_drops_pending_edits() {
+    let mut kept = editor(EditorKind::Query, PROBLEM).with_update_mode(UpdateMode::LivePreview);
+    let mut reloads = editor(EditorKind::Query, PROBLEM)
+        .with_update_mode(UpdateMode::LivePreview)
+        .with_reload_on_change(true);
+    for state in [&mut kept, &mut reloads] {
+        state.apply(set(3, "n", "30")).expect("edit");
+        assert!(state.is_pending());
+    }
+    let elsewhere = Value::from_query(&parse_query(&PROBLEM.replace("head-10", "head-20")).expect("query"));
+    kept.on_snapshot(&elsewhere, Some(fp(2))).expect("kept");
+    assert!(kept.is_pending(), "kept for the conflict");
+    assert!(kept.tree().text.contains("head-30"), "{}", kept.tree().text);
+
+    reloads.on_snapshot(&elsewhere, Some(fp(2))).expect("reloaded");
+    assert!(!reloads.is_pending());
+    assert!(reloads.tree().text.contains("head-20"), "{}", reloads.tree().text);
+    let (_, message) = reloads.tree().message.clone().expect("message");
+    assert!(message.contains("changed elsewhere") && message.contains("head-30"), "{message}");
+    // The next edit is written from the reloaded fingerprint.
+    reloads.apply(set(3, "n", "40")).expect("edit");
+    let EditorEffect::Write { expected, .. } = reloads.apply(EditorCommand::Update).expect("update") else {
+        panic!("expected a write")
+    };
+    assert_eq!(expected, Some(fp(2)));
+}
+
+/// The element: with `with_reload_on_change`, a change elsewhere during a Live preview ends the
+/// followed view's preview; a conflict ends it in any case.
+#[test]
+fn change_elsewhere_and_conflict_end_the_preview() {
+    use crate::ui::app_state::{AppState, DirectAppState};
+    use crate::ui::element::UpdateMessage;
+    use crate::ui::handle::UIHandle;
+    use crate::ui::message::{app_message_channel, AccessorUpdate, AppMessage};
+    use crate::ui::ui_context::UIContext;
+    let (tx, mut rx) = app_message_channel();
+    let app_state: Arc<tokio::sync::Mutex<dyn AppState>> = Arc::new(tokio::sync::Mutex::new(DirectAppState::new()));
+    let ctx = UIContext::new(app_state, tx).with_command_registry(Arc::new(registry()));
+    let address = "-R-key/reports/recipes.yaml/-/ns-acc/accessor/recipe-0/query";
+    let preview_end = |rx: &mut crate::ui::message::AppMessageReceiver| loop {
+        match rx.try_recv() {
+            Ok(AppMessage::UIEvent { handle, event }) => {
+                break handle == UIHandle(9)
+                    && matches!(&event.kind, crate::ui::event::UIEventKind::Named(n) if n == PREVIEW_END_EVENT)
+            }
+            Ok(_) => continue,
+            Err(_) => break false,
+        }
+    };
+    let snapshot = |text: &str, n: u128| {
+        UpdateMessage::Accessor(AccessorUpdate::Snapshot {
+            value: Arc::new(Value::from_query(&parse_query(text).expect("query"))),
+            fingerprint: Some(fp(n)),
+        })
+    };
+    let elsewhere = PROBLEM.replace("head-10", "head-20");
+
+    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Accessor(address.into()))
+        .with_follow(UIHandle(9))
+        .with_reload_on_change(true);
+    assert!(element.reloads_on_change());
+    element.init(UIHandle(1), &ctx).expect("init");
+    element.update(&snapshot(PROBLEM, 1), &ctx);
+    element.apply_commands(vec![set(3, "n", "4")], &ctx);
+    while rx.try_recv().is_ok() {}
+    element.update(&snapshot(&elsewhere, 2), &ctx);
+    assert!(preview_end(&mut rx), "the dropped draft's preview ends");
+    let tree = element.tree().expect("tree");
+    assert!(!tree.pending && tree.text.contains("head-20"), "{}", tree.text);
+
+    // Without the option the draft is kept; the conflict at ✓ reloads and ends the preview.
+    let mut element = EditorElement::new("E", EditorKind::Query, EditorBinding::Accessor(address.into()))
+        .with_follow(UIHandle(9));
+    element.init(UIHandle(1), &ctx).expect("init");
+    element.update(&snapshot(PROBLEM, 1), &ctx);
+    element.apply_commands(vec![set(3, "n", "4")], &ctx);
+    element.update(&snapshot(&elsewhere, 2), &ctx);
+    assert!(element.tree().expect("tree").pending, "kept");
+    while rx.try_recv().is_ok() {}
+    element.apply_commands(vec![EditorCommand::Update], &ctx);
+    let live = Arc::new(Value::from_query(&parse_query(&elsewhere).expect("query")));
+    element.update(&UpdateMessage::Accessor(AccessorUpdate::Conflict { value: live, fingerprint: Some(fp(2)) }), &ctx);
+    assert!(preview_end(&mut rx), "a conflict ends the preview");
+    assert!(!element.tree().expect("tree").pending);
+}

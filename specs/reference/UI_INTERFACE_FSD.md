@@ -426,8 +426,12 @@ folder }`; `AppRunner` answers with `UpdateMessage::Accessor(AccessorUpdate)` (`
 `Written`, `Conflict` with the live value, `Failed`) and `UpdateMessage::Directory`. The runner
 keeps one watched accessor per handle and turns each `Changed` event into a fresh snapshot, so a
 second editor of the same recipe follows. A write is `set_if` against the fingerprint the copy was
-loaded from: a conflict reloads the live value and reports the refused text. At most one write is
-in flight; edits made meanwhile are written when it completes.
+loaded from: a conflict reloads the live value, reports the refused text and ends a Live preview
+(`lq:preview-end` to a followed recipe view). At most one write is in flight; edits made meanwhile
+are written when it completes. A change elsewhere while edits are pending is not loaded: the edits
+are kept and the next write reports the conflict, unless the element was built
+`with_reload_on_change(true)` (saved as `reload_on_change`), which reloads the value at once, drops
+the pending edits, says so with the dropped text and ends their preview.
 
 **Stored form.** A query editor writes its value as a query or as a pipeline by its
 `StoredForm` (design `design/editor-query-form/`): `Keep` (the default) writes the form the value
@@ -1071,6 +1075,7 @@ Candidate universal operations identified across use cases:
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | §Editors: a conflict ends the Live preview; `EditorElement::with_reload_on_change` drops pending edits on a change elsewhere. | DPL issue `LIQUERS-EDITOR-CONFLICT-LEAVES-THE-PREVIEW` |
 | 2026-11-23 | §Editors: Node arguments — `NodeSelector`, `AppMessage::NodeContext` / `RenameData`, `EditorCommand::RenameNode`. | `design/recipe-tree/` |
 | 2026-03-02 | Present at repository import; content unchanged since. Not reviewed against the implementation. | migration |
 | 2026-10-30 | Event Handling: implemented UI events (`UIEvent`, `data-lq-*` markup, keyboard precedence, limits). Only that section was reviewed against the implementation. | ui-events |
