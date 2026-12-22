@@ -4,7 +4,7 @@ title: Asset Manager Implementation Guide
 kind: guide
 audience: both
 area: [core/assets]
-reviewed: 2026-10-22
+reviewed: 2026-12-22
 ---
 # Asset Manager Implementation Guide
 
@@ -151,7 +151,8 @@ impl<E: Environment> AssetManager<E> for MinimalInlineAssetManager<E> {
 
 | Method | Why |
 |---|---|
-| `dependency_audit_policy`, `version_verification`, `external_change_policy`, `recipe_cache_strategy`, `query_cache_strategy`, `cut_predecessors` | The defaults return constants (the last three: `All`, `All`, `true`, which is the behaviour before caching strategies existed) and ignore `AssetManagerOptions`. Return what `build` received, or the options are silently lost. |
+| `dependency_audit_policy`, `version_verification`, `external_change_policy`, `recipe_cache_strategy`, `query_cache_strategy`, `cut_predecessors`, `stale_run_cancel_window` | The defaults return constants (the last four: `All`, `All`, `true`, 10 s, which is the behaviour before these options existed) and ignore `AssetManagerOptions`. Return what `build` received, or the options are silently lost. |
+| `detached_runs` | The default `None` keeps no detached runs, so every run a recipe or input change supersedes is cancelled, whatever its age. Hold a `DetachedRuns` and return it to let old stale runs finish (`ASSETS.md` §A run that goes stale); your `set_binary`, `set_state` and `remove` should then call `cancel_detached_run`'s equivalent (`take` the key's run and cancel it). |
 | `get_dependency_asset_with_payload` | The default ignores the payload. Create a fresh query asset, `set_payload_path`, then run it with the payload. |
 | `remove_key_asset_if` | The default is lookup-compare-remove, correct but not atomic. Do it under your map lock. |
 | `apply_queued(recipe, to)` | The default builds the unregistered asset (`AssetData::new_ext(next_id_for_asset(), .., to, None, get_envref())`), evaluates it inline and returns `Ok(asset)` even when the evaluation failed (the failure is in the asset) — correct for an inline manager, so keep it there. A **queued** manager overrides it to submit the asset to its job queue and return **without waiting**, as `DefaultAssetManager` does. Callers follow the returned asset — the web API's argument overrides depend on this. |
@@ -527,6 +528,7 @@ store conformance suite: shared scenarios, no rule numbers and no capability mod
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | Provided accessors gain `stale_run_cancel_window` and `detached_runs` (the stale-run policy). | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-10-22 | §3 What to hold: hold the environment weakly and override `try_get_envref`; §11 drops the reference-cycle limit. | `design/environment-manager-reference-cycle/` |
 | 2026-10-18 | §Primitives `track_installed`: the installed records replace the key's previous incoming edges. | fix (`design/replacing-write-drops-stale-dependency-edges/`) |
 | 2026-10-12 | §4: the evaluation session and what it asks of `get_dependency_asset` (return a failed asset; no per-link nesting); `apply_for`. §11: three limits (external managers cannot share a session; inline chains through dynamic or volatile links still nest; pinned assets live per session). | phase-5 (`design/dependency-resolved-once-per-evaluation/`) |

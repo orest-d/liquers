@@ -2,11 +2,11 @@
 id: CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED
 kind: issue
 title: An expiry cascade that reaches a registered dependent still evaluating is dropped, so it finishes Ready on a superseded input
-status: draft
+status: closed
 priority: P2
 complexity: M
 area: [core/assets]
-design: cascade-marks-in-flight-dependent-stale
+design: cancel-superseded-evaluations
 created: 2026-10-21
 github:
 ---
@@ -67,3 +67,7 @@ dependent compares its records with the dependency manager at finalization (as
 which is the uncached special case; its design names this as a non-goal. Related:
 `RUNTIME-DEPENDENCY-RECORD-AGAINST-SUPERSEDED-VERSION-IS-NOT-CHECKED` (records a command adds
 itself; different path).
+
+## Resolution
+
+Fixed by `cancel-superseded-evaluations` (2026-12-22), which absorbed `cascade-marks-in-flight-dependent-stale`: a cascade reaching a running dependent supersedes it on new content and otherwise marks it stale, so it finishes `Expired`.

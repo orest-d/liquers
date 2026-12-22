@@ -3,7 +3,7 @@ title: Asset Evaluation — Flows and Public Surface
 kind: reference
 audience: internal
 area: [core/assets]
-reviewed: 2026-10-27
+reviewed: 2026-12-22
 ---
 # Asset Evaluation — Flows and Public Surface
 
@@ -276,7 +276,7 @@ Every route but a supplied `Expired` status records an `ExpiryReason` on each as
 | Immediate manager's lazy check, on `get` / `get_asset` of a `Ready` asset whose deadline has passed | `Direct { Deadline }`, then a fresh asset is built | `Cascaded { Deadline }`, as from the monitor |
 | `AssetRef::expire`, `AssetManager::expire(key)` | `Direct { Explicit }` | `Cascaded { Explicit }` |
 | Evaluation that consumed a dependency expired meanwhile (step 6) | `Direct { StaleDependency }` | `Cascaded { StaleDependency }` |
-| Cascade from a new version (`Updated`), an audit (`Audit`), an outside edit (`UpdatedInStore`) or a removal (`Removed`) | not expired | `Cascaded { … }` |
+| Cascade from a new version (`Updated`), an audit (`Audit`), an outside edit (`UpdatedInStore`) or a removal (`Removed`) | not expired | `Cascaded { … }`; a **running** keyed dependent that read the changed key is superseded on `Updated` / `UpdatedInStore` (unmapped, then cancelled or detached, [`ASSETS.md`](ASSETS.md) §A run that goes stale) and takes the stale-dependency route on the others |
 | `set_state` / `set_binary` with a supplied `Expired` status | no reason recorded (kept as supplied); the log gains the warning `Asset expired` and an after-the-fact info entry | `Cascaded { Updated }` for the written version |
 
 **Lazy expiry cascades.** The immediate manager has no monitor: laziness is how it discovers that
@@ -375,6 +375,7 @@ arrives mid-evaluation and must join the first rather than be turned away.
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | §Routes into `Expired`: a running keyed dependent is superseded by a content change, or takes the stale route, instead of the cascade being dropped. | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-10-27 | §7: a dropped inline claim that cannot take the lock marks the run abandoned and wakes waiters; the next inline claim takes it over. | `design/inline-run-claim-repair-under-lock-contention/` |
 | 2026-10-25 | §Reusing a stored asset: with no recipe, the fast track's reason for declining is the answer (`AssetNotFound` for an absent or metadata-only key); a store directory is a `Directory` state, never cached; a recipe for a directory key fails with `AssetNotSupported`. | `design/key-without-recipe-answer/` |
 | 2026-10-20 | Links to `reference/api/DOC_08_RECIPES_PLANS.md` follow its promotion to `reference/RECIPES_AND_PLANS.md`. | DOC-08 promotion |

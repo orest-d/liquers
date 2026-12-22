@@ -107,6 +107,7 @@ volatility work all landed in `assets.rs`.
 - **Dependency graph upkeep: dead weak dependents pruned, a replacing write drops stale edges, a write that creates or empties a folder refreshes the listings above it, a payload-requiring keyed recipe rejected before an asset exists** — built → [`reference/DEPENDENCIES_STATUS.md`](reference/DEPENDENCIES_STATUS.md) *(designs in [`design/dependent-asset-weak-reference-pruning/`](design/dependent-asset-weak-reference-pruning/), [`design/replacing-write-drops-stale-dependency-edges/`](design/replacing-write-drops-stale-dependency-edges/), [`design/new-folder-write-ancestor-listing-refresh/`](design/new-folder-write-ancestor-listing-refresh/), [`design/default-asset-manager-recipe-opt-payload-check/`](design/default-asset-manager-recipe-opt-payload-check/))*
 - **Asset managers outside core** — documented → [`guides/ASSET_MANAGER_IMPLEMENTATION_GUIDE.md`](guides/ASSET_MANAGER_IMPLEMENTATION_GUIDE.md) *(design in [`design/dependency-audit-and-expiry-provenance/`](design/dependency-audit-and-expiry-provenance/))*
 - **Caching strategies (what is kept for reuse), `cached: false` commands, positional `v`** — documented → [`reference/ASSETS.md`](reference/ASSETS.md) §When an asset is kept for reuse *(positional `v`: [`reference/RECIPES_AND_PLANS.md`](reference/RECIPES_AND_PLANS.md) §Planner instructions and §Predecessor boundaries, [`reference/ENVIRONMENT_CONFIG.md`](reference/ENVIRONMENT_CONFIG.md); how to choose: [`guides/ENVIRONMENT_CONSTRUCTION_GUIDE.md`](guides/ENVIRONMENT_CONSTRUCTION_GUIDE.md) §Choosing caching strategies; design in [`design/plan-policy/`](design/plan-policy/))*
+- **A run that goes stale: a recipe or input change cancels a young run or detaches an old one (`stale_run_cancel_window_ms`)** — built → [`reference/ASSETS.md`](reference/ASSETS.md) §A run that goes stale *(design in [`design/cancel-superseded-evaluations/`](design/cancel-superseded-evaluations/))*
 - **Combined expiration algebra** — planned → [`issues/COMBINED-EXPIRES.md`](issues/COMBINED-EXPIRES.md)
 - **Execution classes beyond simple loading** — planned → [`issues/EXTENDED-FAST-TRACK.md`](issues/EXTENDED-FAST-TRACK.md)
 - **Asset garbage collection** — planned → [`issues/CORE-ASSET-GC.md`](issues/CORE-ASSET-GC.md)
@@ -372,7 +373,6 @@ deliberately folded behind a broader line.
 - design `build-matrix-path-filters`
 - design `build-sysinfo-rustc-compatibility`
 - design `cancel-point-of-no-return`
-- design `cascade-marks-in-flight-dependent-stale`
 - design `central-storage-model`
 - design `column-mut-zero-copy-validity`
 - design `column-slice-shared-buffers`

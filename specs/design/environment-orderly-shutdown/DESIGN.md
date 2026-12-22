@@ -110,6 +110,9 @@ a timeout argument (decision 1); binding API (decision 4); `AsyncStore::sync`, a
 
 ### Design Dependencies
 
+- `cancel-superseded-evaluations` (2026-12-22, in review): **overlaps**. It adds detached runs
+  (`AssetManager::detached_runs`), which run without a map entry; `Cancel` must cancel them too and
+  `Drain` must wait for them.
 - `environment-manager-reference-cycle` (ready, not implemented): **requires** (order). Both
   change `RunClaim`, `InlineRunClaim` and `try_claim_for_run*` (its pin, this guard), so it lands
   first. It split this feature off (decision 4; E5 keeps them two designs).

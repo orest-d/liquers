@@ -21,6 +21,52 @@
 //! environment (`DefaultAssetManager<E>` where `E` owns an `Arc<DefaultAssetManager<E>>`), so
 //! naming it directly produces an infinitely recursive type. A kind that is not parameterized by
 //! `E` breaks the recursion and carries the manager as a generic associated type.
+//!
+//! # Main components
+//!
+//! - [`EnvironmentBuilder`]: collects the store, recipe providers, commands and options, and
+//!   [`build`](EnvironmentBuilder::build)s a started environment.
+//! - [`AssetManagerKind`] with [`Queued`] (native, job queue) and [`Inline`] (spawn-free, wasm32);
+//!   [`DefaultKind`] picks the one for the target.
+//! - [`AssetManagerOptions`]: the manager's policies, also read from the `assets:` section of a
+//!   configuration document: job capacity, dependency audit, version verification, external
+//!   changes, caching strategies, and the stale-run policy's cancel time window
+//!   ([`AssetManagerOptions::stale_run_cancel_window`]; a run whose recipe or input changed is
+//!   cancelled inside it and left to finish `Expired` after it).
+//!
+//! # Where it is used
+//!
+//! Every host builds its environment here: `liquers-lib`'s `DefaultEnvironment`, `liquers-axum`,
+//! `liquers-py`'s `Environment` and `liquers-web` (with [`Inline`]). Tests use it to pick a
+//! manager kind and its options.
+//!
+//! # Related concepts
+//!
+//! - [`crate::environment_config`]: the configuration document whose `assets:` section
+//!   deserializes into [`AssetManagerOptions`].
+//! - [`crate::assets`]: what the options govern, including §A run that goes stale of
+//!   `specs/reference/ASSETS.md`.
+//! - [`crate::context::Environment::try_to_ref`]: the readiness sequence the builder delegates to.
+//!
+//! # Examples
+//!
+//! ```
+//! # use std::time::Duration;
+//! # use liquers_core::assets::AssetManager;
+//! # use liquers_core::environment_builder::{AssetManagerOptions, EnvironmentBuilder};
+//! # use liquers_core::value::Value;
+//! # #[tokio::main]
+//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // Let a superseded run that has been going for 30 s or more finish instead of cancelling it.
+//! let window = Duration::from_secs(30);
+//! let options = AssetManagerOptions::default().with_stale_run_cancel_window(window);
+//! let envref = EnvironmentBuilder::<Value>::new()
+//!     .with_asset_manager_options(options)
+//!     .build()?;
+//! assert!(envref.get_asset_manager().is_started());
+//! assert_eq!(envref.get_asset_manager().stale_run_cancel_window(), window);
+//! # Ok(()) }
+//! ```
 
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -83,7 +129,18 @@ pub struct AssetManagerOptions {
     /// plain `bool` would default to "never cut".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cut_predecessors: Option<bool>,
+    /// The stale-run policy's cancel time window, in milliseconds. When a recipe or input change
+    /// reaches a running keyed asset, a run that started less than this ago is cancelled; an
+    /// older one is detached and allowed to finish as `Expired`, writing nothing
+    /// (`specs/design/cancel-superseded-evaluations/`). `None` means
+    /// [`DEFAULT_STALE_RUN_CANCEL_WINDOW_MS`]; `Some(0)` detaches every started run. An integer,
+    /// so this type keeps its `Eq`. Read it through [`Self::stale_run_cancel_window`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale_run_cancel_window_ms: Option<u64>,
 }
+
+/// The default of [`AssetManagerOptions::stale_run_cancel_window_ms`]: ten seconds.
+pub const DEFAULT_STALE_RUN_CANCEL_WINDOW_MS: u64 = 10_000;
 
 /// When recorded dependency versions are verified against current ones.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +228,20 @@ impl AssetManagerOptions {
     /// Whether predecessor boundaries are cut; `true` unless set to `false`.
     pub fn cut_predecessors(&self) -> bool {
         self.cut_predecessors.unwrap_or(true)
+    }
+
+    /// Sets the stale-run policy's cancel time window (stored in whole milliseconds).
+    pub fn with_stale_run_cancel_window(mut self, window: std::time::Duration) -> Self {
+        self.stale_run_cancel_window_ms = Some(u64::try_from(window.as_millis()).unwrap_or(u64::MAX));
+        self
+    }
+
+    /// The stale-run policy's cancel time window; ten seconds unless set.
+    pub fn stale_run_cancel_window(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(
+            self.stale_run_cancel_window_ms
+                .unwrap_or(DEFAULT_STALE_RUN_CANCEL_WINDOW_MS),
+        )
     }
 }
 
@@ -1072,6 +1143,26 @@ mod tests {
         assert!(yaml.contains("external_change: corrupted"), "{yaml}");
         let back: AssetManagerOptions = serde_yaml::from_str(&yaml).expect("parse");
         assert_eq!(back, options);
+    }
+
+    /// AC-8 of `cancel-superseded-evaluations`: ten seconds when absent, `0` accepted, and the
+    /// field round-trips through the `assets:` YAML (absent when unset).
+    #[test]
+    fn stale_run_cancel_window_default_and_yaml() {
+        let default = AssetManagerOptions::default();
+        assert_eq!(default.stale_run_cancel_window(), std::time::Duration::from_secs(10));
+        let yaml = serde_yaml::to_string(&default).expect("serialize");
+        assert!(!yaml.contains("stale_run_cancel_window_ms"), "{yaml}");
+
+        let zero: AssetManagerOptions =
+            serde_yaml::from_str("stale_run_cancel_window_ms: 0").expect("deserialize");
+        assert_eq!(zero.stale_run_cancel_window(), std::time::Duration::ZERO);
+        let yaml = serde_yaml::to_string(&zero).expect("serialize");
+        assert!(yaml.contains("stale_run_cancel_window_ms: 0"), "{yaml}");
+
+        let set = AssetManagerOptions::default()
+            .with_stale_run_cancel_window(std::time::Duration::from_millis(2500));
+        assert_eq!(set.stale_run_cancel_window_ms, Some(2500));
     }
 
     #[test]

@@ -26,6 +26,7 @@
 //! - [`AssetRef`]: the handle a caller reads, waits on and cancels.
 //! - [`ClosureAsset`]: an ad-hoc asset that runs a Rust closure with an asset's context.
 //! - [`DefaultAssetManager`] (queued, native) and [`ImmediateAssetManager`] (inline, wasm32).
+//! - [`DetachedRuns`]: a manager's detached runs, at most one per key (the stale-run policy).
 //!
 //! # Where it is used
 //!
@@ -335,6 +336,15 @@
 //! seconds for the run to finish and returns `Ok(())` on timeout. Replacing an asset
 //! (`set`, `set_state`, `remove`, `to_override`) uses
 //! [`AssetRef::cancel_for_replacement`], which discards the run's late result.
+//!
+//! A run that goes stale is superseded: when new content reaches something a running keyed asset
+//! has read (its own recipe's version, or a dependency it waited for), the manager unmaps it at
+//! once, so the next request starts a current run. A run younger than
+//! [`AssetManager::stale_run_cancel_window`] is cancelled; an older one is detached
+//! ([`AssetManager::detached_runs`]) and finishes `Expired` without writing, until the key's next
+//! valid result cancels it. A key never has more than two runs. Deadlines, explicit expiries,
+//! audits and removals keep the stale-dependency route for a running dependent instead
+//! (`specs/reference/ASSETS.md` §A run that goes stale).
 //!
 //! # Manager implementations
 //!
@@ -831,6 +841,15 @@ impl std::fmt::Debug for CancellationRequest {
     }
 }
 
+/// What the stale-run policy reads about a dependent the cascade reached
+/// ([`AssetRef::stale_run_facts`]).
+pub(crate) struct StaleRunFacts {
+    status: Status,
+    /// The current run consumed the dependency the cascade came through.
+    consumed: bool,
+    started: Option<chrono::DateTime<chrono::Utc>>,
+}
+
 /// Whether `status` belongs to an evaluation that has not reached its terminal status yet.
 /// Every terminal transition of a run (ready, failed, cancelled) happens from one of these, once.
 fn is_in_flight(status: Status) -> bool {
@@ -850,6 +869,80 @@ fn is_in_flight(status: Status) -> bool {
         | Status::Source
         | Status::Override
         | Status::Volatile => false,
+    }
+}
+
+/// The detached runs of a manager's keys: at most one per key.
+///
+/// A detached run is a keyed run that went stale while it ran and had been running for at least
+/// the manager's cancel time window ([`AssetManager::stale_run_cancel_window`]). It was unmapped
+/// from its key and keeps running, but finishes `Expired`, writing and registering nothing; the
+/// key's next valid result cancels it (`specs/design/cancel-superseded-evaluations/`). Keeping it
+/// here is what bounds a key to two runs at a time: one detached, one current.
+///
+/// Locked only for a brief synchronous insert, lookup or removal, never across an `.await`.
+pub struct DetachedRuns<E: Environment> {
+    runs: std::sync::Mutex<HashMap<Key, AssetRef<E>>>,
+}
+
+impl<E: Environment> Default for DetachedRuns<E> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<E: Environment> DetachedRuns<E> {
+    /// An empty set.
+    pub fn new() -> Self {
+        DetachedRuns {
+            runs: std::sync::Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The map, recovering it from a poisoned lock: every operation on it is a single map call,
+    /// so a panic elsewhere cannot have left it half-updated.
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<Key, AssetRef<E>>> {
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Whether `key` has a detached run.
+    pub fn has(&self, key: &Key) -> bool {
+        self.lock().contains_key(key)
+    }
+
+    /// Record `run` as `key`'s detached run, unless `key` already has one: `false` then.
+    pub fn try_insert(&self, key: &Key, run: AssetRef<E>) -> bool {
+        let mut runs = self.lock();
+        if runs.contains_key(key) {
+            return false;
+        }
+        runs.insert(key.clone(), run);
+        true
+    }
+
+    /// Remove and return `key`'s detached run.
+    pub fn take(&self, key: &Key) -> Option<AssetRef<E>> {
+        self.lock().remove(key)
+    }
+
+    /// Remove `key`'s detached run only if it is the asset `asset_id` (a detached run that
+    /// finished). Returns whether it removed it.
+    pub fn remove_if(&self, key: &Key, asset_id: u64) -> bool {
+        let mut runs = self.lock();
+        match runs.get(key) {
+            Some(run) if run.id() == asset_id => {
+                runs.remove(key);
+                true
+            }
+            Some(_) | None => false,
+        }
+    }
+
+    /// Every detached run, for a shutdown that cancels or waits for them.
+    pub fn all(&self) -> Vec<AssetRef<E>> {
+        self.lock().values().cloned().collect()
     }
 }
 
@@ -946,6 +1039,23 @@ pub struct AssetData<E: Environment> {
     /// is labeled `Expired` — with `Direct { StaleDependency { dependency } }` as its reason — so
     /// the next access recomputes it. See `wait_for_dependency`.
     stale_dependency: Option<DependencyKey>,
+
+    /// When the current run started: set on the first move into `Dependencies` or `Processing`,
+    /// cleared by a move back to `Recipe` or `Submitted`. The stale-run policy compares it with the
+    /// manager's cancel time window. `chrono`, because `std::time::Instant` panics on wasm32.
+    run_started: Option<chrono::DateTime<chrono::Utc>>,
+    /// What the current run has consumed: its own recipe (`-R-recipe/<key>`) and every
+    /// dependency it waited for. A change reaches a running asset through the dependency graph,
+    /// whose edges may be left over from an earlier run; only a change to something in this list
+    /// supersedes the run.
+    consumed: Vec<DependencyRecord>,
+    /// The version of its own recipe the current run read, for a keyed run. A recipe change is
+    /// compared with it directly: the run's edge to its recipe enters the dependency graph only
+    /// when the run completes, so the cascade cannot reach a running asset through it.
+    consumed_recipe_version: Option<Version>,
+    /// Set when the manager detached this run: it was superseded after running for at least the
+    /// cancel time window. It runs on, but finishes `Expired` and writes and registers nothing.
+    detached: bool,
 
     /// The key's resolved recipe declared a non-empty title, which is then final: a command's
     /// `Context::set_title` does not replace it. See `design/context-title-description/`.
@@ -1476,6 +1586,10 @@ impl<E: Environment> AssetData<E> {
             persistence_status: PersistenceStatus::None,
             last_persistence_error: None,
             stale_dependency: None,
+            run_started: None,
+            consumed: Vec::new(),
+            consumed_recipe_version: None,
+            detached: false,
             recipe_sets_title: false,
             recipe_sets_description: false,
             inline_run_abandoned: Arc::new(AtomicBool::new(false)),
@@ -2142,10 +2256,69 @@ impl<E: Environment> AssetData<E> {
                 self.status,
                 status
             );
+            self.note_run_phase(status);
             self.status = status;
             self.metadata.set_status(status)?;
         }
         Ok(())
+    }
+
+    /// Track the run's start for the stale-run policy: a run starts on the first move into
+    /// `Dependencies` or `Processing`, and a move back to `Recipe` or `Submitted` (a repaired or
+    /// re-parked run) forgets it, together with what it consumed.
+    fn note_run_phase(&mut self, status: Status) {
+        match status {
+            Status::Dependencies | Status::Processing => {
+                if self.run_started.is_none() {
+                    self.run_started = Some(chrono::Utc::now());
+                }
+            }
+            Status::Recipe | Status::Submitted => {
+                self.run_started = None;
+                self.consumed.clear();
+                self.consumed_recipe_version = None;
+            }
+            Status::None
+            | Status::Partial
+            | Status::Directory
+            | Status::Error
+            | Status::Storing
+            | Status::Ready
+            | Status::Expired
+            | Status::Cancelled
+            | Status::Source
+            | Status::Override
+            | Status::Volatile => {}
+        }
+    }
+
+    /// Record that the current run consumed `record.key` at `record.version`: one record per
+    /// key, and a concrete version replaces an unknown one, as the run's dependency records do.
+    pub(crate) fn note_consumed(&mut self, record: DependencyRecord) {
+        match self.consumed.iter_mut().find(|r| r.key == record.key) {
+            Some(existing) => {
+                if existing.version.is_unknown() || !record.version.is_unknown() {
+                    existing.version = record.version;
+                }
+            }
+            None => self.consumed.push(record),
+        }
+    }
+
+    /// Whether a change of `via` to `new_version` makes the current run stale. `via` must have
+    /// been consumed. With no version to compare (`None`: an explicit expiry, a deadline, a
+    /// removal, or a cascade from further up), the change is taken as real. With one, the run is
+    /// stale only if it read a known, different version: a recorded unknown version cannot tell a
+    /// first sighting of the dependency's version (as when the run's own read registers it) from
+    /// a change, and the completion-time check (`superseded_record`) remains for that case.
+    fn consumed_stale(&self, via: &DependencyKey, new_version: Option<Version>) -> bool {
+        match self.consumed.iter().find(|r| &r.key == via) {
+            None => false,
+            Some(read) => match new_version {
+                None => true,
+                Some(version) => !read.version.is_unknown() && read.version != version,
+            },
+        }
     }
 
     /// Poll the current state without any async operations.
@@ -2691,6 +2864,18 @@ pub(crate) async fn register_recipe_version<E: Environment, M: AssetManager<E> +
     manager
         .expire_dependencies_result(expired, ExpiryCause::Updated { version })
         .await;
+    // A running keyed asset that read another version of this recipe is not reached by the
+    // cascade (its edge to the recipe is registered only when it completes): supersede it here
+    // (`specs/design/cancel-superseded-evaluations/`).
+    if let Some(asset) = manager.lookup_key_asset(key) {
+        if asset.consumed_recipe_version().await.is_some_and(|read| read != version) {
+            let via = DependencyKey::from_recipe_key(key);
+            let reason = ExpiryReason::Direct {
+                cause: ExpiryCause::Updated { version },
+            };
+            supersede_key_asset(manager, key, asset, &via, Some(version), reason).await;
+        }
+    }
     version
 }
 
@@ -3066,6 +3251,7 @@ impl<E: Environment> AssetRef<E> {
 
         {
             let mut lock = self.data.write().await;
+            lock.note_consumed(DependencyRecord::new(dep_key.clone(), version));
             if let Some(existing) = lock
                 .metadata
                 .get_dependencies()
@@ -4778,6 +4964,17 @@ impl<E: Environment> AssetRef<E> {
                             DependencyKey::from_recipe_key(&key),
                             recipe_version,
                         ));
+                        // Consumed only now, after the registration above: a cascade that
+                        // registration starts (an edge from an earlier run) must not supersede
+                        // the run that is reading the current recipe.
+                        {
+                            let mut lock = self.data.write().await;
+                            lock.note_consumed(DependencyRecord::new(
+                                DependencyKey::from_recipe_key(&key),
+                                recipe_version,
+                            ));
+                            lock.consumed_recipe_version = Some(recipe_version);
+                        }
                         // The asset starts with an ad-hoc key recipe before provider lookup. Once
                         // the stored recipe is resolved, make its identity and human-facing
                         // metadata the asset's authoritative recipe metadata.
@@ -5017,9 +5214,23 @@ impl<E: Environment> AssetRef<E> {
                 // reason; the second is that the hand-off carries no dependency records, so a
                 // stored delegating asset would hold a real version with an empty dependency list
                 // — which `try_fast_track` later reads as "nothing to check".
-                let is_keyed = self.data.read().await.key.is_some();
+                let (is_keyed, detached) = {
+                    let lock = self.data.read().await;
+                    (lock.key.is_some(), lock.detached)
+                };
+                if detached {
+                    // Superseded and detached: it finished `Expired` (the stale route), and that
+                    // is all. The key belongs to the current run, so nothing is stored,
+                    // registered or cascaded (`cancel-superseded-evaluations` AC-7).
+                    self.release_detached_slot().await;
+                    return Ok(true);
+                }
                 if is_keyed && matches!(origin, ValueOrigin::Computed) {
                     self.persist_with_status_tracking(save_in_background).await;
+                }
+                if is_keyed && stale_dependency.is_none() && !lock_is_volatile {
+                    // A valid result ends the key's detached run, if any (AC-6).
+                    self.cancel_detached_run_of_key().await;
                 }
 
                 // Register in DM for non-volatile assets.
@@ -5492,6 +5703,117 @@ impl<E: Environment> AssetRef<E> {
             self.discard_run("replaced").await?;
         }
         Ok(())
+    }
+
+    /// What the stale-run policy needs to know about this asset, read under one lock: its
+    /// status, whether a change of `via` to `new_version` makes its current run stale
+    /// ([`AssetData::consumed_stale`]), and when that run started.
+    pub(crate) async fn stale_run_facts(
+        &self,
+        via: &DependencyKey,
+        new_version: Option<Version>,
+    ) -> StaleRunFacts {
+        let lock = self.data.read().await;
+        StaleRunFacts {
+            status: lock.status,
+            consumed: lock.consumed_stale(via, new_version),
+            started: lock.run_started,
+        }
+    }
+
+    /// Detach this run for a replacement: it was superseded by a change to `via` after running
+    /// for at least the cancel time window. The run goes on, but nothing more is written for it
+    /// (the metadata saver is closed), and finalization ends it `Expired` with
+    /// `Direct { StaleDependency { via } }` without persisting, registering or cascading.
+    /// Returns `false` when the run had already finished, and then changes nothing.
+    pub(crate) async fn detach_for_replacement(&self, via: DependencyKey) -> bool {
+        let saver = {
+            let mut lock = self.data.write().await;
+            if !is_in_flight(lock.status) {
+                return false;
+            }
+            lock.detached = true;
+            lock.note_stale_dependency(via.clone());
+            let _ = lock.metadata.add_log_entry(LogEntry::warning(format!(
+                "Detached: {} changed while this evaluation ran; it finishes as expired and its result is not stored",
+                via
+            )));
+            lock.metadata_saver.clone()
+        };
+        saver.close().await;
+        true
+    }
+
+    /// For a cascade that reached this asset through `via` while it runs (`Dependencies`,
+    /// `Processing`, `Partial`): if the run consumed `via`, it takes the stale-dependency route
+    /// and finishes `Expired`. Returns whether the asset was running (and so is handled here);
+    /// `false` leaves it to the ordinary expiry.
+    pub(crate) async fn mark_stale_if_running(
+        &self,
+        via: &DependencyKey,
+        new_version: Option<Version>,
+    ) -> bool {
+        let mut lock = self.data.write().await;
+        match lock.status {
+            Status::Dependencies | Status::Processing | Status::Partial => {
+                if lock.consumed_stale(via, new_version) {
+                    lock.note_stale_dependency(via.clone());
+                }
+                true
+            }
+            Status::None
+            | Status::Recipe
+            | Status::Submitted
+            | Status::Directory
+            | Status::Error
+            | Status::Storing
+            | Status::Ready
+            | Status::Expired
+            | Status::Cancelled
+            | Status::Source
+            | Status::Override
+            | Status::Volatile => false,
+        }
+    }
+
+    /// End this superseded run as `Cancelled` without writing anything more for it, like
+    /// [`Self::cancel_for_replacement`] but naming the cause "superseded". The caller has
+    /// unmapped it.
+    pub(crate) async fn cancel_superseded(&self) -> Result<(), Error> {
+        let saver = self.data.read().await.metadata_saver.clone();
+        saver.close().await;
+        if is_in_flight(self.status().await) {
+            self.discard_run("superseded").await?;
+        }
+        Ok(())
+    }
+
+    /// The version of its own recipe the current run read, if it is a keyed run that has
+    /// resolved its recipe.
+    pub(crate) async fn consumed_recipe_version(&self) -> Option<Version> {
+        self.data.read().await.consumed_recipe_version
+    }
+
+    /// A detached run that finished leaves its key's detached-run slot.
+    async fn release_detached_slot(&self) {
+        let Some(key) = self.key().await else {
+            return;
+        };
+        if let Ok(envref) = self.try_get_envref().await {
+            if let Some(runs) = envref.get_asset_manager().detached_runs() {
+                runs.remove_if(&key, self.id());
+            }
+        }
+    }
+
+    /// Cancel the detached run of this asset's key, now that the key has a valid result.
+    async fn cancel_detached_run_of_key(&self) {
+        let Some(key) = self.key().await else {
+            return;
+        };
+        if let Ok(envref) = self.try_get_envref().await {
+            cancel_detached_run(envref.get_asset_manager().as_ref(), &key).await;
+        }
     }
 
     /// End an in-flight run as `Cancelled` without writing to the store, so its late result is
@@ -6412,6 +6734,156 @@ pub(crate) fn load_command_versions_sync<E: Environment>(
     changed
 }
 
+/// Apply the stale-run policy to `asset`, the mapped asset of `key`, which an expiry cascade
+/// reached through `via` (`specs/design/cancel-superseded-evaluations/`).
+///
+/// - Not started (`None`, `Recipe`, `Submitted`): left alone. It resolves its recipe and reads
+///   its inputs when it starts, so it computes from the current ones; cancelling it would only
+///   cost its place in the queue.
+/// - Running, and its run consumed `via` at a version this change replaces
+///   ([`AssetData::consumed_stale`]): it is superseded. Unmapped first, so the next `get`
+///   starts a run with the current recipe and inputs; then cancelled if it started less than the
+///   manager's cancel time window ago, if the manager keeps no detached runs, or if `key` already
+///   has a detached run (at most two runs per key); otherwise detached, to finish `Expired`
+///   without writing.
+/// - Running, but `via` not consumed (an edge left by an earlier run, or an input not read
+///   yet): left alone; it reads the current value when it gets there.
+/// - Finished: expired as before ([`AssetRef::expire_without_cascade`]).
+///
+/// Subscribers of an unmapped asset get [`AssetNotificationMessage::Removed`]. Never takes
+/// `key_mutation_lock`: a cascade may run under it. Failures are reported on stderr and
+/// otherwise ignored, as the cascade's refusals always were.
+async fn supersede_key_asset<E: Environment, M: AssetManager<E> + ?Sized>(
+    manager: &M,
+    key: &Key,
+    asset: AssetRef<E>,
+    via: &DependencyKey,
+    new_version: Option<Version>,
+    reason: ExpiryReason,
+) {
+    let facts = asset.stale_run_facts(via, new_version).await;
+    let detach = match facts.status {
+        // Not started: it resolves its recipe and reads its inputs when it starts, so it will
+        // compute from the current ones. Left in the queue.
+        Status::None | Status::Recipe | Status::Submitted => return,
+        Status::Dependencies | Status::Processing | Status::Partial => {
+            if !facts.consumed {
+                return;
+            }
+            let old_enough = match facts.started {
+                Some(started) => {
+                    let age = chrono::Utc::now().signed_duration_since(started);
+                    age.to_std()
+                        .map(|age| age >= manager.stale_run_cancel_window())
+                        .unwrap_or(false)
+                }
+                None => false,
+            };
+            old_enough
+                && manager
+                    .detached_runs()
+                    .map(|runs| !runs.has(key))
+                    .unwrap_or(false)
+        }
+        Status::Directory
+        | Status::Error
+        | Status::Storing
+        | Status::Ready
+        | Status::Expired
+        | Status::Cancelled
+        | Status::Source
+        | Status::Override
+        | Status::Volatile => {
+            let _ = asset.expire_without_cascade(reason).await;
+            return;
+        }
+    };
+    if !manager.remove_key_asset_if(key, asset.id()).await {
+            // Replaced in between: the asset now mapped is someone else's run.
+        return;
+    }
+    let detached = if detach {
+        let detached = asset.detach_for_replacement(via.clone()).await;
+        if detached {
+            match manager.detached_runs() {
+                Some(runs) => {
+                    if !runs.try_insert(key, asset.clone()) {
+                        // Lost a race for the key's one detached slot: cancel instead.
+                        if let Err(e) = asset.cancel_superseded().await {
+                            eprintln!("Cancelling superseded run of {} failed: {}", key, e);
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+        detached
+    } else {
+        false
+    };
+    if !detached {
+        if let Err(e) = asset.cancel_superseded().await {
+            eprintln!("Cancelling superseded run of {} failed: {}", key, e);
+        }
+    }
+    if let Ok(envref) = manager.try_get_envref() {
+        // A stored copy from before this run must not be served in its place.
+        expire_stored_copy(manager, envref.get_async_store(), key, &reason).await;
+    }
+    asset.notify_removed().await;
+}
+
+/// Whether `cause` is new content at the root (`Updated`, `UpdatedInStore`): the changes that
+/// supersede a running dependent. The others (a deadline, an explicit expiry, an audit, a stale
+/// dependency, a removal) keep the stale-dependency policy for a running dependent — it finishes
+/// `Expired` — so a dependency whose freshness window is shorter than its dependent's run cannot
+/// cancel that run over and over.
+fn is_content_change(cause: &ExpiryCause) -> bool {
+    match cause {
+        ExpiryCause::Updated { .. } | ExpiryCause::UpdatedInStore { .. } => true,
+        ExpiryCause::Deadline { .. }
+        | ExpiryCause::Explicit
+        | ExpiryCause::Audit { .. }
+        | ExpiryCause::StaleDependency { .. }
+        | ExpiryCause::Removed => false,
+    }
+}
+
+/// The new version of `via` that `cause` carries, when `via` is the cascade's root (the key the
+/// change happened to); `None` when the cause carries none or `via` is further down the chain.
+fn changed_version(
+    cause: &ExpiryCause,
+    via: &DependencyKey,
+    root: Option<&DependencyKey>,
+) -> Option<Version> {
+    if root != Some(via) {
+        return None;
+    }
+    match cause {
+        ExpiryCause::Updated { version } => Some(*version),
+        ExpiryCause::UpdatedInStore { actual } => Some(*actual),
+        ExpiryCause::Deadline { .. }
+        | ExpiryCause::Explicit
+        | ExpiryCause::Audit { .. }
+        | ExpiryCause::StaleDependency { .. }
+        | ExpiryCause::Removed => None,
+    }
+}
+
+/// Cancel `key`'s detached run, if any: the key has a valid result or a new value
+/// (`cancel-superseded-evaluations` AC-6), so the stale run can no longer be of use.
+pub(crate) async fn cancel_detached_run<E: Environment, M: AssetManager<E> + ?Sized>(
+    manager: &M,
+    key: &Key,
+) {
+    let Some(run) = manager.detached_runs().and_then(|runs| runs.take(key)) else {
+        return;
+    };
+    if let Err(e) = run.cancel_superseded().await {
+        eprintln!("Cancelling the detached run of {} failed: {}", key, e);
+    }
+}
+
 /// Mark the stored copy of `key` `Expired`, for a key the dependency graph expired while no
 /// registered asset held it (see [`AssetManager::expire_dependencies_result`]).
 ///
@@ -7170,6 +7642,19 @@ pub trait AssetManager<E: Environment>:
     fn cut_predecessors(&self) -> bool {
         true
     }
+    /// The stale-run policy's cancel time window: a running keyed asset that a recipe or input
+    /// change supersedes is cancelled if its run started less than this ago, and detached
+    /// otherwise. Default: [`crate::environment_builder::DEFAULT_STALE_RUN_CANCEL_WINDOW_MS`].
+    fn stale_run_cancel_window(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(
+            crate::environment_builder::DEFAULT_STALE_RUN_CANCEL_WINDOW_MS,
+        )
+    }
+    /// Where this manager keeps detached runs. Default `None`: the manager never detaches, so
+    /// every superseded run is cancelled, whatever its age.
+    fn detached_runs(&self) -> Option<&DetachedRuns<E>> {
+        None
+    }
 
     /// Resolves a query to an asset.
     ///
@@ -7452,6 +7937,7 @@ pub trait AssetManager<E: Environment>:
     /// cascade walks the edges the removal deletes.
     async fn remove(&self, key: &Key) -> Result<(), Error> {
         let _mutation = self.key_mutation_lock().lock().await;
+        cancel_detached_run(self, key).await;
         let store = self.try_get_envref()?.get_async_store();
         let live = self.lookup_key_asset(key);
         let live_status = match &live {
@@ -8598,7 +9084,19 @@ pub trait AssetManager<E: Environment>:
             if let Ok(k) = Key::try_from(&expired_key.key) {
                 let reason = reason_for(&expired_key.via, Some(&expired_key.key));
                 if let Some(ar) = self.lookup_key_asset(&k) {
-                    let _ = ar.expire_without_cascade(reason).await;
+                                    // A running dependent is superseded rather than refused
+                    // (`specs/design/cancel-superseded-evaluations/`).
+                    if is_content_change(&cause) {
+                        let new_version =
+                            changed_version(&cause, &expired_key.via, expired.root.as_ref());
+                        supersede_key_asset(self, &k, ar, &expired_key.via, new_version, reason)
+                            .await;
+                    } else if !ar.mark_stale_if_running(&expired_key.via, None).await {
+                        // Not a change of content (a deadline, an explicit expiry, an audit, a
+                        // removal): a running dependent keeps the stale-dependency policy and
+                        // finishes `Expired`; anything else expires as before.
+                        let _ = ar.expire_without_cascade(reason).await;
+                    }
                 } else if let Ok(envref) = self.try_get_envref() {
                     // Teardown: no environment, no stored copy to reach.
                     expire_stored_copy(self, envref.get_async_store(), &k, &reason).await;
@@ -8607,7 +9105,12 @@ pub trait AssetManager<E: Environment>:
         }
         for (weak_ref, via) in &expired.assets {
             if let Some(ar) = weak_ref.upgrade() {
-                let _ = ar.expire_without_cascade(reason_for(via, None)).await;
+                // A running non-keyed asset is not cancelled: nothing else asks for it by key,
+                // and its caller decides. If it consumed `via`, it finishes `Expired`.
+                let new_version = changed_version(&cause, via, expired.root.as_ref());
+                if !ar.mark_stale_if_running(via, new_version).await {
+                    let _ = ar.expire_without_cascade(reason_for(via, None)).await;
+                }
             }
         }
     }
@@ -9048,6 +9551,9 @@ pub struct DefaultAssetManager<E: Environment> {
     recipe_cache_strategy: CacheStrategy,
     query_cache_strategy: CacheStrategy,
     cut_predecessors: bool,
+    /// The stale-run policy (`specs/design/cancel-superseded-evaluations/`).
+    stale_run_cancel_window: std::time::Duration,
+    detached_runs: DetachedRuns<E>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -9086,6 +9592,7 @@ impl<E: Environment> DefaultAssetManager<E> {
         self.recipe_cache_strategy = options.recipe_cache_strategy;
         self.query_cache_strategy = options.query_cache_strategy;
         self.cut_predecessors = options.cut_predecessors();
+        self.stale_run_cancel_window = options.stale_run_cancel_window();
         self
     }
 
@@ -9121,6 +9628,10 @@ impl<E: Environment> DefaultAssetManager<E> {
             recipe_cache_strategy: CacheStrategy::default(),
             query_cache_strategy: CacheStrategy::default(),
             cut_predecessors: true,
+            stale_run_cancel_window: std::time::Duration::from_millis(
+                crate::environment_builder::DEFAULT_STALE_RUN_CANCEL_WINDOW_MS,
+            ),
+            detached_runs: DetachedRuns::new(),
         };
         tokio::spawn(async move {
             job_queue.run().await;
@@ -9715,6 +10226,12 @@ impl<E: Environment> AssetManager<E> for DefaultAssetManager<E> {
     fn cut_predecessors(&self) -> bool {
         self.cut_predecessors
     }
+    fn stale_run_cancel_window(&self) -> std::time::Duration {
+        self.stale_run_cancel_window
+    }
+    fn detached_runs(&self) -> Option<&DetachedRuns<E>> {
+        Some(&self.detached_runs)
+    }
     async fn owned_key_asset(&self, key: &Key) -> Option<AssetRef<E>> {
         let asset = self.lookup_key_asset(key)?;
         if !asset.is_volatile().await {
@@ -10155,6 +10672,7 @@ impl<E: Environment> AssetManager<E> for DefaultAssetManager<E> {
         mut metadata: MetadataRecord,
     ) -> Result<(), Error> {
         let _mutation = self.key_mutation_lock.lock().await;
+        cancel_detached_run(self, key).await;
 
         let mut replaced: Option<AssetRef<E>> = None;
         // Adds non-fatal metadata consistency warnings for externally supplied values.
@@ -10264,6 +10782,7 @@ impl<E: Environment> AssetManager<E> for DefaultAssetManager<E> {
     /// - `state`: State value (data + metadata) to persist for key-based set_state operations.
     async fn set_state(&self, key: &Key, state: State<E::Value>) -> Result<(), Error> {
         let _mutation = self.key_mutation_lock.lock().await;
+        cancel_detached_run(self, key).await;
 
         let mut replaced: Option<AssetRef<E>> = None;
         // Adds non-fatal metadata consistency warnings for externally supplied state.
@@ -11122,6 +11641,9 @@ pub struct ImmediateAssetManager<E: Environment> {
     recipe_cache_strategy: CacheStrategy,
     query_cache_strategy: CacheStrategy,
     cut_predecessors: bool,
+    /// The stale-run policy (`specs/design/cancel-superseded-evaluations/`).
+    stale_run_cancel_window: std::time::Duration,
+    detached_runs: DetachedRuns<E>,
 }
 
 impl<E: Environment> ImmediateAssetManager<E> {
@@ -11136,6 +11658,7 @@ impl<E: Environment> ImmediateAssetManager<E> {
         self.recipe_cache_strategy = options.recipe_cache_strategy;
         self.query_cache_strategy = options.query_cache_strategy;
         self.cut_predecessors = options.cut_predecessors();
+        self.stale_run_cancel_window = options.stale_run_cancel_window();
         self
     }
 
@@ -11169,6 +11692,10 @@ impl<E: Environment> ImmediateAssetManager<E> {
             recipe_cache_strategy: CacheStrategy::default(),
             query_cache_strategy: CacheStrategy::default(),
             cut_predecessors: true,
+            stale_run_cancel_window: std::time::Duration::from_millis(
+                crate::environment_builder::DEFAULT_STALE_RUN_CANCEL_WINDOW_MS,
+            ),
+            detached_runs: DetachedRuns::new(),
         }
     }
 
@@ -11612,6 +12139,12 @@ impl<E: Environment> AssetManager<E> for ImmediateAssetManager<E> {
     fn cut_predecessors(&self) -> bool {
         self.cut_predecessors
     }
+    fn stale_run_cancel_window(&self) -> std::time::Duration {
+        self.stale_run_cancel_window
+    }
+    fn detached_runs(&self) -> Option<&DetachedRuns<E>> {
+        Some(&self.detached_runs)
+    }
     async fn owned_key_asset(&self, key: &Key) -> Option<AssetRef<E>> {
         let asset = self.lookup_key_asset(key)?;
         if !asset.is_volatile().await {
@@ -11787,6 +12320,7 @@ impl<E: Environment> AssetManager<E> for ImmediateAssetManager<E> {
         mut metadata: MetadataRecord,
     ) -> Result<(), Error> {
         let _mutation = self.key_mutation_lock.lock().await;
+        cancel_detached_run(self, key).await;
         let old = self.lookup_key_asset(key);
         let mut replaced: Option<AssetRef<E>> = None;
         if let Some(asset) = old {
@@ -11854,6 +12388,7 @@ impl<E: Environment> AssetManager<E> for ImmediateAssetManager<E> {
 
     async fn set_state(&self, key: &Key, state: State<E::Value>) -> Result<(), Error> {
         let _mutation = self.key_mutation_lock.lock().await;
+        cancel_detached_run(self, key).await;
         let old = self.lookup_key_asset(key);
         let mut replaced: Option<AssetRef<E>> = None;
         if let Some(asset) = old {
@@ -17073,6 +17608,37 @@ recipes:
         assert!(expiry_test_log(&stored).iter().any(|m| m
             == "prov/stored.txt expired: new content of -R/prov/a.csv triggered a cascade \
                 expiration via direct dependency -R/prov/b.csv"));
+        Ok(())
+    }
+
+    /// AC-5 of `cancel-superseded-evaluations`: one detached run per key; `remove_if` ignores
+    /// another asset, `take` empties the slot.
+    #[tokio::test]
+    async fn detached_runs_hold_one_run_per_key() -> Result<(), Box<dyn std::error::Error>> {
+        let envref = expiry_test_envref();
+        let key = parse_key("detached/out.txt")?;
+        let run = |id: u64| {
+            AssetData::<SimpleEnvironment<Value>>::new(
+                id,
+                key.clone().into(),
+                Some(key.clone()),
+                envref.clone(),
+            )
+            .to_ref()
+        };
+        let (first, second) = (run(9801), run(9802));
+        let runs = DetachedRuns::new();
+        assert!(!runs.has(&key));
+        assert!(runs.try_insert(&key, first.clone()));
+        assert!(!runs.try_insert(&key, second.clone()), "a second detached run is refused");
+        assert!(!runs.remove_if(&key, second.id()), "another asset's id removes nothing");
+        assert!(runs.has(&key));
+        assert_eq!(runs.all().len(), 1);
+        assert_eq!(runs.take(&key).map(|r| r.id()), Some(first.id()));
+        assert!(runs.take(&key).is_none());
+        assert!(runs.try_insert(&key, second.clone()));
+        assert!(runs.remove_if(&key, second.id()));
+        assert!(!runs.has(&key));
         Ok(())
     }
 

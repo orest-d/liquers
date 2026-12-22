@@ -3,7 +3,7 @@ title: Status::Dependencies Specification
 kind: reference
 audience: internal
 area: [core/assets]
-reviewed: 2026-11-17
+reviewed: 2026-12-22
 ---
 # Dependencies Status Specification
 
@@ -192,6 +192,14 @@ fails fast with `Error::dependency_cycle`. That is pinned by
   reads none. A `listdir` error there is logged, not fatal, and ends the climb. A change made to the folder outside Liquers is
   found only by an audit. A write after the step's last read, but before the dependent records its
   edge, is caught when the edge is recorded (next bullet).
+- **A cascade that reaches a running dependent is not dropped.** A keyed dependent in
+  `Dependencies`, `Processing` or `Partial` that the run has **read** the changed key for
+  (`AssetData::consumed`) is superseded on new content (`Updated`, `UpdatedInStore`, or a new
+  version of its own recipe, which `register_recipe_version` checks directly because the run's
+  recipe edge is registered only at completion): it is unmapped and cancelled or detached by the
+  stale-run policy ([`ASSETS.md`](ASSETS.md) §A run that goes stale). On any other cause, and for a
+  running query asset, it takes the stale-dependency route and finishes `Expired`. A key the run
+  has not read yet (an edge left by an earlier run, a planned input) changes nothing.
 - **An edge recorded against a superseded version marks the dependent stale.** When an evaluating
   asset records its edge to a dependency (`AssetRef::record_dependency_on_asset`), it compares the
   version the dependency's value carries with the version the map currently holds. If both are
@@ -673,6 +681,7 @@ priming cannot see (`INLINE-MANAGER-DYNAMIC-DEPENDENCY-CHAIN-NESTS`).
 
 | Date | Change | Source |
 |---|---|---|
+| 2026-12-22 | §Current contract: a cascade reaching a running dependent supersedes it on new content, or marks it stale, instead of being dropped (`CASCADE-TO-AN-IN-FLIGHT-DEPENDENT-IS-DROPPED`). | phase-5, `design/cancel-superseded-evaluations/` |
 | 2026-11-17 | Recipe keys are versioned: a keyed asset records its own recipe, `-R-recipe/K` carries a hash of the recipe, a write into a folder re-resolves its recipes, and recipe keys are store-resolvable for `on_load` and audits. | `design/recipe-dependency-versions/` |
 | 2026-11-03 | Folder-listing bullet: the root listing's dependency key is `-R-dir` (the root key's `-R`), and old `-R-dir/` / `-R/` records are mapped to it on load. | `design/root-listing-dependency-key-spelling/` |
 | 2026-10-27 | Stale-at-birth: a dependency recorded through `Context::add_dependency` is compared with the map at completion and again once the edges exist. | `design/runtime-dependency-record-superseded-check/` |

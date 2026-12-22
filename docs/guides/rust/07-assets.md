@@ -2,7 +2,7 @@
 title: Recipes, assets and caching
 status: ready
 sources: [reference/ASSETS.md, reference/RECIPE_TREES.md, reference/ASSET_LIFECYCLE.md, reference/RECIPES_AND_PLANS.md, guides/DEPENDENCY_CONSISTENCY_GUIDE.md, guides/ENVIRONMENT_CONSTRUCTION_GUIDE.md, guides/COMMAND_DESIGN_GUIDE.md]
-reviewed: 2026-11-23
+reviewed: 2026-12-22
 ---
 # 7. Recipes, assets and caching
 
@@ -158,6 +158,18 @@ stored. Asking for the query again starts a new evaluation.
 Cancelling an asset does not cancel what it depends on, because a dependency may be shared with
 other assets. In the other direction it does spread: an asset that waits for a cancelled
 dependency ends `Cancelled` itself.
+
+**When the recipe or an input changes while a key is computed.** You do not have to cancel
+anything yourself. When a recipe in `recipes.yaml` is rewritten through the asset manager, or a
+value the evaluation has already read gets new content (`set_state`, `set_binary`), the running
+evaluation stops standing for its key at once, and the next `get` starts a new one with the
+current recipe and inputs. The old evaluation is cancelled if it started less than ten seconds
+ago. An older one is allowed to finish, but it ends `Expired` and writes nothing, and it is
+cancelled as soon as the new evaluation produces its result, so a key never has more than two
+evaluations running. The ten seconds are the option `stale_run_cancel_window_ms` (section 8.3);
+`0` always lets the old evaluation finish. An evaluation waiting in the queue is not affected: it
+reads the current recipe when it starts. As with `cancel()`, a synchronous command that never
+checks runs to its end and holds its job slot until then.
 
 ## 7.8 Recipes in practice
 
