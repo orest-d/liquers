@@ -89,7 +89,7 @@ Should be, with the default cancel time window of 10 s:
   WHEN an expiry cascade (a new version of an input, an explicit `expire`, a deadline, `remove`, or
   a transitive cascade that changes no version) reaches a keyed dependent that is in flight,
   through a dependency its run has recorded
-  THEN the same as AC-1 (subject to open question 1); through a dependency the run never recorded,
+  THEN the same as AC-1; through a dependency the run never recorded,
   nothing happens and the run finishes `Ready`; a `Ready` or `Override` dependent is expired with a
   `Cascaded` reason, as today
 - **AC-11** Commands that do not poll
@@ -141,17 +141,13 @@ not needed, it uses the inline manager and gets AC-9 unchanged. Integration guid
 
 ## Open Questions
 
-1. **Inputs as well as recipes.** Orest's first answer (2026-12-22): only when the change of an
-   input causes a change of the recipe. But core does know about inputs without a recipe change:
-   the dependency manager records every dependency a keyed run reads (`DependencyRecord`), and
-   `set` / `set_state` / `expire` of an input key cascades to its dependents
-   (`expire_dependencies_result`), as it already does for a finished dependent; folding in
-   `cascade-marks-in-flight-dependent-stale` (AC-10) is exactly that case. Recommended: one policy
-   for both (AC-10 as written). Alternative: the policy for recipe changes only, and an input change
-   keeps the folded design's outcome (the run finishes, `Expired`, unmapped only when it ends).
+None. Decided by Orest, 2026-12-22:
 
-Decided by Orest, 2026-12-22:
-
+- **One policy for recipe and input changes.** Core sees input changes without a recipe change:
+  the dependency manager records every dependency a keyed run reads (`DependencyRecord`), and
+  `set` / `set_state` / `expire` of an input key cascades to its dependents
+  (`expire_dependencies_result`). Such a cascade reaching a running keyed asset takes the same
+  stale-run policy as a recipe change (AC-1, AC-10).
 - **Fold in `cascade-marks-in-flight-dependent-stale`**: done (AC-10); that design is superseded.
 - **Window**: environment configuration only, owned by the asset manager (AC-8).
 - **The window counts from the start of the run**; a job that has not started is always cancelled
