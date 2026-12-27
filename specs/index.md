@@ -8,9 +8,9 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 283
+Total rows: 284
 - P1: 1
-- P2: 71
+- P2: 72
 - P3: 211
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
@@ -44,6 +44,7 @@ Total rows: 283
 | [`STORE-WRITE-HAS-NO-PRECONDITION`](issues/STORE-WRITE-HAS-NO-PRECONDITION.md) | issue | A store write has no precondition, so concurrent writers clobber silently | draft | needs-decision | not-eligible | P2 | M | core/store | [design](design/store-conditional-write/DESIGN.md) | 2026-09-15 |
 | [`VALUE-SERIALIZATION-HAS-NO-INCREMENTAL-WRITER`](issues/VALUE-SERIALIZATION-HAS-NO-INCREMENTAL-WRITER.md) | feature | Value serialization has no incremental writer | draft | needs-decision | not-eligible | P2 | M | core/value | [design](design/value-serialization-writer/DESIGN.md) | 2026-09-17 |
 | [`AGENT-WORKBENCH-SURFACE`](issues/AGENT-WORKBENCH-SURFACE.md) | feature | Agents get only memory tools — no general surface to evaluate, validate, inspect or propose | draft |  |  | P2 | M | mcp;core/validate;docs |  | 2026-10-15 |
+| [`EGUI-PINNED-AT-0-36`](issues/EGUI-PINNED-AT-0-36.md) | feature | liquers-lib is on egui 0.36 while add-on crates have moved to 0.38 | draft |  |  | P2 | M | lib/egui |  | 2026-12-27 |
 | [`EXPRESSION-DEPENDENCY-RECORD-IS-LOST-ON-RELOAD`](issues/EXPRESSION-DEPENDENCY-RECORD-IS-LOST-ON-RELOAD.md) | issue | A keyed asset that read a key only through a non-keyed expression is not expired by that key after a reload | draft |  |  | P2 | M | core/assets |  | 2026-10-20 |
 | [`MANIFEST-TEMPLATE-BATCH-ONLY-AT-THE-END-OF-THE-QUERY`](issues/MANIFEST-TEMPLATE-BATCH-ONLY-AT-THE-END-OF-THE-QUERY.md) | feature | A records manifest template can put the batch offset and size only at the end of its query | draft |  |  | P2 | M | records;core/plan |  | 2026-11-02 |
 | [`PY-SHUTDOWN-AFTER-EVALUATE-LOSES-THE-STORE-WRITE`](issues/PY-SHUTDOWN-AFTER-EVALUATE-LOSES-THE-STORE-WRITE.md) | issue | shutdown right after an evaluation loses the store write of a keyed result | draft |  |  | P2 | M | py |  | 2026-11-09 |

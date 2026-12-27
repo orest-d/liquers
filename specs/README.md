@@ -269,6 +269,7 @@ on wasm.
 - **Strict-tree editing (an invalid recipe tree is served as plain recipes with a notice instead of being refused; New adds an empty `.node` node; node names made unique; roots as display hints)** — complete → [`design/strict-tree-editing/`](design/strict-tree-editing/)
 - **Update modes for the query editors and console (on demand, live preview, apply immediately; ✓ and Enter; undo; a value display with a status bar instead of flicker; views follow upstream expiry by mode)** — complete → [`design/query-update-modes/`](design/query-update-modes/)
 - **Liquers UI from Python (the model, and an egui window)** — built → [`design/liquers-py-ui/`](design/liquers-py-ui/), [`design/liquers-py-ui-window/`](design/liquers-py-ui-window/)
+- **General-purpose widget library outside Liquers (docking and floating windows, tabs, palette, drum slider, check boxes and radio buttons)** — planned → [`design/general-widget-library/`](design/general-widget-library/)
 - **UI redesign: UI crate(s), egui, web and ratatui frontends, monolithic and split client-server, Tauri, sessions, themes, tools, charts, MIDI** — planned → [`design/ui-redesign/`](design/ui-redesign/) *(idea map and plan of designs D1–D21; investigation: [`design/ui-split-elements/`](design/ui-split-elements/); issue: [`issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md`](issues/UI-NOT-SEPARATED-BY-CRATE-AND-TECHNIQUE.md))*
 
 `design/ui-events/` built the interaction half of the browser backend — `webui-fixes` did the
@@ -675,6 +676,7 @@ deliberately folded behind a broader line.
 - feature `DOCS-SITE-HAS-NO-PER-RELEASE-VERSIONS`
 - feature `EDITOR-CANNOT-EDIT-INSIDE-A-NESTED-PIPELINE`
 - feature `EDITOR-HAS-NO-KEY-TO-DISCARD-A-PREVIEW`
+- feature `EGUI-PINNED-AT-0-36`
 - feature `ENVIRONMENT-ORDERLY-SHUTDOWN`
 - feature `EXTENDED-SCALARS-NOT-MAPPED-BY-LANGUAGE-BRIDGES`
 - feature `EXTERNAL-INDEX-HAS-NO-RECONCILIATION-CONTRACT`
