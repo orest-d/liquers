@@ -8,9 +8,9 @@ then implementation readiness and automatic-fix eligibility. `--check` verifies 
 > Merge-conflict recovery: keep either generated version while resolving the merge, then
 > run `python scripts/docs_index.py` after the merge and commit the regenerated `index.md`.
 
-Total rows: 282
+Total rows: 283
 - P1: 1
-- P2: 70
+- P2: 71
 - P3: 211
 
 | Issue | Kind | Title | Status | Readiness | Auto-fix | Priority | Complexity | Area | Design | Created |
@@ -20,6 +20,7 @@ Total rows: 282
 | [`LIVE-PREVIEW-STARTS-AN-EVALUATION-PER-SLIDER-STEP`](issues/LIVE-PREVIEW-STARTS-AN-EVALUATION-PER-SLIDER-STEP.md) | issue | An editor in Live preview starts one evaluation for every step of an egui slider drag | draft |  |  | P2 | S | lib/ui;lib/egui |  | 2026-12-22 |
 | [`MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE`](issues/MACRO-VALUE-STATE-KEYWORD-FAILS-OUTSIDE-CORE.md) | issue | register_command! with the value state keyword does not compile outside liquers-core | draft |  |  | P2 | S | macro |  | 2026-11-10 |
 | [`SET-STATE-WITHOUT-DATA-FORMAT-IGNORES-THE-KEY-EXTENSION`](issues/SET-STATE-WITHOUT-DATA-FORMAT-IGNORES-THE-KEY-EXTENSION.md) | issue | set_state on a key with a known extension records application/octet-stream when the state names no format | draft |  |  | P2 | S | core/assets |  | 2026-11-10 |
+| [`UI-SPEC-TABS-CANNOT-BE-SWITCHED`](issues/UI-SPEC-TABS-CANNOT-BE-SWITCHED.md) | issue | Clicking a tab of a UI-spec tabs layout in egui does not select it | draft |  |  | P2 | S | lib/ui;lib/egui |  | 2026-12-27 |
 | [`UPSTREAM-COMMAND-VOLATILITY-INVISIBLE-TO-DEPENDENCY-WALK`](issues/UPSTREAM-COMMAND-VOLATILITY-INVISIBLE-TO-DEPENDENCY-WALK.md) | issue | A recipe preview misses volatility its upstream inherits from a volatile command | draft |  |  | P2 | S | core/plan |  | 2026-11-03 |
 | [`WEB-COMMAND-LOOKUP-IGNORES-NAMESPACE`](issues/WEB-COMMAND-LOOKUP-IGNORES-NAMESPACE.md) | issue | describeCommand and unregisterCommand take a bare name, so namespaced commands cannot be addressed | draft |  |  | P2 | S | web |  | 2026-10-26 |
 | [`WEB-DESCRIBE-COMMAND-SHAPE-DIFFERS-FROM-DECLARATION`](issues/WEB-DESCRIBE-COMMAND-SHAPE-DIFFERS-FROM-DECLARATION.md) | issue | describeCommand returns raw CommandMetadata JSON, not the LiquersCommandInfo shape the .d.ts declares | draft |  |  | P2 | S | web |  | 2026-10-26 |
